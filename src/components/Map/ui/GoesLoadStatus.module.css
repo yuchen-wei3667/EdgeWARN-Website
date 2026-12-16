@@ -1,0 +1,42 @@
+/* Loading status under the active GOES product. Every size and colour comes from the token block. */
+.status {
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    /* Lines up with the sector menu above it (icon column plus gap). */
+    --inset-start: 2.375rem;
+    --bar-height: 0.25rem;
+    --radius-bar: 0.125rem;
+    --text-small: 0.75rem;
+    --colour-text: #94a3b8;
+    --colour-ready: #5eead4;
+    --colour-error: #fca5a5;
+    --colour-track: #1e293b;
+    --colour-fill: #7dd3fc;
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2) var(--space-2) var(--inset-start);
+    font-size: var(--text-small);
+    color: var(--colour-text);
+}
+
+.status[data-phase='ready'] { color: var(--colour-ready); }
+.status[data-phase='error'] { color: var(--colour-error); }
+
+.text { overflow-wrap: anywhere; }
+
+.bar {
+    width: 100%;
+    height: var(--bar-height);
+    appearance: none;
+    border: 0;
+    border-radius: var(--radius-bar);
+    background: var(--colour-track);
+    color: var(--colour-fill);
+    overflow: hidden;
+}
+
+.bar::-webkit-progress-bar { background: var(--colour-track); }
+.bar::-webkit-progress-value { background: var(--colour-fill); }
+.bar::-moz-progress-bar { background: var(--colour-fill); }

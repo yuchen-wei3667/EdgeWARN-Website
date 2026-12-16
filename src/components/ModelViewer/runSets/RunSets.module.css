@@ -1,0 +1,31 @@
+/* Run sets (dprog/dt and postage stamps). Tokens come from the .root block in ../ModelViewer.module.css; there are no raw sizes or colours here. */
+
+/* ---- bar ---------------------------------------------------------------------------------- */
+.title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mv-text); }
+.title b { font-weight: var(--mv-weight-strong); }
+.note { color: var(--mv-muted); }
+.pager { display: inline-flex; align-items: center; gap: var(--mv-space-1); white-space: nowrap; }
+.pageButton { display: grid; place-items: center; width: var(--mv-chip-height); height: var(--mv-chip-height); padding: 0; border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); color: var(--mv-text); cursor: pointer; }
+.pageButton svg { width: var(--mv-icon); height: var(--mv-icon); }
+.pageButton:disabled { opacity: var(--mv-disabled-opacity); cursor: default; }
+.pageButton:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: calc(-1 * var(--mv-focus-width)); }
+.exit { display: inline-flex; align-items: center; gap: var(--mv-space-1); }
+.exit svg { width: var(--mv-icon); height: var(--mv-icon); }
+.credit { flex: none; color: var(--mv-muted); }
+
+/* ---- grid --------------------------------------------------------------------------------- */
+.grid { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: var(--mv-hairline); background: var(--mv-line); }
+.grid[data-columns='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid[data-columns='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid[data-columns='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.label { position: absolute; top: 0; left: 0; z-index: var(--mv-z-panel-header); max-width: 100%; box-sizing: border-box; padding: var(--mv-space-1) var(--mv-space-2); border-bottom-right-radius: var(--mv-radius-md); background: var(--mv-glass); color: var(--mv-text); font-size: var(--mv-text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.label b { font-weight: var(--mv-weight-strong); }
+.tag { margin-left: var(--mv-space-2); color: var(--mv-accent); font-weight: var(--mv-weight-medium); }
+.state { position: absolute; bottom: var(--mv-space-2); left: var(--mv-space-2); z-index: var(--mv-z-panel-header); padding: var(--mv-space-1) var(--mv-space-2); border-radius: var(--mv-radius-md); background: var(--mv-glass); color: var(--mv-muted); font-size: var(--mv-text-xs); pointer-events: none; }
+.placeholder, .empty { display: grid; place-items: center; padding: var(--mv-space-3); background: var(--mv-surface); color: var(--mv-muted); font-size: var(--mv-text-xs); text-align: center; }
+.empty { flex: 1; min-height: 0; }
+
+/* ---- launcher ----------------------------------------------------------------------------- */
+.unavailable { cursor: default; }
+.unavailable:hover { background: transparent; }
+.unavailable .name { opacity: var(--mv-disabled-opacity); }

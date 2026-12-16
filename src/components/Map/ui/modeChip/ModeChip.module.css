@@ -1,0 +1,131 @@
+/* Map mode chip, inside the timeline clock. Every value is a --mc-* token; colours carry the word, not the other way round. */
+.root {
+    --mc-live: #34d399;
+    --mc-live-soft: rgba(52, 211, 153, 0.14);
+    --mc-stale: #fbbf24;
+    --mc-stale-soft: rgba(251, 191, 36, 0.16);
+    --mc-forecast: #a78bfa;
+    --mc-forecast-soft: rgba(167, 139, 250, 0.16);
+    --mc-radar: #22d3ee;
+    --mc-radar-soft: rgba(34, 211, 238, 0.12);
+    --mc-offline: #64748b;
+    --mc-offline-soft: rgba(100, 116, 139, 0.2);
+    /* Archive mode: the timeline's archive accent. */
+    --mc-archive: var(--tl-archive, #d6b38a);
+    --mc-archive-soft: var(--tl-archive-soft, rgba(214, 179, 138, 0.14));
+    /* Loading: the dot breathes between full and this opacity. */
+    --mc-wait: 1100ms;
+    --mc-wait-low: 0.3;
+    --mc-neutral: var(--tl-muted);
+    --mc-neutral-soft: rgba(148, 163, 184, 0.1);
+    --mc-line: rgba(148, 163, 184, 0.22);
+    --mc-dot: 0.4375rem;
+    --mc-round: 50%;
+    --mc-pad-x: 0.5rem;
+    --mc-pad-y: 0.125rem;
+    --mc-gap: 0.375rem;
+    --mc-radius: 62.5rem;
+    --mc-hair: 0.0625rem;
+    /* The timeline text floor. ModeChip sits inside the timeline bar, which declares the same value. */
+    --mc-text-floor: 0.75rem;
+    --mc-text: var(--mc-text-floor);
+    --mc-secondary-text: var(--mc-text-floor);
+    --mc-weight: 600;
+    --mc-leading: 1.2;
+    --mc-tone: var(--mc-neutral);
+    --mc-soft: var(--mc-neutral-soft);
+}
+
+.root {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mc-gap);
+    min-width: 0;
+    line-height: var(--mc-leading);
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mc-gap);
+    padding: var(--mc-pad-y) var(--mc-pad-x);
+    border: var(--mc-hair) solid var(--mc-line);
+    border-radius: var(--mc-radius);
+    background: var(--mc-soft);
+    color: var(--mc-tone);
+    font-size: var(--mc-text);
+    font-weight: var(--mc-weight);
+    white-space: nowrap;
+}
+
+.dot {
+    flex: none;
+    width: var(--mc-dot);
+    height: var(--mc-dot);
+    border-radius: var(--mc-round);
+    background: currentColor;
+}
+
+.chip[data-mode='live'] {
+    --mc-tone: var(--mc-live);
+    --mc-soft: var(--mc-live-soft);
+}
+
+.chip[data-mode='live'][data-stale='true'] {
+    --mc-tone: var(--mc-stale);
+    --mc-soft: var(--mc-stale-soft);
+}
+
+.chip[data-mode='replay'] {
+    --mc-tone: var(--mc-neutral);
+    --mc-soft: var(--mc-neutral-soft);
+}
+
+.chip[data-archive='true'] {
+    --mc-tone: var(--mc-archive);
+    --mc-soft: var(--mc-archive-soft);
+}
+
+.chip[data-loading='true'] .dot {
+    animation: dot-wait var(--mc-wait) ease-in-out infinite alternate;
+}
+
+@keyframes dot-wait {
+    to {
+        opacity: var(--mc-wait-low);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chip[data-loading='true'] .dot {
+        animation: none;
+        opacity: var(--mc-wait-low);
+    }
+}
+
+/* A station that is loading, overdue, offline or unreachable: the word says which, so the tone stays neutral. */
+.chip[data-mode='radar'][data-state] {
+    --mc-tone: var(--mc-neutral);
+    --mc-soft: var(--mc-neutral-soft);
+}
+
+.chip[data-mode='forecast'] {
+    --mc-tone: var(--mc-forecast);
+    --mc-soft: var(--mc-forecast-soft);
+}
+
+.chip[data-mode='radar'] {
+    --mc-tone: var(--mc-radar);
+    --mc-soft: var(--mc-radar-soft);
+}
+
+.chip[data-mode='offline'] {
+    --mc-tone: var(--mc-offline);
+    --mc-soft: var(--mc-offline-soft);
+}
+
+.secondary {
+    color: var(--mc-neutral);
+    font-size: var(--mc-secondary-text);
+    white-space: nowrap;
+}

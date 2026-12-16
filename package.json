@@ -1,0 +1,59 @@
+{
+  "name": "edgewarn-website",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "npm@12.0.2",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "licenses": "node ./scripts/generate-licenses.mjs",
+    "prepare:maplibre": "node ./scripts/copy-maplibre-worker.mjs",
+    "predev": "npm run prepare:maplibre",
+    "prebuild": "npm run prepare:maplibre",
+    "dev": "node scripts/launch.mjs dev",
+    "build": "node scripts/launch.mjs build --webpack",
+    "start": "node scripts/launch.mjs start",
+    "lint": "eslint --max-warnings 0",
+    "test": "node --test --import ./tests/setup.mjs \"tests/**/*.test.mjs\"",
+    "lint:dead": "knip",
+    "lint:dupes": "jscpd"
+  },
+  "dependencies": {
+    "@edgewarn/web-utils": "^2026.12.7-alpha.1",
+    "@fontsource/sora": "^5.3.0",
+    "@mapbox/vector-tile": "^3.0.0",
+    "@maplibre/maplibre-gl-style-spec": "^26.4.2",
+    "@napi-rs/canvas": "^1.0.11",
+    "@openmeteo/file-reader": "0.0.21",
+    "@turf/difference": "^7.3.3",
+    "@turf/helpers": "^7.3.3",
+    "@xmldom/xmldom": "^0.8.11",
+    "jszip": "^3.10.1",
+    "lucide-react": "^0.562.0",
+    "maplibre-gl": "^6.9.0",
+    "mediabunny": "1.62.0",
+    "next": "^16.4.6",
+    "pbf": "^5.1.2",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-virtuoso": "^4.18.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.1.1",
+    "jscpd": "^4.3.0",
+    "knip": "^5.88.1",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "^4.6.6"
+    }
+  }
+}

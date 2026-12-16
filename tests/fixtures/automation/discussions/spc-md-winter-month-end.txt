@@ -1,0 +1,26 @@
+Mesoscale Discussion 2511
+NWS Storm Prediction Center Norman OK
+0510 PM CST Mon Nov 30 2026
+
+Areas affected...western Kansas into the Oklahoma Panhandle and
+southwest Nebraska
+
+Concerning...Heavy snow
+
+Valid 302315Z - 010315Z
+
+SUMMARY...Snowfall rates of 1-2 inches per hour are expected to
+develop across western Kansas this evening, spreading northeast into
+southwest Nebraska after midnight.
+
+DISCUSSION...A deepening midlevel low over the southern Rockies will
+continue to draw moisture northward into a strengthening baroclinic
+zone. Fixture text written for EdgeWARN tests in the format of an SPC
+mesoscale discussion.
+
+..Example.. 11/30/2026
+
+ATTN...WFO...DDC...GLD...AMA...
+
+LAT...LON   36890103 37940081 39540038 40369968 40269906 39129912
+            37709950 36720007 36890103

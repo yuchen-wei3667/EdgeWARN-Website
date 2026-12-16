@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/app/**/{page,layout,route,not-found,error,loading,template,opengraph-image,icon,manifest,sitemap,robots}.{ts,tsx}",
+    "src/**/*.worker.ts",
+    "scripts/**/*.mjs",
+    "tests/**/*.{mjs,ts}"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "scripts/**/*.mjs"
+  ],
+  "ignoreDependencies": [
+    "tailwindcss",
+    "postcss",
+    "@fontsource/sora"
+  ],
+  "rules": {
+    "types": "warn",
+    "duplicates": "warn"
+  }
+}

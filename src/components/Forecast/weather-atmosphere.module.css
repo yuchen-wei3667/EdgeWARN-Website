@@ -1,0 +1,417 @@
+.host {
+  position: relative;
+  isolation: isolate;
+}
+
+.atmosphere {
+  --glow-x: 26%;
+  --glow-y: 42%;
+  --cloud-x-1: 42%;
+  --cloud-y-1: 28%;
+  --cloud-x-2: 75%;
+  --cloud-y-2: 68%;
+  --glow-radius: clamp(120px, 18vw, 250px);
+  --cloud-radius-1: clamp(115px, 16vw, 220px);
+  --cloud-radius-2: clamp(100px, 14vw, 195px);
+  --storm-radius: clamp(90px, 13vw, 170px);
+  --sun-size-1: clamp(150px, 46%, 340px);
+  --sun-size-2: clamp(180px, 54%, 390px);
+  --sun-size-3: clamp(130px, 38%, 280px);
+  --sun-x-1: -4%;
+  --sun-y-1: -65px;
+  --sun-x-2: 28%;
+  --sun-y-2: 8%;
+  --sun-x-3: 65%;
+  --sun-y-3: -40px;
+  --drift-delay: -6s;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: var(--weather-base);
+  background-image: linear-gradient(165deg, transparent 20%, rgb(8 17 34 / 0.24));
+  transition: background-color 600ms ease;
+}
+
+/* Glass cards: only a share of the base tint stays, and the darkening wash goes,
+   so the card's backdrop blur shows the page sky through the hero. */
+.atmosphere[data-glass='true'] {
+  --weather-glass-share: 40%;
+  background-color: color-mix(in srgb, var(--weather-base) var(--weather-glass-share), transparent);
+  background-image: none;
+}
+
+/* Accents follow seeded, closed random walks. Transform and opacity keep the
+   circles intact while varying position and intensity without layout work. */
+.atmosphere::before,
+.atmosphere::after {
+  content: '';
+  position: absolute;
+  inset: -30px;
+  pointer-events: none;
+  filter: blur(28px);
+  transition: background-color 600ms ease;
+  will-change: transform, opacity;
+}
+
+.atmosphere::before {
+  background-color: var(--weather-glow);
+  mask-image: radial-gradient(circle var(--glow-radius) at var(--glow-x) var(--glow-y), #000 8%, transparent 100%);
+  animation: glow-brownian var(--glow-motion-duration) linear var(--drift-delay) infinite;
+  transform-origin: var(--glow-x) var(--glow-y);
+}
+
+.atmosphere::after {
+  background-color: var(--weather-cloud);
+  mask-image: radial-gradient(circle var(--cloud-radius-1) at var(--cloud-x-1) var(--cloud-y-1), #000, transparent),
+    radial-gradient(circle var(--cloud-radius-2) at var(--cloud-x-2) var(--cloud-y-2), #000, transparent);
+  animation: cloud-brownian var(--cloud-motion-duration) linear var(--drift-delay) infinite;
+  transform-origin: 52% 48%;
+}
+
+/* Daily and hourly rows use 27 oversized circles. A 100% base size with the
+   row random-walk scale keeps their effective diameter between 1.45× and 3×
+   the card height while the card clips the decorative overflow. */
+.atmosphere[data-layout='row']::before,
+.atmosphere[data-layout='row']::after {
+  content: none;
+}
+
+.rowAccent {
+  --row-glow: color-mix(in srgb, var(--weather-glow) 78%, transparent);
+  --row-cloud: var(--weather-cloud);
+  --row-accent-color: var(--row-glow);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: row-brownian var(--row-accent-duration) ease-in-out var(--drift-delay) infinite;
+  animation-delay: var(--row-accent-delay, var(--drift-delay));
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.rowAccent::before {
+  content: '';
+  position: absolute;
+  left: var(--row-accent-left);
+  top: var(--row-accent-top);
+  height: var(--row-accent-size);
+  width: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--row-accent-color) 0%, transparent 72%);
+  filter: blur(45px);
+}
+
+.rowAccent:nth-child(even) {
+  --row-accent-color: var(--row-cloud);
+  animation-name: row-brownian;
+  animation-direction: reverse;
+}
+
+.atmosphere[data-weather='partly-cloudy-day'] > .rowAccent {
+  --row-glow: rgb(222 181 113 / 0.36);
+}
+
+.atmosphere[data-weather='partly-cloudy-day']::before {
+  filter: blur(60px);
+}
+
+.atmosphere[data-weather='clear-day'] > .rowAccent {
+  --row-accent-color: rgb(247 197 102 / 0.36);
+}
+
+.atmosphere[data-weather='clear-day'] > .rowAccent:nth-child(3n + 2) {
+  --row-accent-color: rgb(255 226 151 / 0.32);
+}
+
+.atmosphere[data-weather='clear-night'] > .rowAccent,
+.atmosphere[data-weather='fog'] > .rowAccent {
+  --row-accent-color: var(--row-glow);
+}
+
+.atmosphere[data-weather='fog'] > .rowAccent {
+  --row-accent-color: var(--row-cloud);
+}
+
+/* Adjacent cards should not move in lockstep. */
+.host:nth-child(3n + 2) > .atmosphere { --drift-delay: -17s; }
+.host:nth-child(3n) > .atmosphere { --drift-delay: -29s; }
+
+/* Star positions remain stable behind the content and cloud wash. */
+.stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.48;
+  background-image:
+    radial-gradient(circle at 8% 22%, rgb(225 237 255 / 0.75) 0.6px, transparent 1.5px),
+    radial-gradient(circle at 21% 67%, rgb(225 237 255 / 0.45) 0.5px, transparent 1.2px),
+    radial-gradient(circle at 34% 14%, rgb(225 237 255 / 0.60) 0.7px, transparent 1.6px),
+    radial-gradient(circle at 46% 43%, rgb(225 237 255 / 0.40) 0.5px, transparent 1.3px),
+    radial-gradient(circle at 58% 78%, rgb(225 237 255 / 0.55) 0.6px, transparent 1.4px),
+    radial-gradient(circle at 69% 25%, rgb(225 237 255 / 0.75) 0.8px, transparent 1.8px),
+    radial-gradient(circle at 81% 58%, rgb(225 237 255 / 0.45) 0.5px, transparent 1.3px),
+    radial-gradient(circle at 93% 17%, rgb(225 237 255 / 0.60) 0.6px, transparent 1.5px),
+    radial-gradient(circle at 88% 86%, rgb(225 237 255 / 0.40) 0.5px, transparent 1.2px);
+}
+
+.atmosphere[data-weather='clear-night'] > .stars {
+  opacity: 0.78;
+}
+
+.atmosphere[data-weather='partly-cloudy-night'] > .stars {
+  opacity: 0.30;
+  mask-image: linear-gradient(125deg, #000 10%, transparent 42%, #000 72%);
+}
+
+.atmosphere[data-weather='clear-day']::before,
+.atmosphere[data-weather='clear-day']::after {
+  content: none;
+}
+
+/* Broad sunlight fields use the same slow random walks as the masked accents. */
+.sunGlow {
+  position: absolute;
+  pointer-events: none;
+  width: var(--sun-size-1);
+  aspect-ratio: 1;
+  top: var(--sun-y-1);
+  left: var(--sun-x-1);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 222 145 / 0.18), rgb(245 199 111 / 0.10) 40%, transparent 72%);
+  filter: blur(65px);
+  animation: glow-brownian var(--sun-motion-duration) ease-in-out var(--drift-delay) infinite;
+  will-change: transform, opacity;
+}
+
+.sunGlow:nth-child(2) {
+  width: var(--sun-size-2);
+  top: var(--sun-y-2);
+  left: var(--sun-x-2);
+  background: radial-gradient(circle, rgb(241 190 111 / 0.16), rgb(246 206 135 / 0.09) 42%, transparent 72%);
+  filter: blur(80px);
+  animation-name: cloud-brownian;
+  animation-duration: var(--cloud-motion-duration);
+  animation-delay: calc(var(--drift-delay) - 19s);
+  animation-direction: reverse;
+}
+
+.sunGlow:nth-child(3) {
+  width: var(--sun-size-3);
+  top: var(--sun-y-3);
+  left: var(--sun-x-3);
+  background: radial-gradient(circle, rgb(255 230 164 / 0.14), rgb(249 213 142 / 0.08) 38%, transparent 72%);
+  filter: blur(55px);
+  animation-duration: var(--glow-motion-duration);
+  animation-delay: calc(var(--drift-delay) - 31s);
+  animation-direction: reverse;
+}
+
+@keyframes glow-brownian {
+  0%, 100% {
+    transform: translate3d(var(--glow-motion-x-0), var(--glow-motion-y-0), 0) scale(var(--glow-scale-0));
+    opacity: var(--glow-intensity-0);
+  }
+  20% {
+    transform: translate3d(var(--glow-motion-x-1), var(--glow-motion-y-1), 0) scale(var(--glow-scale-1));
+    opacity: var(--glow-intensity-1);
+  }
+  40% {
+    transform: translate3d(var(--glow-motion-x-2), var(--glow-motion-y-2), 0) scale(var(--glow-scale-2));
+    opacity: var(--glow-intensity-2);
+  }
+  60% {
+    transform: translate3d(var(--glow-motion-x-3), var(--glow-motion-y-3), 0) scale(var(--glow-scale-3));
+    opacity: var(--glow-intensity-3);
+  }
+  80% {
+    transform: translate3d(var(--glow-motion-x-4), var(--glow-motion-y-4), 0) scale(var(--glow-scale-4));
+    opacity: var(--glow-intensity-4);
+  }
+}
+
+@keyframes cloud-brownian {
+  0%, 100% {
+    transform: translate3d(var(--cloud-motion-x-0), var(--cloud-motion-y-0), 0) scale(var(--cloud-scale-0));
+    opacity: var(--cloud-intensity-0);
+  }
+  20% {
+    transform: translate3d(var(--cloud-motion-x-1), var(--cloud-motion-y-1), 0) scale(var(--cloud-scale-1));
+    opacity: var(--cloud-intensity-1);
+  }
+  40% {
+    transform: translate3d(var(--cloud-motion-x-2), var(--cloud-motion-y-2), 0) scale(var(--cloud-scale-2));
+    opacity: var(--cloud-intensity-2);
+  }
+  60% {
+    transform: translate3d(var(--cloud-motion-x-3), var(--cloud-motion-y-3), 0) scale(var(--cloud-scale-3));
+    opacity: var(--cloud-intensity-3);
+  }
+  80% {
+    transform: translate3d(var(--cloud-motion-x-4), var(--cloud-motion-y-4), 0) scale(var(--cloud-scale-4));
+    opacity: var(--cloud-intensity-4);
+  }
+}
+
+@keyframes row-brownian {
+  0%, 100% {
+    transform: translate3d(var(--row-motion-x-0), var(--row-motion-y-0), 0) scale(var(--row-scale-0));
+    opacity: var(--row-intensity-0);
+  }
+  20% {
+    transform: translate3d(var(--row-motion-x-1), var(--row-motion-y-1), 0) scale(var(--row-scale-1));
+    opacity: var(--row-intensity-1);
+  }
+  40% {
+    transform: translate3d(var(--row-motion-x-2), var(--row-motion-y-2), 0) scale(var(--row-scale-2));
+    opacity: var(--row-intensity-2);
+  }
+  60% {
+    transform: translate3d(var(--row-motion-x-3), var(--row-motion-y-3), 0) scale(var(--row-scale-3));
+    opacity: var(--row-intensity-3);
+  }
+  80% {
+    transform: translate3d(var(--row-motion-x-4), var(--row-motion-y-4), 0) scale(var(--row-scale-4));
+    opacity: var(--row-intensity-4);
+  }
+}
+
+.atmosphere[data-layout='compact'] {
+  --glow-x: 50%;
+  --glow-y: 38%;
+  --glow-radius: 105px;
+  --cloud-radius-1: 92px;
+  --cloud-radius-2: 78px;
+  --storm-radius: 82px;
+  --sun-size-1: clamp(105px, 58%, 175px);
+  --sun-size-2: clamp(120px, 68%, 195px);
+  --sun-size-3: clamp(90px, 48%, 150px);
+}
+
+/* Portrait cards in the phone carousel: a tall, centred glow with the compact accent sizes. */
+.atmosphere[data-layout='card'] {
+  --glow-x: 50%;
+  --glow-y: 34%;
+  --glow-radius: 7.5rem;
+  --cloud-radius-1: 6.5rem;
+  --cloud-radius-2: 5.5rem;
+  --storm-radius: 6rem;
+  --sun-size-1: clamp(6.5rem, 70%, 11rem);
+  --sun-size-2: clamp(7.5rem, 80%, 12rem);
+  --sun-size-3: clamp(5.5rem, 56%, 9.5rem);
+}
+
+.atmosphere[data-layout='current'] {
+  --glow-x: 22%;
+  --glow-y: 32%;
+  --glow-radius: clamp(220px, 24vw, 340px);
+  --cloud-radius-1: clamp(190px, 21vw, 300px);
+  --cloud-radius-2: clamp(165px, 18vw, 260px);
+  --storm-radius: clamp(165px, 17vw, 235px);
+  --sun-size-1: clamp(240px, 48%, 430px);
+  --sun-size-2: clamp(280px, 56%, 480px);
+  --sun-size-3: clamp(205px, 40%, 360px);
+}
+
+.atmosphere[data-weather='rain'],
+.atmosphere[data-weather='drizzle'],
+.atmosphere[data-weather='heavy-rain'] {
+  --glow-y: 85%;
+}
+
+/* Falling raindrops: discrete droplet spans per rain-bearing card. Each drop
+   falls the full card height along its wind-driven slant, fading in at the
+   top and out at the bottom. The keyframes animate transform + opacity only,
+   and every per-drop value (drift, travel, tilt) is a static variable set
+   once — so the whole animation runs on the compositor with zero per-frame
+   main-thread work. Counts scale with card width (compact 4-10, row 6-18,
+   current 6-18). */
+.rainDrop {
+  position: absolute;
+  top: -26px;
+  left: var(--drop-x, 50%);
+  width: var(--drop-w, 3px);
+  height: var(--drop-h, 9px);
+  pointer-events: none;
+  /* Egg profile (tighter top) plus a glossy highlight reads as a droplet
+     rather than a line at these sizes. No box-shadow: one shadow per drop
+     across hundreds of layers adds real GPU raster cost for no visible gain
+     at these sizes. */
+  border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%;
+  background:
+    radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.95) 0 16%, transparent 44%),
+    linear-gradient(to bottom, rgb(186 230 253 / 0) 0%, rgb(186 230 253 / var(--drop-opacity, 0.7)) 48%, rgb(125 211 252 / var(--drop-opacity, 0.7)) 100%);
+  opacity: 0;
+  animation-name: rain-drop-fall;
+  animation-duration: var(--drop-duration, 1.1s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-delay: var(--drop-delay, 0s);
+}
+
+@keyframes rain-drop-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(var(--drop-tilt, 8deg));
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(var(--drop-drift, 12px), var(--drop-travel, 240px), 0) rotate(var(--drop-tilt, 8deg));
+    opacity: 0;
+  }
+}
+
+.atmosphere[data-weather='thunder']::before {
+  mask-image: radial-gradient(circle var(--storm-radius) at var(--glow-x) var(--glow-y), #000, transparent);
+}
+
+@media (max-width: 760px) {
+  .atmosphere[data-layout='row'] {
+    --glow-x: 32%;
+  }
+}
+
+/* Temporarily static: ambient glow/cloud/sun animations disabled due to issues.
+   Keep the weather-tinted base/accents rendered once with no motion. Falling
+   raindrops are intentionally exempt: they are a capped set of cheap
+   transform/opacity loops scoped to rain-type cards. Re-enable the rest by
+   removing this override. */
+.atmosphere::before,
+.atmosphere::after,
+.rowAccent,
+.sunGlow {
+  animation: none !important;
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atmosphere,
+  .atmosphere::before,
+  .atmosphere::after,
+  .rowAccent,
+  .sunGlow,
+  .rainDrop {
+    transition: none;
+    animation: none;
+  }
+  /* Parked mid-fall instead of hidden: base opacity is 0 and drops start
+     above the card, so without this they would vanish entirely. */
+  .rainDrop {
+    top: var(--drop-y, 40%);
+    opacity: var(--drop-opacity, 0.7);
+    transform: translate3d(calc(var(--drop-drift, 12px) * 0.55), 40px, 0) rotate(var(--drop-tilt, 8deg));
+  }
+}
+
+@media (forced-colors: active) {
+  .atmosphere { display: none; }
+}

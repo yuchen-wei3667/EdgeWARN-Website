@@ -1,0 +1,35 @@
+# Dependencies
+node_modules
+
+# Next.js
+/.next/
+/out/
+/public/maplibre/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+
+# Environment
+.env
+.env*.local
+.envrc
+
+# Logs, caches and coverage
+*.log
+.cache
+/coverage/
+
+# Local data and screenshots
+screenshots/
+data/*
+!data/us-states-20m.json
+
+# Editor and agent scratch
+.DS_Store
+.jules
+.Jules
+.kilo
+.claude/
+.agent/
+.vscode/
+HANDOFF.md

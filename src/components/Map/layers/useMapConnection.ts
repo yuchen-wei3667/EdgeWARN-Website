@@ -1,0 +1,363 @@
+'use client';
+
+import { useState, useRef, useCallback, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
+import { loadBundledColormaps } from '@/utils/colormaps/bundle';
+import type { EdgeWARNAPI } from '@edgewarn/web-utils/net';
+import { createEdgeWARNClient } from '@/utils/api/clients';
+import { Colormap, LayerState } from '@/types';
+import { DEFAULT_MAP_PRODUCT, DEFAULT_PRODUCT } from '../constants';
+import { radarOpacityDefault } from '@/hooks/useSettings';
+import { touchEndpoint, saveEndpoint, generateEndpointName } from '@/utils/api/endpoint-cache';
+import { DEFAULT_API_BASE_URL } from '@/utils/api/defaultBaseUrl';
+import { UseMapConnectionReturn } from '@/types';
+import { debugLog } from '@/utils/helpers/debug';
+import { fetchMrmsTimelineNear, isMrmsProduct, MRMS_UNAVAILABLE_REASON, MRMS_UNSUPPORTED_REASON } from './mrms/mrmsSource';
+import { isMrmsPipelineSupported } from './mrms/mrmsPipelineSingleton';
+import { GOES_PRODUCTS, GOES_RGB_PRODUCTS, DEFAULT_GOES_SECTOR, goesFrameKey } from '@edgewarn/web-utils/goes';
+import { fetchGoesBandTimelineNear, isGoesS3Product } from './goes/goesSource';
+import { MRMS_PRODUCTS } from '@edgewarn/web-utils/mrms';
+import { parseTimestampUTC } from '@edgewarn/web-utils/time';
+import { fillTimelineGaps } from '@/utils/helpers/timelineGaps';
+import { archiveTimestamps, type ArchiveSpan } from '../archive/archiveModel';
+
+const DEFAULT_UNIFIED_API_URL = DEFAULT_API_BASE_URL;
+const HEALTH_WARNING = 'The unified API health check is failing. Displayed data may be stale.';
+
+function normalizeEndpoint(value: string): string {
+    const endpoint = value.trim().replace(/\/$/, '');
+    if (!endpoint) return DEFAULT_UNIFIED_API_URL;
+    if (endpoint.startsWith('/')) return endpoint;
+    const parsed = new URL(endpoint);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new Error('The unified API endpoint must use HTTP or HTTPS.');
+    }
+    return parsed.toString().replace(/\/$/, '');
+}
+
+function routeUsesUnifiedApi(pathname: string): boolean {
+    return pathname === '/' || pathname === '/interactive-map';
+}
+
+
+export function useMapConnection(): UseMapConnectionReturn {
+    // URLs - initialize with defaults, will be updated from cache in useEffect
+    const pathname = usePathname();
+    const [apiUrl, setApiUrl] = useState(DEFAULT_UNIFIED_API_URL);
+
+    // Connection state
+    const [isConnected, setIsConnected] = useState(false);
+    const [isAutoConnecting, setIsAutoConnecting] = useState(false);
+    const [connectionStatus, setConnectionStatus] = useState<UseMapConnectionReturn['connectionStatus']>('idle');
+    const [degradedReasons, setDegradedReasons] = useState<string[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    // API refs
+    const apiRef = useRef<EdgeWARNAPI | null>(null);
+
+    // Data
+    const [timestamps, setTimestamps] = useState<string[]>([]);
+    const [products, setProducts] = useState<string[]>([]);
+    const [activeLayers, setActiveLayers] = useState<Record<string, LayerState>>({});
+    const [productTimestamps, setProductTimestamps] = useState<Record<string, string[]>>({});
+    const [colormaps, setColormaps] = useState<Colormap[]>([]);
+
+    // Current state
+    const [currentIndex, setCurrentIndex] = useState(0);
+
+    // Flash state
+    const [isFlashing, setIsFlashing] = useState(false);
+
+    // Archive mode. The ref is read inside async work, which must not overwrite the archive's timeline.
+    const [archive, setArchive] = useState<ArchiveSpan | null>(null);
+    const archiveRef = useRef<ArchiveSpan | null>(null);
+    const catalogLoadedRef = useRef(false);
+
+    /** The products, colormaps and layer defaults. None of it comes from EdgeWARN Core, so archive mode can load it alone. */
+    const loadCatalog = useCallback(async () => {
+        const warnings: string[] = [];
+        const prods = [...MRMS_PRODUCTS.filter(p => p.available).map(p => p.id), ...GOES_PRODUCTS, ...GOES_RGB_PRODUCTS];
+        if (!isMrmsPipelineSupported()) warnings.push(MRMS_UNSUPPORTED_REASON);
+        setProducts(prods);
+
+        try {
+            const fetchedColormaps = await loadBundledColormaps();
+            debugLog('useMapConnection', 'Loaded colormaps', {
+                count: fetchedColormaps.length,
+                types: fetchedColormaps.map((colormap) => colormap.type),
+            });
+            setColormaps(fetchedColormaps);
+        } catch (e) {
+            console.warn("Failed to fetch colormaps", e);
+            warnings.push('Colormaps are unavailable. Some legends or raster colors may be missing.');
+            setColormaps([]);
+        }
+
+        const initialLayers: Record<string, LayerState> = {};
+        const shown = [DEFAULT_MAP_PRODUCT, DEFAULT_PRODUCT].find(p => prods.includes(p)) ?? prods[0];
+        prods.forEach(p => {
+            initialLayers[p] = {
+                visible: p === shown,
+                opacity: radarOpacityDefault()
+            };
+        });
+        setActiveLayers(initialLayers);
+        catalogLoadedRef.current = true;
+        return { prods, initialLayers, warnings };
+    }, []);
+
+    const enterArchive = useCallback((span: ArchiveSpan) => {
+        archiveRef.current = span;
+        setArchive(span);
+        setTimestamps(archiveTimestamps(span, Date.now()));
+        if (catalogLoadedRef.current) return;
+        void loadCatalog()
+            .then(({ warnings }) => setDegradedReasons(prev => [...new Set([...prev, ...warnings])]))
+            .catch((e) => console.warn('Archive catalog failed', e));
+    }, [loadCatalog]);
+
+    const exitArchive = useCallback(() => {
+        archiveRef.current = null;
+        setArchive(null);
+        const api = apiRef.current;
+        // Without EdgeWARN Core the bar is empty until it connects, as it is on a live page.
+        if (!api) {
+            setTimestamps([]);
+            setCurrentIndex(0);
+            return;
+        }
+        void api.fetchTimestamps()
+            .then((list) => {
+                if (archiveRef.current) return;
+                const ts = fillTimelineGaps(list);
+                setTimestamps(ts);
+                setCurrentIndex(Math.max(0, ts.length - 1));
+            })
+            .catch((e) => {
+                if (archiveRef.current) return;
+                console.warn('Failed to reload EdgeWARN frames', e);
+                setTimestamps([]);
+                setCurrentIndex(0);
+            });
+    }, []);
+
+
+
+
+    // Connect handler
+    const handleConnect = useCallback(async (overrideApiUrl?: string) => {
+        let finalApiUrl: string;
+        try {
+            finalApiUrl = normalizeEndpoint(overrideApiUrl ?? apiUrl);
+        } catch (err) {
+            setError((err as Error).message);
+            setConnectionStatus('offline');
+            return;
+        }
+
+        setApiUrl(finalApiUrl);
+
+        setLoading(true);
+        setError(null);
+        if (!archiveRef.current) setDegradedReasons([]);
+        setConnectionStatus('connecting');
+
+        try {
+            // Protocol validation
+            if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
+                if (finalApiUrl.toLowerCase().startsWith('http:')) {
+                    throw new Error('Mixed Content: Cannot connect to an insecure HTTP API from an HTTPS page. Please use an HTTPS API URL.');
+                }
+            }
+
+            apiRef.current = createEdgeWARNClient(finalApiUrl);
+
+            const ts = fillTimelineGaps(await apiRef.current.fetchTimestamps());
+            // In archive mode the timeline is the archive's; EdgeWARN's list waits until LIVE.
+            if (!archiveRef.current) {
+                setTimestamps(ts);
+                // The cursor opens on the newest frame together with the list. Setting it after the awaits below
+                // overwrote a link's `t`, which is applied as soon as the list is in, so shared frames opened live.
+                if (ts.length > 0) setCurrentIndex(ts.length - 1);
+            }
+
+            const serviceWarnings: string[] = [];
+            if (!archiveRef.current) {
+                try {
+                    const { prods, initialLayers, warnings } = await loadCatalog();
+                    if (!archiveRef.current) {
+                        serviceWarnings.push(...warnings);
+
+                        // Fetch timestamps for the visible products, and for the homepage map's product, which nothing else lists
+                        const visibleProds = [...new Set([...Object.keys(initialLayers).filter(k => initialLayers[k].visible), ...prods.filter(p => p === DEFAULT_PRODUCT)])];
+
+                        const tsPromises = visibleProds.map(async p => {
+                            try {
+                                const cursor = ts.at(-1) ? parseTimestampUTC(ts.at(-1)!) : null;
+                                const productTs = !cursor ? [] : isMrmsProduct(p)
+                                    ? await fetchMrmsTimelineNear(p, cursor)
+                                    : isGoesS3Product(p) ? await fetchGoesBandTimelineNear(p, DEFAULT_GOES_SECTOR, cursor) : [];
+                                return { p: isGoesS3Product(p) ? goesFrameKey(p, DEFAULT_GOES_SECTOR) : p, ts: productTs };
+                            } catch (e) {
+                                console.warn(`Failed to update timestamps for ${p}`, e);
+                                return null;
+                            }
+                        });
+
+                        const results = await Promise.all(tsPromises);
+                        if (!archiveRef.current) {
+                            const failed = visibleProds.filter((p, index) => results[index] === null);
+                            if (failed.some(isMrmsProduct)) serviceWarnings.push(MRMS_UNAVAILABLE_REASON);
+                            if (failed.some((p) => !isMrmsProduct(p))) serviceWarnings.push('One or more radar products have no available timeline.');
+
+                            setProductTimestamps(prev => {
+                                const next = { ...prev };
+                                results.forEach(r => {
+                                    if (r) next[r.p] = Array.isArray(r.ts) ? r.ts.sort() : [];
+                                });
+                                return next;
+                            });
+                        }
+                    }
+                } catch (e) {
+                    console.warn("EWMRS connection failed", e);
+                    if (!archiveRef.current) {
+                        serviceWarnings.push('Rendering catalog is unavailable. Radar and model layers are disabled.');
+                        setProducts([]);
+                        setActiveLayers({});
+                    }
+                }
+            }
+
+            setIsConnected(true);
+            // In archive mode the archive owns the layers and warnings; establishing the client must not reset them.
+            if (archiveRef.current) {
+                setConnectionStatus('online');
+            } else {
+                setDegradedReasons(serviceWarnings);
+                setConnectionStatus(serviceWarnings.length > 0 ? 'degraded' : 'online');
+            }
+
+            // Cache the successful endpoint
+            touchEndpoint(finalApiUrl);
+            saveEndpoint({
+                name: generateEndpointName(finalApiUrl),
+                apiUrl: finalApiUrl,
+            });
+
+        } catch (err) {
+            let message = (err as Error).message;
+            if (message === 'Failed to fetch' || message.includes('Network request failed')) {
+                if (window.location.protocol === 'https:' && finalApiUrl.toLowerCase().startsWith('https:')) {
+                    message = 'Network error. If using self-signed certificates, you may need to open the API URL in a new tab and accept the warning.';
+                } else {
+                    message = 'Network error. Please check if the API server is running and accessible.';
+                }
+            }
+            setError(message);
+            setIsConnected(false);
+            setConnectionStatus('offline');
+        } finally {
+            setLoading(false);
+        }
+    }, [apiUrl, loadCatalog]);
+
+    // Only routes that consume Core/EWMRS data initialize the unified client.
+    useEffect(() => {
+        if (!routeUsesUnifiedApi(pathname) || connectionStatus !== 'idle') return;
+        setIsAutoConnecting(true);
+        handleConnect().finally(() => {
+            setIsAutoConnecting(false);
+        });
+    }, [connectionStatus, handleConnect, pathname]);
+
+    // The browser knows the moment the network drops; waiting for the next failed request left the map saying
+    // "online" for about 10 s with every control live. Frames already loaded stay; the bar pauses (TimelineBar's
+    // `offline`). When the network returns, the map reconnects by itself.
+    const offlineByBrowserRef = useRef(false);
+    useEffect(() => {
+        const goOffline = () => {
+            offlineByBrowserRef.current = true;
+            setIsConnected(false);
+            setConnectionStatus('offline');
+            setError('You are offline. The map reconnects when the network is back.');
+        };
+        const goOnline = () => {
+            if (!offlineByBrowserRef.current) return;
+            offlineByBrowserRef.current = false;
+            setError(null);
+            void handleConnect();
+        };
+        // Opened offline: said once the first render is up, not in the middle of this effect.
+        const opened = navigator.onLine === false ? window.setTimeout(goOffline, 0) : null;
+        window.addEventListener('offline', goOffline);
+        window.addEventListener('online', goOnline);
+        return () => {
+            if (opened !== null) window.clearTimeout(opened);
+            window.removeEventListener('offline', goOffline);
+            window.removeEventListener('online', goOnline);
+        };
+    }, [handleConnect]);
+
+    // Keep-alive ping to prevent Nginx 5min timeout
+    useEffect(() => {
+        if (!isConnected || !apiRef.current) return;
+
+        const PING_INTERVAL = 4 * 60 * 1000; // 4 minutes
+        const interval = setInterval(() => {
+            apiRef.current?.checkHealth()
+                .then(() => {
+                    setDegradedReasons(prev => {
+                        const next = prev.filter(reason => reason !== HEALTH_WARNING);
+                        if (next.length === 0) setConnectionStatus('online');
+                        return next;
+                    });
+                })
+                .catch(() => {
+                    setConnectionStatus('degraded');
+                    setDegradedReasons(prev => prev.includes(HEALTH_WARNING) ? prev : [...prev, HEALTH_WARNING]);
+                });
+        }, PING_INTERVAL);
+
+        return () => clearInterval(interval);
+    }, [isConnected]);
+
+    const setServiceWarning = useCallback((reason: string, active: boolean) => {
+        setDegradedReasons(prev => {
+            if (active === prev.includes(reason)) return prev;
+            const next = active ? [...prev, reason] : prev.filter(r => r !== reason);
+            setConnectionStatus(status => (status === 'offline' || status === 'idle' || status === 'connecting')
+                ? status : (next.length > 0 ? 'degraded' : 'online'));
+            return next;
+        });
+    }, []);
+
+    return {
+        apiUrl,
+        isConnected,
+        connectionStatus,
+        degradedReasons,
+        isAutoConnecting,
+        loading,
+        error,
+        apiRef,
+        timestamps,
+        setTimestamps,
+        products,
+        activeLayers,
+        setActiveLayers,
+        productTimestamps,
+        setProductTimestamps,
+        colormaps,
+        currentIndex,
+        setCurrentIndex,
+        isFlashing,
+        setIsFlashing,
+        handleConnect,
+        setServiceWarning,
+        archive,
+        enterArchive,
+        exitArchive,
+    };
+}

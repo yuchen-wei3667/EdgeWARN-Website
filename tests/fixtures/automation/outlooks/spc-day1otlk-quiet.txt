@@ -1,0 +1,31 @@
+SPC AC 200542
+
+   Day 1 Convective Outlook  
+   NWS Storm Prediction Center Norman OK
+   1142 PM CST Thu Nov 19 2026
+
+   Valid 201200Z - 211200Z
+
+   ...NO SEVERE THUNDERSTORM AREAS FORECAST...
+
+   ...SUMMARY...
+   Severe storms are not forecast across the U.S. today and tonight.
+
+   ...DISCUSSION...
+   At mid-levels, a shortwave ridge will move into the Great Lakes
+   region today as a large-scale trough moves through the Intermountain
+   West. Ahead of the trough, southwesterly mid-level flow will become
+   established over the central U.S. In response, a broad low-level jet
+   will strengthen from the Great Plains into the Upper Mississippi
+   Valley. Strong lift associated with the low-level jet and elevated
+   instability will contribute to a potential for isolated
+   thunderstorms tonight from central Nebraska into southwest
+   Minnesota. Additional storms will be possible within a moist airmass
+   over the Florida Peninsula. No severe threat is forecast across the
+   continental U.S. today and tonight.
+
+   ..Broyles.. 11/20/2026
+
+   CLICK TO GET WUUS01 PTSDY1 PRODUCT
+
+   NOTE: THE NEXT DAY 1 OUTLOOK IS SCHEDULED BY 1300Z

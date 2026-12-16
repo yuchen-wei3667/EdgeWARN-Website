@@ -1,0 +1,105 @@
+/* Colour table import and value range under an active radar layer. Values come from the --ew-float-* tokens of the floating window around it. */
+.root {
+    --ct-space-1: var(--ew-float-space-1);
+    --ct-space-2: var(--ew-float-space-2);
+    --ct-line: var(--ew-float-line-strong);
+    --ct-radius: var(--ew-float-radius-sm);
+    --ct-field: var(--ew-float-field);
+    --ct-text: var(--ew-float-text);
+    --ct-muted: var(--ew-float-muted);
+    --ct-faint: var(--ew-float-faint);
+    --ct-accent: var(--ew-float-accent);
+    --ct-accent-soft: var(--ew-float-accent-soft);
+    --ct-hairline: var(--ew-float-hairline);
+    --ct-focus-width: var(--ew-float-focus-width);
+    --ct-text-xs: var(--ew-float-text-xs);
+    --ct-text-2xs: var(--ew-float-text-2xs);
+    --ct-pad-y: var(--ew-float-chip-pad-y);
+    --ct-pad-x: var(--ew-float-chip-pad-x);
+    --ct-number-width: 4.5rem;
+    /* error text (STYLING.md: rose) */
+    --ct-error: #fda4af;
+}
+
+.root {
+    display: grid;
+    gap: var(--ct-space-1);
+    padding-top: var(--ct-space-1);
+    color: var(--ct-muted);
+    font-size: var(--ct-text-xs);
+}
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ct-space-1) var(--ct-space-2);
+}
+
+.label {
+    color: var(--ct-muted);
+}
+
+.value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ct-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.button {
+    padding: var(--ct-pad-y) var(--ct-pad-x);
+    border: var(--ct-hairline) solid var(--ct-line);
+    border-radius: var(--ct-radius);
+    background: transparent;
+    color: var(--ct-muted);
+    font: inherit;
+    cursor: pointer;
+}
+
+.button:hover {
+    border-color: var(--ct-accent);
+    background: var(--ct-accent-soft);
+    color: var(--ct-accent);
+}
+
+.button:focus-visible,
+.number:focus-visible {
+    outline: var(--ct-focus-width) solid var(--ct-accent);
+    outline-offset: var(--ct-focus-width);
+}
+
+.file {
+    display: none;
+}
+
+.number {
+    width: var(--ct-number-width);
+    padding: var(--ct-pad-y) var(--ct-pad-x);
+    border: var(--ct-hairline) solid var(--ct-line);
+    border-radius: var(--ct-radius);
+    background: var(--ct-field);
+    color: var(--ct-text);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+}
+
+.units {
+    color: var(--ct-faint);
+}
+
+.error,
+.note {
+    margin: 0;
+    font-size: var(--ct-text-2xs);
+}
+
+.error {
+    color: var(--ct-error);
+}
+
+.note {
+    color: var(--ct-faint);
+}

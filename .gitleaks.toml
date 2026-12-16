@@ -1,0 +1,9 @@
+title = "EdgeWARN Website gitleaks config"
+
+[extend]
+useDefault = true
+
+# Fixture URLs in the NWS zone URL test, including a deliberately fake user:pass@ URL.
+[allowlist]
+description = "Test fixture URLs"
+paths = ['''tests/automation-alert-zone-urls\.test\.mjs''']

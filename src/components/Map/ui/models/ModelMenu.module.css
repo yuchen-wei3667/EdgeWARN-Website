@@ -1,0 +1,295 @@
+/* The grouped model picker. Values come from the --ew-float-* tokens of the floating layer, each with a fallback so it also works in the /models sidebar. */
+.root {
+    --ew-menu-space-1: var(--ew-float-space-1, 0.25rem);
+    --ew-menu-space-2: var(--ew-float-space-2, 0.5rem);
+    --ew-menu-space-3: var(--ew-float-space-3, 0.75rem);
+    --ew-menu-radius-sm: var(--ew-float-radius-sm, 0.1875rem);
+    --ew-menu-radius-md: var(--ew-float-radius-md, 0.3125rem);
+    --ew-menu-radius-pill: var(--ew-float-radius-pill, 0.5rem);
+    --ew-menu-hairline: var(--ew-float-hairline, 1px);
+    --ew-menu-focus-width: var(--ew-float-focus-width, 2px);
+    --ew-menu-text-2xs: var(--ew-float-text-2xs, 0.6875rem);
+    --ew-menu-text-xs: var(--ew-float-text-xs, 0.75rem);
+    --ew-menu-weight-medium: var(--ew-float-weight-medium, 500);
+    --ew-menu-surface: var(--ew-float-surface, #0a1224);
+    --ew-menu-surface-2: var(--ew-float-surface-2, #111c34);
+    --ew-menu-field: var(--ew-float-field, #060c1a);
+    --ew-menu-line: var(--ew-float-line, rgba(148, 163, 184, 0.22));
+    --ew-menu-text: var(--ew-float-text, #e2e8f0);
+    --ew-menu-muted: var(--ew-float-muted, #94a3b8);
+    --ew-menu-faint: var(--ew-float-faint, #8a9bb0);
+    --ew-menu-accent: var(--ew-float-accent, #22d3ee);
+    --ew-menu-accent-soft: var(--ew-float-accent-soft, rgba(34, 211, 238, 0.12));
+    --ew-menu-ai: #c4b5fd;
+    --ew-menu-ai-soft: rgba(167, 139, 250, 0.14);
+    --ew-menu-fast: var(--ew-float-fast, 120ms);
+    --ew-menu-shadow: var(--ew-float-shadow, 0 1.25rem 2.75rem rgba(0, 0, 0, 0.5));
+    --ew-menu-width: 20rem;
+    --ew-menu-max-height: 24rem;
+    --ew-menu-offset: 0.25rem;
+    --ew-menu-trigger-width: 8rem;
+    --ew-menu-trigger-height: var(--ew-menu-fill-height, 2rem);
+    --ew-menu-icon: 0.875rem;
+    --ew-menu-row-gap: 0.125rem;
+    --ew-menu-z: 20;
+    --ew-menu-flip: 180deg;
+    --ew-menu-disabled-opacity: 0.5;
+
+    position: relative;
+    display: inline-block;
+}
+
+.trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ew-menu-space-2);
+    width: var(--ew-menu-trigger-width);
+    min-width: 0;
+    padding: var(--ew-menu-space-1) var(--ew-menu-space-2);
+    border: var(--ew-menu-hairline) solid var(--ew-menu-line);
+    border-radius: var(--ew-menu-radius-md);
+    background: var(--ew-menu-field);
+    color: var(--ew-menu-text);
+    font: inherit;
+    font-size: var(--ew-menu-text-xs);
+    cursor: pointer;
+    transition: border-color var(--ew-menu-fast);
+}
+
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+    border-color: var(--ew-menu-accent);
+}
+
+.trigger.inline {
+    width: auto;
+    padding-inline: var(--ew-menu-space-1);
+    border-color: transparent;
+    background: transparent;
+    color: var(--ew-menu-faint);
+}
+
+.trigger.inline:hover,
+.trigger.inline[aria-expanded="true"] {
+    border-color: var(--ew-menu-line);
+    color: var(--ew-menu-text);
+}
+
+.name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chevron {
+    flex: none;
+    width: var(--ew-menu-icon);
+    height: var(--ew-menu-icon);
+    color: var(--ew-menu-muted);
+    transition: rotate var(--ew-menu-fast);
+}
+
+.trigger[aria-expanded="true"] .chevron {
+    rotate: var(--ew-menu-flip);
+}
+
+.menu {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: 0;
+    z-index: var(--ew-menu-z);
+    width: var(--ew-menu-width);
+    max-width: 100vw;
+    margin-top: var(--ew-menu-offset);
+    display: flex;
+    flex-direction: column;
+    border: var(--ew-menu-hairline) solid var(--ew-menu-line);
+    border-radius: var(--ew-menu-radius-md);
+    background: var(--ew-menu-surface);
+    box-shadow: var(--ew-menu-shadow);
+    overflow: hidden;
+}
+
+.search {
+    display: flex;
+    align-items: center;
+    gap: var(--ew-menu-space-2);
+    padding: var(--ew-menu-space-2) var(--ew-menu-space-3);
+    border-bottom: var(--ew-menu-hairline) solid var(--ew-menu-line);
+    color: var(--ew-menu-faint);
+}
+
+.search svg {
+    flex: none;
+    width: var(--ew-menu-icon);
+    height: var(--ew-menu-icon);
+}
+
+.search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ew-menu-text);
+    font: inherit;
+    font-size: var(--ew-menu-text-xs);
+}
+
+.search input:focus-visible {
+    outline: none;
+}
+
+.search:focus-within {
+    box-shadow: inset 0 calc(-1 * var(--ew-menu-focus-width)) 0 var(--ew-menu-accent);
+}
+
+.list {
+    max-height: var(--ew-menu-max-height);
+    overflow-y: auto;
+    padding: var(--ew-menu-space-1);
+}
+
+.group {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ew-menu-space-2);
+    padding: var(--ew-menu-space-2) var(--ew-menu-space-2) var(--ew-menu-space-1);
+    color: var(--ew-menu-faint);
+    font-size: var(--ew-menu-text-2xs);
+}
+
+.group i {
+    margin-left: auto;
+    font-style: normal;
+}
+
+.item {
+    display: flex;
+    align-items: center;
+    gap: var(--ew-menu-space-2);
+    width: 100%;
+    padding: var(--ew-menu-space-1) var(--ew-menu-space-2);
+    border: 0;
+    border-radius: var(--ew-menu-radius-sm);
+    background: transparent;
+    color: var(--ew-menu-text);
+    font: inherit;
+    font-size: var(--ew-menu-text-xs);
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--ew-menu-fast), color var(--ew-menu-fast);
+}
+
+.item:hover,
+.item:focus-visible {
+    background: var(--ew-menu-surface-2);
+}
+
+.item[aria-selected="true"] {
+    background: var(--ew-menu-accent-soft);
+    color: var(--ew-menu-accent);
+}
+
+.item:focus-visible,
+.trigger:focus-visible {
+    outline: var(--ew-menu-focus-width) solid var(--ew-menu-accent);
+    outline-offset: calc(-1 * var(--ew-menu-focus-width));
+}
+
+.text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ew-menu-row-gap);
+}
+
+.itemName {
+    font-weight: var(--ew-menu-weight-medium);
+}
+
+/* The fields a search found the model by. */
+.itemFields {
+    overflow: hidden;
+    color: var(--ew-menu-muted);
+    font-size: var(--ew-menu-text-2xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tag {
+    flex: none;
+    padding: 0 var(--ew-menu-space-2);
+    border: var(--ew-menu-hairline) solid var(--ew-menu-line);
+    border-radius: var(--ew-menu-radius-pill);
+    color: var(--ew-menu-muted);
+    font-size: var(--ew-menu-text-2xs);
+    white-space: nowrap;
+}
+
+.tag[data-kind="ensemble"] {
+    border-color: var(--ew-menu-accent);
+    background: var(--ew-menu-accent-soft);
+    color: var(--ew-menu-accent);
+}
+
+.tag[data-kind="ai"] {
+    border-color: var(--ew-menu-ai);
+    background: var(--ew-menu-ai-soft);
+    color: var(--ew-menu-ai);
+}
+
+.empty {
+    margin: 0;
+    padding: var(--ew-menu-space-3);
+    color: var(--ew-menu-faint);
+    font-size: var(--ew-menu-text-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .trigger,
+    .chevron,
+    .item {
+        transition: none;
+    }
+}
+
+/* Fills its container as a boxed field, and opens toward the container's far edge when it sits in the right-hand column. */
+.root[data-fill="true"] {
+    display: block;
+}
+
+.root[data-fill="true"] .trigger {
+    width: 100%;
+    min-height: var(--ew-menu-trigger-height);
+}
+
+.root[data-align="end"] .menu {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+}
+
+/* The run picker: a wider trigger for a yyyy-mm-dd/hh stamp, and a menu that opens toward the window's right edge. */
+.root[data-run="true"] {
+    --ew-menu-trigger-width: 13rem;
+    --ew-menu-width: 18rem;
+}
+
+.root[data-run="true"] .menu {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+}
+
+.item svg {
+    flex: none;
+    width: var(--ew-menu-icon);
+    height: var(--ew-menu-icon);
+}
+
+.item:disabled {
+    background: transparent;
+    cursor: default;
+    opacity: var(--ew-menu-disabled-opacity);
+}

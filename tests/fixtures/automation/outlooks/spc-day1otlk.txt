@@ -1,0 +1,19 @@
+SPC AC 181451
+
+Day 1 Convective Outlook
+NWS Storm Prediction Center Norman OK
+0851 AM CST Wed Nov 18 2026
+
+Valid 181500Z - 191200Z
+
+...THERE IS AN ENHANCED RISK OF SEVERE THUNDERSTORMS FROM NORTHEAST
+OKLAHOMA INTO SOUTHWEST MISSOURI...
+
+...SUMMARY...
+Severe storms from Oklahoma to Missouri this afternoon and evening.
+
+...DISCUSSION...
+Fixture text written for EdgeWARN tests in the format of an SPC
+convective outlook.
+
+..Example.. 11/18/2026

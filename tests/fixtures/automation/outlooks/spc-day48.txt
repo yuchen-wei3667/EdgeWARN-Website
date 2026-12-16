@@ -1,0 +1,36 @@
+ZCZC SPCSWOD48 ALL
+   ACUS48 KWNS 200954
+   SPC AC 200954
+
+   Day 4-8 Convective Outlook  
+   NWS Storm Prediction Center Norman OK
+   0354 AM CST Fri Nov 20 2026
+
+   Valid 231200Z - 281200Z
+
+   ...DISCUSSION...
+   A surface low and cold front are forecast to pass near the Mid
+   Atlantic and southern new England coasts through D4/Monday.
+   Thunderstorms are possible immediately inland where low-level
+   moisture may temporarily be in place. However increasingly strong
+   westerly flow aloft should accelerate the front and low offshore by
+   Monday evening. It currently appears that any substantial warm
+   sector will likely remain offshore, limiting the severe risk.
+
+   Trailing portions of the front will linger near the Gulf Coast and
+   across southern FL through D5/Tuesday. Thunderstorms are possible,
+   but generally weak buoyancy and shear overlap suggest severe storms
+   are unlikely.
+
+   ...Rest of the week...
+   The aforementioned cold front will move off the Atlantic Coast and
+   into the Gulf through D6/Wednesday. Thereafter, progressive
+   mid-level flow and several embedded upper troughs will move across
+   the southern US. High pressure in the wake of second stronger front
+   expected midweek over the central US will likely prevent substantial
+   moisture return, outside of far south FL. As such, severe storms are
+   unlikely through much of the extended forecast period.
+
+   ..Lyons.. 11/20/2026
+
+   CLICK TO GET WUUS48 PTSD48 PRODUCT

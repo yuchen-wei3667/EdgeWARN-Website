@@ -1,0 +1,34 @@
+/* Area statistics beside the map. Shared tokens come from the .root block in ../ModelViewer.module.css; the few of its own are in the token rule below. */
+.area {
+    --mv-area-width: 17.5rem;
+    --mv-area-chart-height: 4.5rem;
+    --mv-area-input-width: 5.5rem;
+    --mv-area-bar-gap: 0.0625rem;
+}
+
+.area { position: absolute; top: var(--mv-space-3); right: var(--mv-space-3); z-index: var(--mv-z-notice); display: flex; flex-direction: column; gap: var(--mv-space-2); width: var(--mv-area-width); max-width: calc(100% - var(--mv-space-3) * 2); max-height: calc(100% - var(--mv-space-3) * 2); overflow-y: auto; padding: var(--mv-space-3); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-lg); background: var(--mv-glass); box-shadow: var(--mv-shadow); color: var(--mv-text); font-size: var(--mv-text-sm); }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--mv-space-2); }
+.title { margin: 0; font-size: var(--mv-text-md); font-weight: var(--mv-weight-strong); }
+.sub { margin: 0; color: var(--mv-muted); font-size: var(--mv-text-xs); line-height: var(--mv-leading); }
+.icon { display: grid; place-items: center; width: var(--mv-picker-height); height: var(--mv-picker-height); padding: 0; border: 0; border-radius: var(--mv-radius-md); background: transparent; color: var(--mv-muted); cursor: pointer; }
+.icon svg { width: var(--mv-icon); height: var(--mv-icon); }
+.icon:hover { color: var(--mv-text); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--mv-space-1); }
+.action { min-height: var(--mv-picker-height); padding: 0 var(--mv-space-3); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); color: var(--mv-text); font: inherit; font-size: var(--mv-text-xs); cursor: pointer; }
+.action:hover, .action[aria-pressed='true'] { border-color: var(--mv-accent); }
+.action:disabled { opacity: var(--mv-disabled-opacity); cursor: default; }
+.icon:focus-visible, .action:focus-visible, .input:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: var(--mv-focus-width); }
+.hint { margin: 0; color: var(--mv-muted); font-size: var(--mv-text-xs); line-height: var(--mv-leading); }
+.problem { margin: 0; color: var(--mv-bad); font-size: var(--mv-text-xs); line-height: var(--mv-leading); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mv-space-1) var(--mv-space-3); margin: 0; }
+.row { display: flex; justify-content: space-between; gap: var(--mv-space-2); min-width: 0; }
+.row dt { color: var(--mv-muted); font-size: var(--mv-text-xs); }
+.row dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: var(--mv-weight-medium); }
+.coverage { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mv-space-1) var(--mv-space-2); font-size: var(--mv-text-xs); color: var(--mv-muted); }
+.input { width: var(--mv-area-input-width); min-height: var(--mv-picker-height); padding: 0 var(--mv-space-2); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); color: var(--mv-text); font: inherit; font-size: var(--mv-text-xs); }
+.coverage output { color: var(--mv-text); font-variant-numeric: tabular-nums; font-weight: var(--mv-weight-medium); }
+.chart { display: flex; flex-direction: column; gap: var(--mv-space-1); margin: 0; }
+.bars { display: flex; align-items: flex-end; gap: var(--mv-area-bar-gap); height: var(--mv-area-chart-height); border-bottom: var(--mv-hairline) solid var(--mv-line); }
+.bar { flex: 1; min-width: 0; background: var(--mv-muted); border-radius: var(--mv-radius-sm) var(--mv-radius-sm) 0 0; }
+.bar[data-over='true'] { background: var(--mv-accent); }
+.axis { display: flex; justify-content: space-between; color: var(--mv-faint); font-size: var(--mv-text-xs); font-variant-numeric: tabular-nums; }

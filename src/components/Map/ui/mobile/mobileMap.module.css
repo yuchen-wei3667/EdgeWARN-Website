@@ -1,0 +1,1128 @@
+/* Phone map chrome: menu button, status slot, tools, the collapsed pill and the one-row time bar.
+   Desktop's Instrument palette (ui/timeline/TimelineBar.module.css, --tl-*): cyan accent, tight radii,
+   hairlines, opaque panels. Phone rules stay: body type 1rem, nothing under 0.75rem, targets --mm-hit. */
+
+.chrome {
+  /* palette: the --tl-* values */
+  --mm-ground: #060c1a;
+  --mm-panel: rgba(6, 12, 26, 0.94);
+  /* surfaces that cover other chrome (sheets, popups) are solid, or the bar shows through */
+  --mm-surface: #070e1d;
+  --mm-panel-press: #0f1d33;
+  --mm-ink: #e2e8f0;
+  --mm-quiet: #94a3b8;
+  --mm-faint: #8a9bb0;
+  --mm-rule: rgba(148, 163, 184, 0.14);
+  --mm-rule-strong: rgba(148, 163, 184, 0.22);
+  --mm-sky: #22d3ee;
+  --mm-sky-soft: rgba(34, 211, 238, 0.12);
+  --mm-sky-line: rgba(34, 211, 238, 0.28);
+  --mm-violet: #a78bfa;
+  --mm-violet-soft: rgba(167, 139, 250, 0.16);
+  --mm-violet-line: rgba(167, 139, 250, 0.35);
+  --mm-live: #4ade80;
+  --mm-live-soft: rgba(74, 222, 128, 0.12);
+  --mm-live-line: rgba(74, 222, 128, 0.25);
+  --mm-warn-ink: #fbbf24;
+  --mm-warn-soft: rgba(251, 191, 36, 0.12);
+  --mm-warn-line: rgba(251, 191, 36, 0.35);
+  --mm-rose: #fda4af;
+  --mm-seg-pending: rgba(148, 163, 184, 0.16);
+  --mm-seg-ready-dim: rgba(34, 211, 238, 0.22);
+  --mm-seg-ready: rgba(34, 211, 238, 0.5);
+  --mm-seg-fc-pending: rgba(167, 139, 250, 0.2);
+  --mm-seg-fc-ready: rgba(167, 139, 250, 0.5);
+  --mm-seg-live: rgba(251, 191, 36, 0.3);
+  --mm-seg-gap: rgba(148, 163, 184, 0.05);
+  /* archive mode: desktop's --tl-archive sepia */
+  --mm-archive: #d6b38a;
+  --mm-archive-soft: rgba(214, 179, 138, 0.14);
+  --mm-archive-line: rgba(214, 179, 138, 0.45);
+  --mm-seg-archive-dim: rgba(214, 179, 138, 0.22);
+  --mm-seg-archive: rgba(214, 179, 138, 0.5);
+  --mm-scrim: rgba(2, 5, 11, 0.6);
+  --mm-mask: #000;
+  /* type */
+  --mm-font: var(--font-sora), system-ui, sans-serif;
+  --mm-type-clock: 1.125rem;
+  --mm-type-pill: 1.25rem;
+  --mm-type-title: 1.125rem;
+  --mm-type-body: 1rem;
+  --mm-type-support: .875rem;
+  --mm-type-min: .75rem;
+  --mm-weight-thin: 300;
+  --mm-weight-regular: 400;
+  --mm-weight-label: 500;
+  --mm-weight-heading: 600;
+  --mm-track-tight: -.01em;
+  --mm-track-pill: -.03em;
+  --mm-lead-tight: 1.1;
+  --mm-lead-snug: 1.3;
+  /* space and shape */
+  --mm-space-0: .125rem;
+  --mm-space-1: .25rem;
+  --mm-space-2: .5rem;
+  --mm-space-3: .75rem;
+  --mm-space-4: 1rem;
+  --mm-radius-sm: .1875rem;
+  --mm-radius-md: .5rem;
+  --mm-radius-lg: .65rem;
+  --mm-radius-pill: 2rem;
+  --mm-radius-round: 50%;
+  --mm-hair: 1px;
+  --mm-focus: 2px;
+  --mm-playhead: 2px;
+  /* controls */
+  --mm-hit: 2.75rem;
+  --mm-play: 2.5rem;
+  /* a control drawn smaller than --mm-hit reaches it with this much invisible padding on each side */
+  --mm-hit-out: -.125rem;
+  --mm-icon: 1.125rem;
+  --mm-icon-sm: 1rem;
+  --mm-dot: .375rem;
+  --mm-spinner: .875rem;
+  --mm-field-w: 5rem;
+  --mm-flash-max: 24rem;
+  --mm-status-max: 30rem;
+  /* the rail: desktop's tape */
+  --mm-cell: .875rem;
+  --mm-hour-cell: 3.25rem;
+  /* radar mode: one cell per scan, wide enough that every scan's "~12:01:28" label fits; a wider gap between volumes */
+  --mm-scan-cell: 4rem;
+  --mm-group-gap: .5rem;
+  --mm-cell-h: 1.125rem;
+  --mm-rail-label: 1rem;
+  --mm-head: 78%;
+  --mm-label-gap: 3rem;
+  --mm-ramp-h: .25rem;
+  /* sheets (mapSheet.module.css) */
+  --mm-grabber-w: 2.25rem;
+  --mm-grabber-h: .3125rem;
+  --mm-sheet-open: .3s;
+  --mm-sheet-close: .22s;
+  --mm-tab-h: 2.5rem;
+  --mm-seg-pad: .1875rem;
+  --mm-option-max: 80%;
+  --mm-landscape-w: 24rem;
+  /* geometry */
+  --mm-mid: 50%;
+  --mm-center: -50%;
+  --mm-flush-end: -100%;
+  --mm-lift: .75rem;
+  --mm-nudge: .5rem;
+  --mm-press-scale: .97;
+  --mm-enter-scale: .98;
+  --mm-pill-scale: .96;
+  --mm-dim: .35;
+  /* motion: press feedback, then enter and exit (exits are faster), settle for the rail */
+  --mm-press: .12s;
+  --mm-enter: .22s;
+  --mm-exit: .15s;
+  --mm-settle: .22s;
+  --mm-fade: .2s;
+  --mm-dur-spin: .9s;
+  --mm-ease-out: cubic-bezier(.23, 1, .32, 1);
+  --mm-ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  --mm-z: 520;
+  --mm-z-over: 2;
+  --mm-z-sheet: 10;
+  /* room the top row (menu button, status slot) keeps clear of the bottom column */
+  --mm-top-clear: calc(var(--mm-space-4) + env(safe-area-inset-top, 0px) + var(--mm-hit) + var(--mm-space-2));
+  --mm-inset-left: max(var(--mm-space-3), env(safe-area-inset-left, 0px));
+  --mm-inset-right: max(var(--mm-space-3), env(safe-area-inset-right, 0px));
+}
+
+.chrome {
+  position: absolute;
+  inset: 0;
+  container: map-chrome / size;
+  z-index: var(--mm-z);
+  pointer-events: none;
+  font-family: var(--mm-font);
+  color: var(--mm-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* zero specificity, so each control's own colour wins */
+:where(.chrome) :where(button, input, select) {
+  font: inherit;
+  color: inherit;
+}
+
+:where(.chrome) :where(button) {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.chrome :focus-visible {
+  outline: var(--mm-focus) solid var(--mm-sky);
+  outline-offset: var(--mm-focus);
+}
+
+/* Feedback on the press itself; release is the same short curve. */
+.press {
+  transition: transform var(--mm-press) var(--mm-ease-out);
+}
+
+.press:active:not(:disabled) {
+  transform: scale(var(--mm-press-scale));
+}
+
+/* ---------- top row: menu button and the status slot ---------- */
+
+.mapButton {
+  position: absolute;
+  top: calc(var(--mm-space-4) + env(safe-area-inset-top, 0px));
+  left: var(--mm-inset-left);
+  display: grid;
+  place-items: center;
+  width: var(--mm-hit);
+  height: var(--mm-hit);
+  padding: 0;
+  border: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-md);
+  background: var(--mm-panel);
+  color: var(--mm-ink);
+  pointer-events: auto;
+}
+
+.mapButton svg,
+.roundButton svg,
+.statusAction svg {
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+}
+
+.mapButton:active {
+  background: var(--mm-panel-press);
+}
+
+/* Home link: second button of the top row, right of the menu button. */
+.homeButton {
+  left: calc(var(--mm-inset-left) + var(--mm-hit) + var(--mm-space-2));
+  text-decoration: none;
+}
+
+.homeButton svg {
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+}
+
+/* The slot right of the menu and home buttons: a status sentence, an error with its action, or the station chip. */
+.statusSlot {
+  position: absolute;
+  top: calc(var(--mm-space-4) + env(safe-area-inset-top, 0px));
+  left: calc(var(--mm-inset-left) + 2 * (var(--mm-hit) + var(--mm-space-2)));
+  right: var(--mm-inset-right);
+  display: grid;
+  justify-items: start;
+  gap: var(--mm-space-2);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--mm-space-2);
+  max-width: min(100%, var(--mm-status-max));
+  min-height: var(--mm-hit);
+  padding: var(--mm-space-2) var(--mm-space-3);
+  border: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-md);
+  background: var(--mm-panel);
+  font-size: var(--mm-type-support);
+  line-height: var(--mm-lead-snug);
+  pointer-events: auto;
+}
+
+.status svg {
+  flex: none;
+  width: var(--mm-icon-sm);
+  height: var(--mm-icon-sm);
+}
+
+.statusError {
+  padding-right: var(--mm-space-1);
+  color: var(--mm-rose);
+}
+
+.statusText {
+  min-width: 0;
+}
+
+.statusAction {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mm-space-1);
+  min-height: var(--mm-hit);
+  margin-block: calc(-1 * var(--mm-space-2));
+  padding-inline: var(--mm-space-3);
+  border: 0;
+  border-radius: var(--mm-radius-md);
+  background: transparent;
+  color: var(--mm-ink);
+  font-weight: var(--mm-weight-label);
+  cursor: pointer;
+}
+
+.statusAction:active {
+  background: var(--mm-panel-press);
+}
+
+.spinner {
+  flex: none;
+  width: var(--mm-spinner);
+  height: var(--mm-spinner);
+  border: var(--mm-focus) solid var(--mm-rule-strong);
+  border-top-color: var(--mm-sky);
+  border-radius: var(--mm-radius-round);
+  animation: spin var(--mm-dur-spin) linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(1turn); }
+}
+
+/* Radar mode: the station chip (opens the product and tilt sheet) and its own close button. */
+.station {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--mm-hit);
+  padding-left: var(--mm-space-1);
+  border: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-md);
+  background: var(--mm-panel);
+  pointer-events: auto;
+}
+
+.stationChip {
+  display: flex;
+  align-items: center;
+  gap: var(--mm-space-2);
+  min-width: 0;
+  min-height: var(--mm-hit);
+  padding: 0 var(--mm-space-2);
+  border: 0;
+  border-radius: var(--mm-radius-md);
+  background: transparent;
+  font-size: var(--mm-type-support);
+  text-align: left;
+  cursor: pointer;
+}
+
+.stationChip svg {
+  flex: none;
+  width: var(--mm-icon-sm);
+  height: var(--mm-icon-sm);
+  color: var(--mm-quiet);
+}
+
+.stationChip .badge {
+  color: var(--mm-c);
+}
+
+.stationId {
+  flex: none;
+  color: var(--mm-live);
+  font-weight: var(--mm-weight-heading);
+}
+
+.stationText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stationClose {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--mm-hit);
+  height: var(--mm-hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--mm-radius-md);
+  background: transparent;
+  color: var(--mm-quiet);
+  cursor: pointer;
+}
+
+.stationClose svg {
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+}
+
+.stationChip:active,
+.stationClose:active {
+  background: var(--mm-panel-press);
+}
+
+/* A new critical warning at the user's location, while a station holds the status slot. Name only. */
+.flash {
+  display: flex;
+  align-items: center;
+  max-width: min(100%, var(--mm-flash-max));
+  border: var(--mm-hair) solid var(--mm-c);
+  border-radius: var(--mm-radius-md);
+  background: var(--mm-surface);
+  pointer-events: auto;
+  transition: opacity var(--mm-enter) ease, transform var(--mm-enter) var(--mm-ease-out);
+}
+
+@starting-style {
+  .flash {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--mm-nudge)));
+  }
+}
+
+.flashOpen {
+  display: flex;
+  align-items: center;
+  gap: var(--mm-space-2);
+  min-height: var(--mm-hit);
+  padding: 0 var(--mm-space-3);
+  border: 0;
+  background: transparent;
+  font-size: var(--mm-type-body);
+  font-weight: var(--mm-weight-heading);
+  cursor: pointer;
+}
+
+.flashOpen svg {
+  flex: none;
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+  color: var(--mm-c);
+}
+
+/* ---------- bottom column: desktop note, tool panels, the pill or the bar ---------- */
+
+.bottom {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mm-space-2);
+  max-height: calc(100% - var(--mm-top-clear));
+}
+
+.hint {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--mm-space-2);
+  margin-inline: var(--mm-inset-left) var(--mm-inset-right);
+  padding: var(--mm-space-1) var(--mm-space-1) var(--mm-space-1) var(--mm-space-3);
+  border: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-md);
+  background: var(--mm-panel);
+  color: var(--mm-quiet);
+  font-size: var(--mm-type-support);
+  line-height: var(--mm-lead-snug);
+  pointer-events: auto;
+}
+
+.hintText {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.hintDismiss {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--mm-hit);
+  height: var(--mm-hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--mm-radius-md);
+  background: transparent;
+  color: var(--mm-quiet);
+  cursor: pointer;
+}
+
+.hintDismiss svg {
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+}
+
+.hintDismiss:active {
+  background: var(--mm-panel-press);
+}
+
+/* Tool panels (measure fields, location search) portal here. A tall one scrolls inside the slot. */
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mm-space-2);
+  min-height: 0;
+  padding-inline: var(--mm-inset-left) var(--mm-inset-right);
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+
+.slot > * {
+  min-height: 0;
+}
+
+.slot:empty {
+  display: none;
+}
+
+.panel {
+  border: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-lg);
+  background: var(--mm-surface);
+  color: var(--mm-ink);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mm-space-3);
+  padding: var(--mm-space-2) var(--mm-space-2) var(--mm-space-2) var(--mm-space-4);
+  font-size: var(--mm-type-support);
+}
+
+.fieldInput {
+  width: var(--mm-field-w);
+  min-height: var(--mm-hit);
+  border: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-md);
+  background: var(--mm-ground);
+  font-size: var(--mm-type-body);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.error {
+  padding: var(--mm-space-3) var(--mm-space-4);
+  color: var(--mm-warn-ink);
+  font-size: var(--mm-type-support);
+}
+
+/* The row above the bar: the pill or the collapse button on the left, the toolbox on the right. */
+.over {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--mm-space-2);
+  padding-inline: var(--mm-inset-left) var(--mm-inset-right);
+}
+
+.over > * {
+  pointer-events: auto;
+}
+
+.bottom[data-open="false"] .over {
+  padding-bottom: calc(var(--mm-space-3) + env(safe-area-inset-bottom, 0px));
+}
+
+.roundButton {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--mm-hit);
+  height: var(--mm-hit);
+  padding: 0;
+  border: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-round);
+  background: var(--mm-panel);
+  color: var(--mm-ink);
+  cursor: pointer;
+}
+
+.roundButton[aria-expanded="true"] {
+  border-color: var(--mm-sky);
+  background: var(--mm-sky);
+  color: var(--mm-ground);
+}
+
+/* Toolbox: the round button, and a strip of icon buttons that opens toward the left, as desktop's MapToolbox. */
+.tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.chips {
+  position: absolute;
+  right: calc(var(--mm-hit) + var(--mm-space-2));
+  bottom: 0;
+  display: flex;
+  gap: var(--mm-space-0);
+  padding: var(--mm-space-0);
+  border: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-pill);
+  background: var(--mm-panel);
+  transform-origin: right center;
+  transition: opacity var(--mm-exit) ease, transform var(--mm-exit) var(--mm-ease-out), visibility 0s var(--mm-exit);
+}
+
+.tools[data-open="false"] .chips {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(var(--mm-nudge)) scale(var(--mm-pill-scale));
+}
+
+.tools[data-open="true"] .chips {
+  transition-duration: var(--mm-enter), var(--mm-enter), 0s;
+  transition-delay: 0s;
+}
+
+.chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--mm-hit);
+  height: var(--mm-hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--mm-radius-round);
+  background: transparent;
+  color: var(--mm-ink);
+  cursor: pointer;
+  transition: transform var(--mm-press) var(--mm-ease-out);
+}
+
+.chip:active:not(:disabled) {
+  transform: scale(var(--mm-press-scale));
+  background: var(--mm-panel-press);
+}
+
+/* the strip shows icons; the name is the button's accessible name */
+.chip > span {
+  display: none;
+}
+
+.chip svg {
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+}
+
+.chip:disabled {
+  cursor: progress;
+  opacity: var(--mm-dim);
+}
+
+.chip[data-active="true"] {
+  background: var(--mm-sky-soft);
+  color: var(--mm-sky);
+}
+
+/* Collapsed: play and the time only. The chevron opens the bar. */
+.pill {
+  display: flex;
+  align-items: center;
+  gap: var(--mm-space-2);
+  padding: var(--mm-space-0);
+  border: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-pill);
+  background: var(--mm-panel);
+  transform-origin: left bottom;
+  transition: opacity var(--mm-enter) ease, transform var(--mm-enter) var(--mm-ease-out);
+}
+
+@starting-style {
+  .pill {
+    opacity: 0;
+    transform: scale(var(--mm-pill-scale));
+  }
+}
+
+.pillTime {
+  font-size: var(--mm-type-pill);
+  font-weight: var(--mm-weight-thin);
+  letter-spacing: var(--mm-track-pill);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pillZone {
+  margin-left: var(--mm-space-1);
+  color: var(--mm-quiet);
+  font-size: var(--mm-type-min);
+  letter-spacing: 0;
+}
+
+.pillOpen {
+  display: grid;
+  place-items: center;
+  width: var(--mm-hit);
+  height: var(--mm-hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--mm-radius-round);
+  background: transparent;
+  color: var(--mm-quiet);
+  cursor: pointer;
+}
+
+.pillOpen svg {
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+}
+
+.pillOpen:active {
+  background: var(--mm-panel-press);
+}
+
+/* ---------- the one-row bar ---------- */
+
+.bar {
+  flex: none;
+  padding: var(--mm-space-1) var(--mm-inset-right) max(var(--mm-space-1), calc(env(safe-area-inset-bottom, 0px) - var(--mm-space-3))) var(--mm-inset-left);
+  border-top: var(--mm-hair) solid var(--mm-rule);
+  background: var(--mm-panel);
+  pointer-events: auto;
+  transform-origin: left bottom;
+  transition: opacity var(--mm-enter) ease, transform var(--mm-enter) var(--mm-ease-out), visibility 0s;
+}
+
+.bottom[data-open="false"] .bar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(var(--mm-lift)) scale(var(--mm-enter-scale));
+  transition-duration: var(--mm-exit), var(--mm-exit), 0s;
+  transition-delay: 0s, 0s, var(--mm-exit);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mm-space-2);
+  min-width: 0;
+}
+
+/* Play is drawn at --mm-play; its ::after pads the target out to --mm-hit. */
+.play {
+  --mm-progress: 0;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--mm-play);
+  height: var(--mm-play);
+  margin: calc(-1 * var(--mm-hit-out));
+  padding: 0;
+  border: var(--mm-hair) solid var(--mm-sky-line);
+  border-radius: var(--mm-radius-round);
+  background: var(--mm-sky-soft);
+  color: var(--mm-sky);
+  cursor: pointer;
+  transition: transform var(--mm-press) var(--mm-ease-out), background-color var(--mm-fade) ease, color var(--mm-fade) ease;
+}
+
+.play::after {
+  content: "";
+  position: absolute;
+  inset: var(--mm-hit-out);
+  border-radius: var(--mm-radius-round);
+}
+
+.play svg {
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+}
+
+.play[data-state="pause"] {
+  background: var(--mm-sky);
+  color: var(--mm-ground);
+}
+
+.play[data-state="loading"] {
+  border-color: var(--mm-rule);
+  background: var(--mm-panel-press);
+}
+
+/* Loading: a ring around the button filled by the share of frames in. Constant motion is linear. */
+.play[data-state="loading"]::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--mm-focus));
+  border-radius: var(--mm-radius-round);
+  background: conic-gradient(var(--mm-sky) calc(var(--mm-progress) * 1turn), var(--mm-rule-strong) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--mm-focus)), var(--mm-mask) calc(100% - var(--mm-focus)));
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--mm-focus)), var(--mm-mask) calc(100% - var(--mm-focus)));
+  pointer-events: none;
+}
+
+.play:active:not(:disabled) {
+  transform: scale(var(--mm-press-scale));
+}
+
+.play:disabled {
+  border-color: var(--mm-rule);
+  background: var(--mm-panel-press);
+  color: var(--mm-faint);
+  cursor: not-allowed;
+}
+
+/* The clock: local time over the mode chip. */
+.clock {
+  flex: none;
+  display: grid;
+  justify-items: start;
+  gap: var(--mm-space-0);
+  white-space: nowrap;
+}
+
+.clockTime {
+  font-size: var(--mm-type-clock);
+  font-weight: var(--mm-weight-heading);
+  letter-spacing: var(--mm-track-tight);
+  line-height: var(--mm-lead-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.clockZone {
+  margin-left: var(--mm-space-1);
+  color: var(--mm-quiet);
+  font-size: var(--mm-type-min);
+  font-weight: var(--mm-weight-regular);
+  letter-spacing: 0;
+}
+
+.mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mm-space-1);
+  padding: 0 var(--mm-space-1);
+  border: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-sm);
+  color: var(--mm-quiet);
+  font-size: var(--mm-type-min);
+  line-height: var(--mm-lead-snug);
+  font-variant-numeric: tabular-nums;
+}
+
+.mode[data-kind="live"] {
+  border-color: var(--mm-live-line);
+  background: var(--mm-live-soft);
+  color: var(--mm-live);
+}
+
+.mode[data-kind="live"]::before {
+  content: "";
+  width: var(--mm-dot);
+  height: var(--mm-dot);
+  border-radius: var(--mm-radius-round);
+  background: currentColor;
+}
+
+.mode[data-kind="forecast"] {
+  border-color: var(--mm-violet-line);
+  background: var(--mm-violet-soft);
+  color: var(--mm-violet);
+}
+
+.mode[data-kind="loading"] {
+  border-color: var(--mm-warn-line);
+  background: var(--mm-warn-soft);
+  color: var(--mm-warn-ink);
+}
+
+.mode[data-kind="offline"] {
+  color: var(--mm-rose);
+}
+
+/* The rail column: the tape over the colour key, the same width. */
+.railCol {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--mm-space-0);
+  container: mm-rail / inline-size;
+}
+
+.rail {
+  position: relative;
+  height: calc(var(--mm-rail-label) + var(--mm-cell-h) + var(--mm-space-1));
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.rail:focus-visible {
+  outline-offset: calc(-1 * var(--mm-focus));
+}
+
+.dragging {
+  cursor: grabbing;
+}
+
+.track {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--mm-head);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--mm-hair);
+  padding-bottom: var(--mm-space-1);
+  will-change: transform;
+}
+
+.settle {
+  transition: transform var(--mm-settle) var(--mm-ease-drawer);
+}
+
+.cell {
+  position: relative;
+  flex: none;
+  width: var(--mm-cell);
+  height: var(--mm-cell-h);
+  border-radius: var(--mm-radius-sm);
+  background: var(--mm-seg-pending);
+}
+
+.cell[data-forecast="true"] {
+  width: calc(var(--mm-hour-cell) * var(--mm-span, 1));
+  background: var(--mm-seg-fc-pending);
+}
+
+.cell[data-scan="true"] {
+  width: var(--mm-scan-cell);
+}
+
+.cell[data-group-start="true"] {
+  margin-left: var(--mm-group-gap);
+}
+
+/* A later cut of the live volume: not scanned yet, so it cannot be played. */
+.cell[data-state="expected"] {
+  background: transparent;
+  border: var(--mm-hair) dashed var(--mm-rule-strong);
+}
+
+.cell[data-state="gap"],
+.cell[data-state="missing"],
+.cell[data-state="unpublished"] {
+  background: var(--mm-seg-gap);
+}
+
+.cell[data-state="ready"],
+.cell[data-state="partial"] {
+  background: var(--mm-seg-ready-dim);
+}
+
+.cell[data-state="ready"][data-played="true"] {
+  background: var(--mm-seg-ready);
+}
+
+.cell[data-state="receiving"] {
+  background: var(--mm-seg-live);
+}
+
+.cell[data-forecast="true"][data-state="ready"][data-played="true"] {
+  background: var(--mm-seg-fc-ready);
+}
+
+.cell[data-current="true"] {
+  background: var(--mm-sky);
+}
+
+.cell[data-forecast="true"][data-current="true"] {
+  background: var(--mm-violet);
+}
+
+.label {
+  position: absolute;
+  bottom: calc(100% + var(--mm-space-0));
+  left: var(--mm-mid);
+  transform: translateX(var(--mm-center));
+  color: var(--mm-faint);
+  font-size: var(--mm-type-min);
+  font-style: normal;
+  line-height: var(--mm-lead-snug);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.cell[data-forecast="true"] .label {
+  color: var(--mm-violet);
+}
+
+.label[hidden] {
+  display: none;
+}
+
+.playhead {
+  position: absolute;
+  top: var(--mm-rail-label);
+  bottom: 0;
+  left: var(--mm-head);
+  width: var(--mm-playhead);
+  transform: translateX(var(--mm-center));
+  border-radius: var(--mm-hair);
+  background: var(--mm-ink);
+  pointer-events: none;
+}
+
+/* ---------- colour key, under the rail ---------- */
+
+.key {
+  display: grid;
+  gap: var(--mm-space-0);
+  padding-bottom: var(--mm-space-0);
+}
+
+.ramp {
+  display: flex;
+  height: var(--mm-ramp-h);
+  overflow: hidden;
+  border-radius: var(--mm-radius-pill);
+}
+
+.rampGradient {
+  background: var(--mm-gradient);
+}
+
+.block {
+  flex: var(--mm-w) 1 0;
+  background: var(--mm-c);
+}
+
+.values {
+  position: relative;
+  height: calc(var(--mm-type-min) * var(--mm-lead-snug));
+  color: var(--mm-faint);
+  font-size: var(--mm-type-min);
+  line-height: var(--mm-lead-snug);
+  font-variant-numeric: tabular-nums;
+}
+
+.value {
+  position: absolute;
+  left: var(--mm-x);
+  transform: translateX(var(--mm-center));
+  white-space: nowrap;
+}
+
+.valueStart {
+  transform: none;
+}
+
+.valueEnd {
+  transform: translateX(var(--mm-flush-end));
+}
+
+/* A narrow key keeps the end values and the middle one. */
+@container mm-rail (max-width: 10rem) {
+  .valueMinor {
+    display: none;
+  }
+}
+
+.now {
+  flex: none;
+  min-width: var(--mm-hit);
+  min-height: var(--mm-hit);
+  padding: 0 var(--mm-space-2);
+  border: 0;
+  border-radius: var(--mm-radius-md);
+  background: transparent;
+  color: var(--mm-sky);
+  font-size: var(--mm-type-support);
+  font-weight: var(--mm-weight-label);
+  cursor: pointer;
+  transition: opacity var(--mm-fade) ease, transform var(--mm-press) var(--mm-ease-out);
+}
+
+.now:active:not(:disabled) {
+  transform: scale(var(--mm-press-scale));
+  background: var(--mm-sky-soft);
+}
+
+.now:disabled {
+  opacity: var(--mm-dim);
+  cursor: default;
+}
+
+.now svg {
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+}
+
+/* Archive mode: the bar's cyan becomes the archive's sepia, so the tape, playhead and Live read as the past. */
+.row[data-archive='true'] {
+  --mm-sky: var(--mm-archive);
+  --mm-sky-soft: var(--mm-archive-soft);
+  --mm-sky-line: var(--mm-archive-line);
+  --mm-seg-ready: var(--mm-seg-archive);
+  --mm-seg-ready-dim: var(--mm-seg-archive-dim);
+}
+
+/* Short maps (phones on their side): a tool panel takes the bar's place until it closes. */
+@container map-chrome (max-height: 30rem) {
+  .bottom:has(.slot:not(:empty)) .bar {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mapButton:hover,
+  .homeButton:hover,
+  .status:hover,
+  .roundButton:not([aria-expanded="true"]):hover,
+  .pillOpen:hover,
+  .stationChip:hover,
+  .stationClose:hover,
+  .hintDismiss:hover {
+    background: var(--mm-panel-press);
+  }
+
+  .chip:not([data-active="true"]):hover,
+  .now:not(:disabled):hover {
+    background: var(--mm-sky-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press,
+  .chip,
+  .play,
+  .now,
+  .settle,
+  .bar,
+  .pill,
+  .flash,
+  .chips {
+    transition-property: opacity, visibility;
+  }
+
+  .press:active:not(:disabled),
+  .chip:active:not(:disabled),
+  .play:active:not(:disabled),
+  .now:active:not(:disabled) {
+    transform: none;
+  }
+
+  .bottom[data-open="false"] .bar,
+  .tools[data-open="false"] .chips {
+    transform: none;
+  }
+
+  /* the ring is constant motion; the chip's count says the same */
+  .play[data-state="loading"]::before {
+    display: none;
+  }
+
+  .spinner {
+    animation: none;
+  }
+}

@@ -1,0 +1,324 @@
+/*
+ * Design tokens. Every styling value below this block comes from here.
+ * Sizes are rem so they follow the phone's text-size setting; px only for
+ * hairline, edge and focus widths. Official colors must equal Map/constants.ts.
+ */
+.page {
+  --sv-ground: #0a1628;
+  --sv-panel: #0f1f36;
+  --sv-ink: #eef3f8;
+  --sv-quiet: #a9b7c8;
+  --sv-rule: #26354a;
+  --sv-title: #eef3f8;
+  /* secondary text that sits on the sky (over the frame's scrim): the Briefing muted tone, not the panel one */
+  --sv-on-sky: var(--hd-muted, #dde6f0);
+  --sv-text-lift: var(--hd-text-lift, none);
+  --sv-accent: #8fb4d8;
+
+  --sv-pulse-lift: #ffffff;
+  --sv-pulse-drop: #000000;
+  --sv-pulse-peak: .4;
+
+  --sv-nws-tor: #ff0000;
+  --sv-nws-tor-ink: #000000;
+  --sv-nws-tor-pulse: var(--sv-pulse-lift);
+  --sv-nws-svr: #ffa500;
+  --sv-nws-svr-ink: #000000;
+  --sv-nws-svr-pulse: var(--sv-pulse-lift);
+  --sv-nws-ffw: #8b0000;
+  --sv-nws-ffw-ink: #ffffff;
+  --sv-nws-ffw-pulse: var(--sv-pulse-drop);
+  --sv-nws-ffw-edge: #d9534f;
+  --sv-nws-toa: #ffff00;
+  --sv-nws-toa-ink: #000000;
+  --sv-nws-toa-pulse: var(--sv-pulse-lift);
+  --sv-nws-sva: #db7093;
+  --sv-nws-sva-ink: #000000;
+  --sv-nws-sva-pulse: var(--sv-pulse-lift);
+  --sv-nws-ffa: #2e8b57;
+  --sv-nws-ffa-ink: #000000;
+  --sv-nws-ffa-pulse: var(--sv-pulse-lift);
+  --sv-nws-sps: #ffe4b5;
+  --sv-nws-sps-ink: #000000;
+  --sv-nws-sps-pulse: var(--sv-pulse-lift);
+
+  --sv-spc-tstm: #c0e8c0;
+  --sv-spc-mrgl: #006400;
+  --sv-spc-mrgl-edge: #3cb371;
+  --sv-spc-slgt: #f6f600;
+  --sv-spc-enh: #ffbf00;
+  --sv-spc-mdt: #ff0000;
+  --sv-spc-high: #ff00ff;
+  --sv-ero-mrgl: #00ff00;
+  --sv-ero-slgt: #ffff00;
+  --sv-ero-mdt: #ff0000;
+  --sv-ero-high: #ff00ff;
+  --sv-outlook-tint: 22%;
+
+  --sv-type-title: clamp(1.75rem, 3vw, 2.45rem);
+  --sv-type-sign: 3.5rem;
+  --sv-type-sign-phone: 2.5rem;
+  --sv-type-outlook: 2.25rem;
+  --sv-type-outlook-phone: 1.75rem;
+  --sv-type-command: 1.625rem;
+  --sv-type-command-phone: 1.3125rem;
+  --sv-type-window: 1.0625rem;
+  --sv-type-heading: 1.25rem;
+  --sv-type-body: 1rem;
+  --sv-type-support: 0.875rem;
+  --sv-type-min: 0.8125rem;
+  /* Sora is loaded at 200 to 700, so nothing asks for 650 or 800 */
+  --sv-weight-title: 600;
+  --sv-weight-sign: 700;
+  --sv-weight-command: 600;
+  --sv-weight-heading: 600;
+  --sv-weight-window: 500;
+  --sv-weight-body: 400;
+  --sv-weight-strong: 600;
+  --sv-leading-sign: 1;
+  --sv-leading-title: 1.08;
+  --sv-leading-heading: 1.2;
+  --sv-leading-body: 1.5;
+  --sv-tracking-sign: -.01em;
+  --sv-tracking-title: -.035em;
+  --sv-tracking-band: .06em;
+  --sv-underline-offset: .18em;
+
+  --sv-space-1: 0.25rem;
+  --sv-space-2: 0.5rem;
+  --sv-space-3: 0.75rem;
+  --sv-space-4: 1rem;
+  --sv-space-5: 1.75rem;
+  --sv-space-6: 2.5rem;
+  --sv-section-gap: var(--sv-space-5);
+  --sv-sign-pad: var(--sv-space-5);
+
+  --sv-measure: 64ch;
+  --sv-chart-min: 26rem;
+  --sv-chart-height: 10rem;
+  --sv-chart-height-desktop: 12rem;
+  --sv-scale-col: 5.5rem;
+  --sv-scale-col-phone: 3.25rem;
+  --sv-bar-col: 2.5rem;
+  --sv-outlook-days: 3;
+  --sv-label-col: 9rem;
+  --sv-text-min: 16rem;
+  --sv-target-min: 2.75rem;
+  --sv-sign-min-outlook: 7.5rem;
+  --sv-sign-min-watch: 10rem;
+  --sv-sign-min-warning: 12.5rem;
+  --sv-sign-min-emergency: 15rem;
+  --sv-bar-height: 1rem;
+  --sv-calm-max-height: 4.5rem;
+
+  --sv-rule-width: 1px;
+  --sv-edge-width: 2px;
+  --sv-focus-width: 2px;
+  --sv-focus-offset: 2px;
+  --sv-outlook-band-width: 6px;
+  --sv-sr-width: 1px;
+
+  /* the Briefing scale (sm 0.375, md 0.75, lg 1.25rem) */
+  --sv-radius-sign: 0.375rem;
+  --sv-radius-control: 0.375rem;
+  --sv-radius-panel: 1.25rem;
+  --sv-day-col: 6rem;
+
+  --sv-motion-sign: 300ms;
+  --sv-ease: cubic-bezier(.2, .8, .2, 1);
+  --sv-pulse-period: 1s;
+  --sv-pulse-count: 10;
+}
+
+/* Sign fields: the official NWS map color for each event. */
+.sign[data-event='tor'] { --sv-field: var(--sv-nws-tor); --sv-field-ink: var(--sv-nws-tor-ink); --sv-field-pulse: var(--sv-nws-tor-pulse); }
+.sign[data-event='svr'] { --sv-field: var(--sv-nws-svr); --sv-field-ink: var(--sv-nws-svr-ink); --sv-field-pulse: var(--sv-nws-svr-pulse); }
+.sign[data-event='ffw'] { --sv-field: var(--sv-nws-ffw); --sv-field-ink: var(--sv-nws-ffw-ink); --sv-field-pulse: var(--sv-nws-ffw-pulse); }
+.sign[data-event='toa'] { --sv-field: var(--sv-nws-toa); --sv-field-ink: var(--sv-nws-toa-ink); --sv-field-pulse: var(--sv-nws-toa-pulse); }
+.sign[data-event='sva'] { --sv-field: var(--sv-nws-sva); --sv-field-ink: var(--sv-nws-sva-ink); --sv-field-pulse: var(--sv-nws-sva-pulse); }
+.sign[data-event='ffa'] { --sv-field: var(--sv-nws-ffa); --sv-field-ink: var(--sv-nws-ffa-ink); --sv-field-pulse: var(--sv-nws-ffa-pulse); }
+.sign[data-event='sps'] { --sv-field: var(--sv-nws-sps); --sv-field-ink: var(--sv-nws-sps-ink); --sv-field-pulse: var(--sv-nws-sps-pulse); }
+
+/* Official SPC and WPC category colors: outlook sign band and axis bars. */
+.bar[data-category='spc-tstm'], .outlook[data-category='spc-tstm'] { --sv-category: var(--sv-spc-tstm); }
+.bar[data-category='spc-mrgl'], .outlook[data-category='spc-mrgl'] { --sv-category: var(--sv-spc-mrgl); }
+.bar[data-category='spc-slgt'], .outlook[data-category='spc-slgt'] { --sv-category: var(--sv-spc-slgt); }
+.bar[data-category='spc-enh'], .outlook[data-category='spc-enh'] { --sv-category: var(--sv-spc-enh); }
+.bar[data-category='spc-mdt'], .outlook[data-category='spc-mdt'] { --sv-category: var(--sv-spc-mdt); }
+.bar[data-category='spc-high'], .outlook[data-category='spc-high'] { --sv-category: var(--sv-spc-high); }
+.bar[data-category='ero-mrgl'], .outlook[data-category='ero-mrgl'] { --sv-category: var(--sv-ero-mrgl); }
+.bar[data-category='ero-slgt'], .outlook[data-category='ero-slgt'] { --sv-category: var(--sv-ero-slgt); }
+.bar[data-category='ero-mdt'], .outlook[data-category='ero-mdt'] { --sv-category: var(--sv-ero-mdt); }
+.bar[data-category='ero-high'], .outlook[data-category='ero-high'] { --sv-category: var(--sv-ero-high); }
+
+.page {
+  display: grid;
+  gap: var(--sv-section-gap);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  color: var(--sv-ink);
+  font-family: var(--font-sora), sans-serif;
+  font-size: var(--sv-type-body);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--sv-leading-body);
+}
+.page :where(button, summary, a) { font: inherit; }
+.page :focus-visible { outline: var(--sv-focus-width) solid var(--sv-accent); outline-offset: var(--sv-focus-offset); }
+/* :where keeps these resets at class weight, so component rules declared later win. */
+.page :where(p, h1, h2, h3, ul, ol, table) { margin: 0; }
+
+/* Header */
+.place { display: inline-flex; align-items: center; gap: var(--sv-space-1); color: var(--sv-ink); }
+.errors { display: grid; flex-basis: 100%; gap: var(--sv-space-1); padding: 0; list-style: none; font-size: var(--sv-type-support); }
+.errors li { padding-inline-start: var(--sv-space-3); border-inline-start: var(--sv-edge-width) solid var(--sv-accent); }
+
+/* The sign: the page's one bold element. */
+.sign {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: start;
+  gap: var(--sv-space-2);
+  min-height: var(--sv-sign-min-warning);
+  padding: var(--sv-sign-pad);
+  overflow: clip;
+  border-radius: var(--sv-radius-sign);
+  background: var(--sv-field);
+  color: var(--sv-field-ink);
+}
+.sign[data-kind='emergency'] { min-height: var(--sv-sign-min-emergency); }
+.sign[data-kind='watch'] { min-height: var(--sv-sign-min-watch); }
+.sign[data-event='ffw'] { box-shadow: inset 0 0 0 var(--sv-edge-width) var(--sv-nws-ffw-edge); }
+.sign :focus-visible { outline-color: var(--sv-field-ink); }
+.sign.outlook {
+  --sv-field-ink: var(--sv-ink);
+  min-height: var(--sv-sign-min-outlook);
+  border-top: var(--sv-outlook-band-width) solid var(--sv-category);
+  background: color-mix(in srgb, var(--sv-category) var(--sv-outlook-tint), var(--sv-ground));
+  color: var(--sv-ink);
+}
+.band {
+  margin: calc(-1 * var(--sv-sign-pad)) calc(-1 * var(--sv-sign-pad)) var(--sv-space-2);
+  padding: var(--sv-space-2) var(--sv-sign-pad);
+  background: var(--sv-field-ink);
+  color: var(--sv-field);
+  font-size: var(--sv-type-command);
+  font-weight: var(--sv-weight-sign);
+  line-height: var(--sv-leading-heading);
+  letter-spacing: var(--sv-tracking-band);
+  text-transform: uppercase;
+}
+.signTop { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sv-space-4); }
+.signLevel { font-size: var(--sv-type-sign); font-weight: var(--sv-weight-sign); line-height: var(--sv-leading-sign); letter-spacing: var(--sv-tracking-sign); text-transform: uppercase; text-wrap: balance; }
+.outlook .signLevel { font-size: var(--sv-type-outlook); }
+.signSource { flex-shrink: 0; font-size: var(--sv-type-support); font-weight: var(--sv-weight-strong); }
+.signLead, .signCommand { max-width: var(--sv-measure); font-size: var(--sv-type-command); font-weight: var(--sv-weight-command); line-height: var(--sv-leading-heading); text-wrap: balance; }
+.signWindow { max-width: var(--sv-measure); font-size: var(--sv-type-window); font-weight: var(--sv-weight-window); }
+.signAdvisory { max-width: var(--sv-measure); font-size: var(--sv-type-support); }
+.signList { display: grid; gap: var(--sv-space-1); padding: 0; list-style: none; font-size: var(--sv-type-window); font-weight: var(--sv-weight-window); }
+.signActions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sv-space-5); }
+.signLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sv-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: var(--sv-weight-strong);
+  text-decoration: underline;
+  text-underline-offset: var(--sv-underline-offset);
+  cursor: pointer;
+}
+/* Inline in a sentence, but still a full-height target. */
+.signInline { display: inline-flex; align-items: center; min-height: var(--sv-target-min); color: inherit; text-decoration: underline; text-underline-offset: var(--sv-underline-offset); }
+.enter { animation: svSignIn var(--sv-motion-sign) var(--sv-ease) both; }
+@keyframes svSignIn { from { opacity: 0; transform: translateY(var(--sv-space-3)); } to { opacity: 1; transform: none; } }
+
+/* EAS pulse: the whole panel brightens or darkens; the ink never moves. 10 cycles, then still. */
+.sign[data-pulse] > * { position: relative; z-index: 1; }
+.sign[data-pulse]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: var(--sv-field-pulse);
+  opacity: 0;
+  pointer-events: none;
+  animation: svPulse var(--sv-pulse-period) ease-in-out var(--sv-pulse-count);
+}
+@keyframes svPulse { 0%, 100% { opacity: 0; } 50% { opacity: var(--sv-pulse-peak); } }
+
+/* Calm line */
+.calm { display: grid; align-content: center; gap: var(--sv-space-1); min-height: var(--sv-calm-max-height); padding: var(--sv-space-3) var(--sv-space-5); border: var(--sv-rule-width) solid var(--sv-rule); border-radius: var(--sv-radius-panel); background: var(--sv-panel); }
+.calmNote { color: var(--sv-quiet); font-size: var(--sv-type-support); }
+
+/* Sections */
+.section { display: grid; gap: var(--sv-space-4); }
+.heading { padding-bottom: var(--sv-space-3); border-bottom: var(--sv-rule-width) solid var(--sv-rule); font-size: var(--sv-type-heading); font-weight: var(--sv-weight-heading); line-height: var(--sv-leading-heading); }
+.subheading { font-size: var(--sv-type-body); font-weight: var(--sv-weight-heading); line-height: var(--sv-leading-heading); }
+
+/* The week ahead: one column chart per hazard. Levels are bands stacked bottom to top; each day's bar rises to its level. */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--sv-chart-min)), 1fr)); gap: var(--sv-space-6); align-items: start; }
+.block { display: grid; gap: var(--sv-space-3); }
+.chart { display: grid; }
+.scale, .columns { grid-area: 1 / 1; }
+.scale { display: flex; flex-direction: column-reverse; height: var(--sv-chart-height); border-bottom: var(--sv-rule-width) solid var(--sv-rule); color: var(--sv-on-sky); font-size: var(--sv-type-min); line-height: var(--sv-leading-heading); }
+.tick { display: flex; flex: 1 1 0; align-items: center; min-height: 0; }
+.tickShort { display: none; }
+
+/* A hazard with no day at Marginal or above: one line per day instead of an empty chart. */
+.daylines { display: grid; padding: 0; list-style: none; }
+.daylines li { display: flex; align-items: baseline; gap: var(--sv-space-3); padding: var(--sv-space-2) 0; border-bottom: var(--sv-rule-width) solid var(--sv-rule); }
+.daylines li:last-child { border-bottom: 0; }
+.daylineDay { flex: 0 0 var(--sv-day-col); font-weight: var(--sv-weight-strong); }
+.daylineText { flex: 1 1 0; min-width: 0; }
+.columns { display: grid; grid-template-columns: repeat(var(--sv-outlook-days), minmax(0, 1fr)); gap: 0 var(--sv-space-4); padding: 0 0 0 var(--sv-scale-col); list-style: none; }
+.column { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--sv-chart-height); grid-auto-rows: auto; align-content: start; row-gap: var(--sv-space-1); min-width: 0; justify-items: center; text-align: center; overflow-wrap: anywhere; }
+.column::before { grid-area: 1 / 1; content: ''; }
+.column[data-span='2'] { grid-column: span 2; }
+.column[data-span='3'] { grid-column: span 3; }
+.bar { grid-area: 1 / 1; align-self: end; justify-self: center; height: calc(var(--sv-ratio) * 100%); inline-size: var(--sv-bar-col); max-inline-size: 100%; background: var(--sv-category); border-radius: var(--sv-radius-sign) var(--sv-radius-sign) 0 0; }
+.bar[data-category='spc-mrgl'] { box-shadow: inset 0 0 0 var(--sv-edge-width) var(--sv-spc-mrgl-edge); }
+.bar[data-category='spc-tstm'] { height: var(--sv-edge-width); border-radius: 0; }
+.day { grid-column: 1; grid-row: 2; padding-top: var(--sv-space-2); font-weight: var(--sv-weight-strong); }
+.note { font-size: var(--sv-type-support); }
+.line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sv-space-1) var(--sv-space-3); }
+.lineLabel { flex: 0 0 var(--sv-label-col); font-size: var(--sv-type-body); font-weight: var(--sv-weight-heading); }
+.lineText { flex: 1 1 var(--sv-text-min); color: var(--sv-on-sky); }
+
+.sources { color: var(--sv-on-sky); font-size: var(--sv-type-support); }
+/* Text placed straight on the sky gets the frame's soft lift, as the Briefing pages do. */
+.section, .sources, .errors { text-shadow: var(--sv-text-lift); }
+
+.srOnly { position: absolute; width: var(--sv-sr-width); height: var(--sv-sr-width); margin: calc(-1 * var(--sv-sr-width)); padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+.skeleton { display: grid; gap: var(--sv-space-4); }
+.skeletonSign { display: block; min-height: var(--sv-sign-min-outlook); margin-bottom: var(--sv-space-4); border-radius: var(--sv-radius-sign); background: var(--sv-rule); }
+.skeletonRow { display: block; height: var(--sv-bar-height); background: var(--sv-rule); }
+
+/* Breakpoint: desktop (64em = 1024px at default text size) */
+@media (min-width: 64em) {
+  .page { --sv-chart-height: var(--sv-chart-height-desktop); }
+}
+
+/* Breakpoint: phone (37.5em = 600px at default text size) */
+@media (max-width: 37.5em) {
+  .page { --sv-section-gap: var(--sv-space-4); --sv-sign-pad: var(--sv-space-4); }
+  .signTop { flex-direction: column; gap: var(--sv-space-1); }
+  .signSource { order: -1; }
+  .signLevel { font-size: var(--sv-type-sign-phone); }
+  .outlook .signLevel { font-size: var(--sv-type-outlook-phone); }
+  .band, .signLead, .signCommand { font-size: var(--sv-type-command-phone); }
+  .calm { padding-inline: var(--sv-space-4); }
+  /* Short level names beside the bars, so the scale stays readable on a phone. */
+  .page { --sv-scale-col: var(--sv-scale-col-phone); }
+  .tickLong { display: none; }
+  .tickShort { display: inline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter, .sign[data-pulse]::after { animation: none; }
+}

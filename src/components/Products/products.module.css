@@ -1,0 +1,303 @@
+/* /products: a short list of cards that each open a product. Every size, colour and duration comes
+   from the token block on .page; the rules below only read tokens. */
+.page {
+  /* palette: the map's navy ramp, from the global :root in globals.css */
+  --prod-ground: var(--ew-bg-deep);
+  --prod-card: var(--ew-surface);
+  --prod-card-raised: var(--ew-surface-raised);
+  --prod-line: var(--ew-line);
+  --prod-line-strong: var(--ew-line-strong);
+  --prod-text: var(--ew-text);
+  --prod-text-muted: var(--ew-text-muted);
+  --prod-text-faint: var(--ew-text-faint);
+  --prod-accent-visualization: var(--ew-cyan);
+  --prod-accent-forecast: var(--ew-forecast);
+  --prod-accent-reference: var(--ew-slate);
+
+  /* type */
+  --prod-font: var(--font-sora), system-ui, sans-serif;
+  --prod-text-title: 1.75rem;
+  --prod-text-card-title: 1.25rem;
+  --prod-text-card-title-sm: 1.0625rem;
+  --prod-text-md: 0.9375rem;
+  --prod-text-sm: 0.8125rem;
+  --prod-text-xs: 0.75rem;
+  --prod-weight-title: 700;
+  --prod-weight-strong: 600;
+  --prod-track-title: -0.02em;
+  --prod-lead: 1.55;
+  --prod-lead-title: 1.2;
+
+  /* space and shape */
+  --prod-stack-max: 60rem;
+  --prod-gap: 1.5rem;
+  --prod-gutter: 1rem;
+  --prod-nav-clear: 5.5rem;
+  --prod-space-1: 0.25rem;
+  --prod-space-2: 0.5rem;
+  --prod-space-3: 0.75rem;
+  --prod-space-4: 1rem;
+  --prod-card-pad: 2.25rem;
+  --prod-body-gap: 1.25rem;
+  --prod-card-pad-sm: 1rem;
+  --prod-tile: 9rem;
+  --prod-tile-sm: 5rem;
+  --prod-glyph: 4.5rem;
+  --prod-glyph-sm: 3rem;
+  --prod-hairline: var(--ew-hairline);
+  --prod-radius-md: var(--ew-radius-md);
+  --prod-radius-lg: var(--ew-radius-lg);
+
+  /* scope backdrop: range rings, azimuth spokes and an instrument grid, static and fixed */
+  --prod-scope-x: 50%;
+  --prod-scope-y: 55%;
+  --prod-ring-step: 7rem;
+  --prod-spoke-step: 30deg;
+  --prod-spoke-width: 0.12deg;
+  --prod-grid-step: 2rem;
+  --prod-across: 90deg;
+  --prod-scope-line: rgba(148, 163, 184, 0.08);
+  --prod-grid-line: rgba(148, 163, 184, 0.035);
+  --prod-mask-ink: #000;
+  --prod-vignette: 75%;
+
+  /* motion and focus */
+  --prod-dur-fast: 140ms;
+  --prod-ease: var(--ew-ease-out);
+  --prod-press: 0.98;
+  --prod-focus-width: 0.125rem;
+  --prod-focus-ring: rgba(34, 211, 238, 0.5);
+  --prod-focus-offset: 0.25rem;
+}
+
+.shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--prod-ground);
+  color: var(--prod-text);
+  font-family: var(--prod-font);
+}
+
+/* A radar scope behind the page: nothing moves, and the pattern fades out before the edges so
+   the heading and intro keep their contrast. */
+.shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    repeating-radial-gradient(
+      circle at var(--prod-scope-x) var(--prod-scope-y),
+      transparent 0 calc(var(--prod-ring-step) - var(--prod-hairline)),
+      var(--prod-scope-line) calc(var(--prod-ring-step) - var(--prod-hairline)) var(--prod-ring-step)
+    ),
+    repeating-conic-gradient(
+      from 0deg at var(--prod-scope-x) var(--prod-scope-y),
+      var(--prod-scope-line) 0 var(--prod-spoke-width),
+      transparent var(--prod-spoke-width) var(--prod-spoke-step)
+    ),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 calc(var(--prod-grid-step) - var(--prod-hairline)),
+      var(--prod-grid-line) calc(var(--prod-grid-step) - var(--prod-hairline)) var(--prod-grid-step)
+    ),
+    repeating-linear-gradient(
+      var(--prod-across),
+      transparent 0 calc(var(--prod-grid-step) - var(--prod-hairline)),
+      var(--prod-grid-line) calc(var(--prod-grid-step) - var(--prod-hairline)) var(--prod-grid-step)
+    );
+  mask-image: radial-gradient(
+    ellipse at var(--prod-scope-x) var(--prod-scope-y),
+    var(--prod-mask-ink) 0,
+    transparent var(--prod-vignette)
+  );
+}
+
+.main {
+  width: 100%;
+  max-width: var(--prod-stack-max);
+  margin-inline: auto;
+  padding-top: calc(var(--prod-nav-clear) + var(--prod-gap));
+  padding-bottom: calc(var(--prod-gap) * 2);
+  padding-inline-start: max(var(--prod-gutter), env(safe-area-inset-left));
+  padding-inline-end: max(var(--prod-gutter), env(safe-area-inset-right));
+  display: grid;
+  align-content: start;
+  gap: var(--prod-gap);
+}
+
+.head {
+  display: grid;
+  gap: var(--prod-space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--prod-text-title);
+  font-weight: var(--prod-weight-title);
+  line-height: var(--prod-lead-title);
+  letter-spacing: var(--prod-track-title);
+}
+
+.intro {
+  margin: 0;
+  color: var(--prod-text-muted);
+  font-size: var(--prod-text-md);
+  line-height: var(--prod-lead);
+}
+
+.stack {
+  display: grid;
+  gap: var(--prod-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: var(--prod-tile) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--prod-gap);
+  padding: var(--prod-card-pad);
+  color: inherit;
+  text-decoration: none;
+  background: var(--prod-card);
+  border: var(--prod-hairline) solid var(--prod-line);
+  border-radius: var(--prod-radius-lg);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background-color var(--prod-dur-fast) var(--prod-ease),
+    border-color var(--prod-dur-fast) var(--prod-ease),
+    transform var(--prod-dur-fast) var(--prod-ease);
+}
+
+.live:focus-visible {
+  outline: var(--prod-focus-width) solid var(--prod-focus-ring);
+  outline-offset: var(--prod-focus-offset);
+}
+
+/* Feedback on pointer-down, not on release. */
+.live:active {
+  transform: scale(var(--prod-press));
+}
+
+.soon {
+  color: var(--prod-text-faint);
+}
+
+.tile {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: var(--prod-ground);
+  border: var(--prod-hairline) solid var(--prod-line-strong);
+  border-radius: var(--prod-radius-md);
+}
+
+.soon .tile {
+  border-style: dashed;
+}
+
+.accent-visualization { color: var(--prod-accent-visualization); }
+.accent-forecast { color: var(--prod-accent-forecast); }
+.accent-reference { color: var(--prod-accent-reference); }
+
+.photo {
+  object-fit: cover;
+}
+
+.glyph {
+  width: var(--prod-glyph);
+  height: var(--prod-glyph);
+}
+
+.body {
+  min-width: 0;
+  display: grid;
+  gap: var(--prod-body-gap);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--prod-text-xs);
+  font-style: italic;
+  color: var(--prod-text-muted);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--prod-text-card-title);
+  font-weight: var(--prod-weight-title);
+  line-height: var(--prod-lead-title);
+  letter-spacing: var(--prod-track-title);
+  color: var(--prod-text);
+}
+
+.soon .name {
+  color: var(--prod-text-faint);
+}
+
+.rule {
+  border-top: var(--prod-hairline) solid var(--prod-line-strong);
+}
+
+.description {
+  margin: 0;
+  font-size: var(--prod-text-md);
+  line-height: var(--prod-lead);
+  color: var(--prod-text-muted);
+}
+
+.soon .description {
+  color: var(--prod-text-faint);
+}
+
+/* Hover is pointer-only: touch never shows a stuck hover state. */
+@media (hover: hover) and (pointer: fine) {
+  .live:hover {
+    background: var(--prod-card-raised);
+    border-color: var(--prod-line-strong);
+  }
+}
+
+@media (max-width: 40rem) {
+  .page {
+    --prod-ring-step: 4.5rem;
+    --prod-scope-y: 50%;
+  }
+
+  .card {
+    grid-template-columns: var(--prod-tile-sm) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--prod-space-4);
+    padding: var(--prod-card-pad-sm);
+  }
+
+  .glyph {
+    width: var(--prod-glyph-sm);
+    height: var(--prod-glyph-sm);
+  }
+
+  .body {
+    gap: var(--prod-space-2);
+  }
+
+  .name {
+    font-size: var(--prod-text-card-title-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live:active {
+    transform: none;
+  }
+}

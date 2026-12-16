@@ -1,0 +1,36 @@
+/* 404 page: the landing's hero on a page of its own. The nav, headline, buttons, radar scrim and footer
+   come from landing.css (the .ew-landing scope on .page); this module only fits that hero between the
+   nav and the footer and marks the missing path. Every value comes from the token block on .page. */
+.page {
+  --nf-nav-clear: 4.6rem; /* landing.css nav.top .row height; the hero runs under the nav, as on the homepage */
+  --nf-stage-min: 34rem;  /* room for the copy when the window is short */
+  --nf-path: var(--accent);
+  --nf-weight-path: 650;
+
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* landing.css pins .stage for its scroll sequence; here it fills the window between the nav and the footer.
+   main.stage under .page outranks landing.css's `.ew-landing .stage` whatever order the two sheets load in. */
+.page main.stage {
+  position: relative;
+  flex: 1;
+  height: auto;
+  min-height: var(--nf-stage-min);
+  margin-top: calc(-1 * var(--nf-nav-clear));
+}
+
+.path {
+  font: inherit;
+  font-weight: var(--nf-weight-path);
+  color: var(--nf-path);
+  overflow-wrap: anywhere;
+}
+
+/* No motion of its own: the hero's entrance is landing.css's, which turns it off under reduced motion. */
+
+@media (forced-colors: active) {
+  .stage :global(.map) { display: none; }
+}

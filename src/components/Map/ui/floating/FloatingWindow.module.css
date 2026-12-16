@@ -1,0 +1,312 @@
+/* Floating panels over the desktop map. Every size, colour and duration comes from the token block on .layer.
+   .tokens carries the same block without the layer's box, for a window's content shown elsewhere (the phone sheet). */
+.layer,
+.tokens {
+    /* placement, in rem (floatingGeometry reads these) */
+    --ew-float-inset: 0.75rem;
+    --ew-float-gap: 0.75rem;
+    --ew-float-bar-height: 2.5rem;
+    --ew-float-width-layers: 22rem;
+    --ew-float-height-layers: 40rem;
+    --ew-float-width-models: 26rem;
+    --ew-float-height-models: 34rem;
+    --ew-float-width-alerts: 22rem;
+    --ew-float-height-alerts: 30rem;
+    --ew-float-width-connection: 20rem;
+    --ew-float-height-connection: 26rem;
+    --ew-float-width-volume: 38rem;
+    --ew-float-height-volume: 31rem;
+    --ew-float-width-cell: 26rem;
+    --ew-float-height-cell: 40rem;
+    --ew-float-width-compare: 24rem;
+    --ew-float-height-compare: 40rem;
+    --ew-float-width-runs: 24rem;
+    --ew-float-height-runs: 24rem;
+    --ew-float-width-help: 20rem;
+    --ew-float-height-help: 18rem;
+    --ew-float-width-point: 34rem;
+    --ew-float-height-point: 38rem;
+    --ew-float-width-ensemble: 22rem;
+    --ew-float-height-ensemble: 30rem;
+    --ew-float-width-location: 26rem;
+    --ew-float-height-location: 32rem;
+    --ew-float-width-parcels: 22rem;
+    --ew-float-height-parcels: 36rem;
+    --ew-float-width-export: 20rem;
+    --ew-float-height-export: 14rem;
+    --ew-float-width-source: 22rem;
+    --ew-float-height-source: 24rem;
+    /* the map tools rail sits at the bottom right; windows that open there stay clear of it */
+    --ew-float-tool-clearance: 4.5rem;
+    --ew-float-min-width: 17rem;
+    --ew-float-min-height: 9rem;
+    --ew-float-max-width: 44rem;
+    --ew-float-max-height: 64rem;
+    --ew-float-resize-step: 0.5rem;
+    /* above the map tools and playback bar, below the click popups and modals (580 and up) */
+    --ew-float-z-base: 550;
+
+    /* space and shape */
+    --ew-float-space-1: 0.25rem;
+    --ew-float-space-2: 0.5rem;
+    --ew-float-space-3: 0.75rem;
+    --ew-float-space-4: 1rem;
+    --ew-float-radius-sm: 0.1875rem;
+    --ew-float-radius-md: 0.3125rem;
+    --ew-float-radius-lg: 0.4375rem;
+    --ew-float-radius-pill: 0.5rem;
+    --ew-float-hairline: 1px;
+    --ew-float-focus-width: 2px;
+    --ew-float-button-size: 2rem;
+    /* minimum pointer target; controls drawn smaller are padded out to this */
+    --ew-float-hit-size: 2rem;
+    --ew-float-icon-size: 1rem;
+    --ew-float-switch-width: 1.75rem;
+    --ew-float-switch-height: 1rem;
+    --ew-float-chip-max: 11rem;
+    --ew-float-chip-pad-y: 0.25rem;
+    --ew-float-chip-pad-x: 0.5rem;
+    --slider-track-height: 0.5rem;
+    --slider-thumb-size: 1.25rem;
+
+    /* type */
+    --ew-float-text-2xs: 0.6875rem;
+    --ew-float-text-xs: 0.75rem;
+    --ew-float-text-sm: 0.8125rem;
+    --ew-float-weight-medium: 500;
+    --ew-float-weight-strong: 600;
+    --ew-float-leading: 1.45;
+
+    /* colour */
+    --ew-float-surface: #0a1224;
+    --ew-float-surface-2: #111c34;
+    --ew-float-surface-3: #18264a;
+    --ew-float-field: #060c1a;
+    --ew-float-line: var(--ew-border-hover, rgba(148, 163, 184, 0.22));
+    --ew-float-line-strong: rgba(148, 163, 184, 0.3);
+    --ew-float-text: var(--ew-text, #e2e8f0);
+    --ew-float-muted: var(--ew-text-muted, #94a3b8);
+    --ew-float-faint: #8a9bb0;
+    --ew-float-accent: var(--ew-cyan, #22d3ee);
+    --ew-float-accent-ink: #04101c;
+    --ew-float-accent-soft: rgba(34, 211, 238, 0.12);
+    --ew-float-accent-line: rgba(34, 211, 238, 0.5);
+    --ew-float-accent-line-bright: rgba(34, 211, 238, 0.8);
+    --ew-float-shadow: 0 1.25rem 2.75rem rgba(0, 0, 0, 0.5);
+    --ew-float-lift-shadow: 0 1.5rem 3.25rem rgba(0, 0, 0, 0.6);
+    --ew-float-border-front: var(--ew-float-accent-line-bright);
+    --ew-float-back-text: var(--ew-float-faint);
+    --ew-float-grip-size: 1.25rem;
+    --ew-float-grip-line: var(--ew-float-faint);
+    --ew-float-grip-line-hover: var(--ew-float-accent);
+    --ew-float-escape-pad: 0.25rem;
+    --ew-float-escape-radius: var(--ew-float-radius-sm);
+
+    /* motion */
+    --ew-float-fast: 120ms;
+    --ew-float-spin: 700ms;
+    --ew-float-full-turn: 1turn;
+    --ew-float-half-turn: 0.5turn;
+    --ew-float-disabled-opacity: 0.5;
+}
+
+.layer {
+    position: absolute;
+    inset: 0;
+    z-index: var(--ew-float-z-base);
+    pointer-events: none;
+    font-size: var(--ew-float-text-sm);
+    line-height: var(--ew-float-leading);
+    color: var(--ew-float-text);
+}
+
+
+.window {
+    position: absolute;
+    left: var(--ew-float-x);
+    top: var(--ew-float-y);
+    width: var(--ew-float-w);
+    height: var(--ew-float-h);
+    z-index: var(--ew-float-z-order);
+    min-width: var(--ew-float-min-width);
+    min-height: var(--ew-float-min-height);
+    max-width: min(100%, var(--ew-float-max-width));
+    max-height: min(100%, var(--ew-float-max-height));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    pointer-events: auto;
+    background: var(--ew-float-surface);
+    border: var(--ew-float-hairline) solid var(--ew-float-line-strong);
+    border-radius: var(--ew-float-radius-lg);
+    box-shadow: var(--ew-float-shadow);
+}
+
+.window[data-front='true'] {
+    border-color: var(--ew-float-border-front);
+}
+
+.window[data-dragging='true'] {
+    box-shadow: var(--ew-float-lift-shadow);
+}
+
+.window:not([data-front='true']) .title,
+.window:not([data-front='true']) .title svg {
+    color: var(--ew-float-back-text);
+}
+
+.bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--ew-float-space-2);
+    height: var(--ew-float-bar-height);
+    padding-inline: var(--ew-float-space-3) var(--ew-float-space-1);
+    background: var(--ew-float-surface-2);
+    border-bottom: var(--ew-float-hairline) solid var(--ew-float-line);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+.window[data-dragging='true'] .bar {
+    cursor: grabbing;
+}
+
+.title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--ew-float-space-2);
+    margin: 0;
+    font-size: var(--ew-float-text-sm);
+    font-weight: var(--ew-float-weight-strong);
+}
+
+.title svg {
+    flex: none;
+    width: var(--ew-float-icon-size);
+    height: var(--ew-float-icon-size);
+    color: var(--ew-float-accent);
+}
+
+.escapeHint {
+    flex: none;
+    padding: var(--ew-float-escape-pad);
+    border: var(--ew-float-hairline) solid var(--ew-float-line);
+    border-radius: var(--ew-float-escape-radius);
+    color: var(--ew-float-muted);
+    font-size: var(--ew-float-text-2xs);
+    font-weight: var(--ew-float-weight-medium);
+    line-height: 1;
+}
+
+.resizeHandle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: var(--ew-float-grip-size);
+    height: var(--ew-float-grip-size);
+    display: grid;
+    place-items: end;
+    padding: var(--ew-float-space-1);
+    border: 0;
+    border-radius: var(--ew-float-radius-lg) 0 var(--ew-float-radius-lg) 0;
+    background: transparent;
+    color: var(--ew-float-grip-line);
+    cursor: nwse-resize;
+    touch-action: none;
+}
+
+.resizeHandle:hover,
+.resizeHandle:focus-visible {
+    color: var(--ew-float-grip-line-hover);
+}
+
+.resizeHint {
+    position: absolute;
+    width: var(--ew-float-hairline);
+    height: var(--ew-float-hairline);
+    padding: 0;
+    margin: calc(-1 * var(--ew-float-hairline));
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+.resizeHandle:focus-visible {
+    outline: var(--ew-float-focus-width) solid var(--ew-float-accent);
+    outline-offset: calc(-1 * var(--ew-float-focus-width));
+}
+
+.grip {
+    width: var(--ew-float-space-3);
+    height: var(--ew-float-space-3);
+    background: repeating-linear-gradient(135deg, currentColor 0 var(--ew-float-hairline), transparent var(--ew-float-hairline) var(--ew-float-space-1));
+}
+
+.titleText {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.subtitle {
+    flex: none;
+    color: var(--ew-float-faint);
+    font-size: var(--ew-float-text-xs);
+    font-weight: normal;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.actions {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--ew-float-space-2);
+}
+
+.close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--ew-float-button-size);
+    height: var(--ew-float-button-size);
+    border: 0;
+    border-radius: var(--ew-float-radius-sm);
+    background: transparent;
+    color: var(--ew-float-muted);
+    cursor: pointer;
+    transition: color var(--ew-float-fast), background var(--ew-float-fast);
+}
+.close:hover {
+    color: var(--ew-float-text);
+    background: var(--ew-float-surface-3);
+}
+
+.close:focus-visible {
+    outline: var(--ew-float-focus-width) solid var(--ew-float-accent);
+    outline-offset: var(--ew-float-focus-width);
+}
+
+.body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Compact charts end at their content; constrain overflow on short map viewports. */
+.window[data-fit-content='true'] {
+    height: auto;
+    min-height: 0;
+}
+
+.window[data-fit-content='true'] .body {
+    flex: 0 1 auto;
+    overflow: auto;
+}

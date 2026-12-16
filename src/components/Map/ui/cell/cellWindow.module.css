@@ -1,0 +1,273 @@
+/* Storm cell window: ProbSevere summary, section chips, and stacked subgraphs, one scale each.
+   Every size and colour comes from the token block below, which builds on the --ew-float-* tokens. */
+.root {
+    /* space and shape */
+    --cw-space-1: var(--ew-float-space-1, 0.25rem);
+    --cw-space-2: var(--ew-float-space-2, 0.5rem);
+    --cw-space-3: var(--ew-float-space-3, 0.75rem);
+    --cw-radius-sm: var(--ew-float-radius-sm, 0.1875rem);
+    --cw-radius-md: var(--ew-float-radius-md, 0.3125rem);
+    --cw-radius-pill: var(--ew-float-radius-pill, 0.5rem);
+    --cw-hairline: var(--ew-float-hairline, 1px);
+    --cw-focus-width: var(--ew-float-focus-width, 2px);
+    --cw-dash: 0.1875rem;
+    --cw-line-width: 0.125rem;
+    --cw-plot-height: 5rem;
+    --cw-area-opacity: 0.12;
+
+    /* type */
+    --cw-text-2xs: var(--ew-float-text-2xs, 0.6875rem);
+    --cw-text-xs: var(--ew-float-text-xs, 0.75rem);
+    --cw-text-sm: var(--ew-float-text-sm, 0.8125rem);
+    --cw-text-key: 1.25rem;
+    --cw-axis-text: 0.625rem;
+    --cw-weight-medium: var(--ew-float-weight-medium, 500);
+    --cw-weight-strong: var(--ew-float-weight-strong, 600);
+
+    /* colour */
+    --cw-surface: var(--ew-float-surface, #0a1224);
+    --cw-surface-2: var(--ew-float-surface-2, #111c34);
+    --cw-line: var(--ew-float-line, rgba(148, 163, 184, 0.22));
+    --cw-line-strong: var(--ew-float-line-strong, rgba(148, 163, 184, 0.3));
+    --cw-text: var(--ew-float-text, #e2e8f0);
+    --cw-muted: var(--ew-float-muted, #94a3b8);
+    --cw-accent-ui: var(--ew-float-accent, #22d3ee);
+    --cw-accent-ink: var(--ew-float-accent-ink, #04101c);
+    --cw-grid: rgba(148, 163, 184, 0.14);
+
+    /* graph tones, one per kind of property */
+    --cw-tone-severe: #f97316;
+    --cw-tone-tornado: #f43f5e;
+    --cw-tone-hail: #38bdf8;
+    --cw-tone-wind: #a3e635;
+    --cw-tone-accent: #22d3ee;
+    --cw-tone-violet: #a78bfa;
+    --cw-tone-amber: #fbbf24;
+    --cw-tone-rose: #fb7185;
+    --cw-tone-neutral: #94a3b8;
+    --cw-tone-lightning: #fde047;
+    --cw-tone-rain: #34d399;
+
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    font-variant-numeric: tabular-nums;
+}
+
+.root [data-tone='severe'] { --cw-tone: var(--cw-tone-severe); }
+.root [data-tone='tornado'] { --cw-tone: var(--cw-tone-tornado); }
+.root [data-tone='hail'] { --cw-tone: var(--cw-tone-hail); }
+.root [data-tone='wind'] { --cw-tone: var(--cw-tone-wind); }
+.root [data-tone='accent'] { --cw-tone: var(--cw-tone-accent); }
+.root [data-tone='violet'] { --cw-tone: var(--cw-tone-violet); }
+.root [data-tone='amber'] { --cw-tone: var(--cw-tone-amber); }
+.root [data-tone='rose'] { --cw-tone: var(--cw-tone-rose); }
+.root [data-tone='neutral'] { --cw-tone: var(--cw-tone-neutral); }
+.root [data-tone='lightning'] { --cw-tone: var(--cw-tone-lightning); }
+.root [data-tone='rain'] { --cw-tone: var(--cw-tone-rain); }
+
+/* ── summary ────────────────────────────────────────── */
+.keys {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--cw-space-2);
+    padding: var(--cw-space-3);
+    border-bottom: var(--cw-hairline) solid var(--cw-line);
+}
+
+.key {
+    min-width: 0;
+    display: grid;
+}
+
+.key b {
+    font-size: var(--cw-text-key);
+    font-weight: var(--cw-weight-strong);
+    line-height: 1.1;
+    color: var(--cw-tone);
+}
+
+.key span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--cw-muted);
+    font-size: var(--cw-text-2xs);
+}
+
+/* ── section chips (same as the Map layers jump chips) ── */
+.chips {
+    flex: none;
+    display: flex;
+    gap: var(--cw-space-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: var(--cw-space-2) var(--cw-space-3);
+    border-bottom: var(--cw-hairline) solid var(--cw-line);
+}
+
+.chip {
+    flex: none;
+    padding: var(--cw-space-1) var(--cw-space-3);
+    border: 0;
+    border-radius: var(--cw-radius-pill);
+    background: transparent;
+    color: var(--cw-muted);
+    font: inherit;
+    font-size: var(--cw-text-xs);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.chip:hover {
+    color: var(--cw-text);
+    background: var(--cw-surface-2);
+}
+
+.chip[aria-selected='true'] {
+    background: var(--cw-accent-ui);
+    color: var(--cw-accent-ink);
+    font-weight: var(--cw-weight-medium);
+}
+
+.chip:focus-visible {
+    outline: var(--cw-focus-width) solid var(--cw-accent-ui);
+    outline-offset: var(--cw-focus-width);
+}
+
+/* ── section ────────────────────────────────────────── */
+.scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--cw-line-strong) transparent;
+}
+
+.pane {
+    display: grid;
+    gap: var(--cw-space-3);
+    align-content: start;
+    padding: var(--cw-space-3);
+}
+
+.heading {
+    margin: 0;
+    font-size: var(--cw-text-sm);
+    font-weight: var(--cw-weight-strong);
+}
+
+.hint {
+    margin: 0;
+    color: var(--cw-muted);
+    font-size: var(--cw-text-xs);
+}
+
+.notice {
+    margin: 0;
+    padding: var(--cw-space-2) var(--cw-space-3);
+    border: var(--cw-hairline) dashed var(--cw-line-strong);
+    border-radius: var(--cw-radius-md);
+    color: var(--cw-muted);
+    font-size: var(--cw-text-xs);
+}
+
+.subs {
+    display: grid;
+    gap: var(--cw-space-2);
+}
+
+.sub {
+    min-width: 0;
+    display: grid;
+    gap: var(--cw-space-1);
+    padding: var(--cw-space-2) var(--cw-space-3);
+    border: var(--cw-hairline) solid var(--cw-line);
+    border-radius: var(--cw-radius-md);
+    background: var(--cw-surface-2);
+}
+
+.subHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--cw-space-2);
+}
+
+.subName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--cw-muted);
+    font-size: var(--cw-text-xs);
+}
+
+.subValue {
+    white-space: nowrap;
+    font-weight: var(--cw-weight-strong);
+}
+
+.subValue small {
+    color: var(--cw-muted);
+    font-size: var(--cw-text-2xs);
+    font-weight: var(--cw-weight-medium);
+}
+
+.plot {
+    height: var(--cw-plot-height);
+}
+
+.plot svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+
+.grid {
+    stroke: var(--cw-grid);
+}
+
+.axisText {
+    fill: var(--cw-muted);
+    font-size: var(--cw-axis-text);
+}
+
+.line {
+    fill: none;
+    stroke: var(--cw-tone);
+    stroke-width: var(--cw-line-width);
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.area {
+    fill: var(--cw-tone);
+    opacity: var(--cw-area-opacity);
+}
+
+.marker {
+    fill: var(--cw-tone);
+    stroke: var(--cw-surface-2);
+    stroke-width: var(--cw-line-width);
+}
+
+.crosshair {
+    stroke: var(--cw-muted);
+    stroke-dasharray: var(--cw-dash);
+}
+
+.footer {
+    flex: none;
+    display: flex;
+    justify-content: space-between;
+    gap: var(--cw-space-2);
+    padding: var(--cw-space-2) var(--cw-space-3);
+    border-top: var(--cw-hairline) solid var(--cw-line);
+    color: var(--cw-muted);
+    font-size: var(--cw-text-xs);
+}

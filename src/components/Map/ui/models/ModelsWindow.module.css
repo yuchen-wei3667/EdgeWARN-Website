@@ -1,0 +1,459 @@
+/* The Models window (model dataset, field and run pickers). Values come from the --ew-float-* tokens of the floating layer;
+   each has a fallback so the same panel also works in the phone drawer, outside that layer. */
+.root,
+.modelPicker,
+.runPicker {
+    --ew-model-space-1: var(--ew-float-space-1, 0.25rem);
+    --ew-model-space-2: var(--ew-float-space-2, 0.5rem);
+    --ew-model-space-3: var(--ew-float-space-3, 0.75rem);
+    --ew-model-radius-sm: var(--ew-float-radius-sm, 0.1875rem);
+    --ew-model-radius-md: var(--ew-float-radius-md, 0.3125rem);
+    --ew-model-radius-pill: var(--ew-float-radius-pill, 0.5rem);
+    /* phone touch target */
+    --ew-model-hit: 2.75rem;
+    --ew-model-hairline: var(--ew-float-hairline, 1px);
+    --ew-model-focus-width: var(--ew-float-focus-width, 2px);
+    --ew-model-text-2xs: var(--ew-float-text-2xs, 0.6875rem);
+    --ew-model-text-xs: var(--ew-float-text-xs, 0.75rem);
+    --ew-model-text-sm: var(--ew-float-text-sm, 0.8125rem);
+    --ew-model-weight-medium: var(--ew-float-weight-medium, 500);
+    --ew-model-surface: var(--ew-float-surface, #0a1224);
+    --ew-model-surface-2: var(--ew-float-surface-2, #111c34);
+    --ew-model-field: var(--ew-float-field, #060c1a);
+    --ew-model-line: var(--ew-float-line, rgba(148, 163, 184, 0.22));
+    --ew-model-text: var(--ew-float-text, #e2e8f0);
+    --ew-model-muted: var(--ew-float-muted, #94a3b8);
+    --ew-model-faint: var(--ew-float-faint, #8a9bb0);
+    --ew-model-accent: var(--ew-float-accent, #22d3ee);
+    --ew-model-accent-soft: var(--ew-float-accent-soft, rgba(34, 211, 238, 0.12));
+    --ew-model-fast: var(--ew-float-fast, 120ms);
+    /* Models-only sizes */
+    --ew-model-pane-width: 7.5rem;
+    --ew-model-swatch-width: 2.5rem;
+    --ew-model-swatch-height: 0.375rem;
+    --ew-model-run-width: 14rem;
+    --ew-model-model-width: 8rem;
+    --ew-model-dot: 0.375rem;
+    --ew-model-forecast: #a78bfa;
+    --ew-model-error: #fda4af;
+    --ew-model-disabled-opacity: 0.5;
+    --ew-model-shadow: var(--ew-float-shadow, 0 1.25rem 2.75rem rgba(0, 0, 0, 0.5));
+    --ew-model-menu-max-height: 18rem;
+    --ew-model-menu-gap: 0.25rem;
+}
+
+.root {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    color: var(--ew-model-text);
+    font-size: var(--ew-model-text-sm);
+}
+
+.modelPicker,
+.runPicker {
+    padding: var(--ew-model-space-1) var(--ew-model-space-2);
+    border: var(--ew-model-hairline) solid var(--ew-model-line);
+    border-radius: var(--ew-model-radius-md);
+    background: var(--ew-model-field);
+    color: var(--ew-model-text);
+    font: inherit;
+    font-size: var(--ew-model-text-xs);
+}
+
+.modelPicker {
+    width: var(--ew-model-model-width);
+    min-width: 0;
+}
+
+.productControl {
+    --ew-model-space-1: var(--ew-float-space-1, 0.25rem);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ew-model-space-1);
+    min-width: 0;
+}
+
+.productSelect {
+    flex: 1 1 auto;
+}
+
+.spreadMode {
+    flex: 0 0 auto;
+    width: auto;
+}
+
+.runPicker {
+    width: var(--ew-model-run-width);
+    min-width: 0;
+}
+
+/* Dropdown lists. Every browser gets the dark scheme and the panel colours; those that support
+   customizable selects (appearance: base-select) also get the full menu styled like the rest of the window. */
+.modelPicker,
+.runPicker {
+    color-scheme: dark;
+}
+
+.modelPicker option,
+.runPicker option {
+    background: var(--ew-model-surface);
+    color: var(--ew-model-text);
+}
+
+.modelPicker option:disabled,
+.runPicker option:disabled {
+    color: var(--ew-model-faint);
+}
+
+@supports (appearance: base-select) {
+    .modelPicker,
+    .runPicker,
+    .modelPicker::picker(select),
+    .runPicker::picker(select) {
+        appearance: base-select;
+    }
+
+    .modelPicker,
+    .runPicker {
+        display: inline-flex;
+        overflow: hidden;
+        white-space: nowrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--ew-model-space-2);
+        cursor: pointer;
+        transition: border-color var(--ew-model-fast);
+    }
+
+    .modelPicker:hover,
+    .runPicker:hover,
+    .modelPicker:open,
+    .runPicker:open {
+        border-color: var(--ew-model-accent);
+    }
+
+    .modelPicker::picker-icon,
+    .runPicker::picker-icon {
+        color: var(--ew-model-muted);
+        transition: rotate var(--ew-model-fast);
+    }
+
+    .modelPicker:open::picker-icon,
+    .runPicker:open::picker-icon {
+        rotate: 180deg;
+    }
+
+    .modelPicker::picker(select),
+    .runPicker::picker(select) {
+        position-area: block-end span-inline-end;
+        margin: var(--ew-model-menu-gap) 0 0;
+        min-width: anchor-size(width);
+        padding: var(--ew-model-space-1);
+        font: inherit;
+        font-size: var(--ew-model-text-xs);
+        max-height: var(--ew-model-menu-max-height);
+        border: var(--ew-model-hairline) solid var(--ew-model-line);
+        border-radius: var(--ew-model-radius-md);
+        background: var(--ew-model-surface);
+        box-shadow: var(--ew-model-shadow);
+    }
+
+    .modelPicker option,
+    .runPicker option {
+        padding: var(--ew-model-space-1) var(--ew-model-space-2);
+        border-radius: var(--ew-model-radius-sm);
+        font-size: var(--ew-model-text-xs);
+        cursor: pointer;
+        transition: color var(--ew-model-fast), background var(--ew-model-fast);
+    }
+
+    .modelPicker option::checkmark,
+    .runPicker option::checkmark {
+        display: none;
+    }
+
+    .modelPicker option:hover,
+    .runPicker option:hover {
+        background: var(--ew-model-surface-2);
+    }
+
+    .modelPicker option:checked,
+    .runPicker option:checked {
+        color: var(--ew-model-accent);
+        background: var(--ew-model-accent-soft);
+    }
+
+    .modelPicker option:disabled,
+    .runPicker option:disabled {
+        background: transparent;
+        cursor: default;
+        opacity: var(--ew-model-disabled-opacity);
+    }
+}
+
+.modelPicker.inline {
+    width: auto;
+    padding-inline: var(--ew-model-space-1);
+    border-color: transparent;
+    background: transparent;
+    color: var(--ew-model-faint);
+}
+
+.modelPicker.inline:hover,
+.modelPicker.inline:focus-visible {
+    border-color: var(--ew-model-line);
+    color: var(--ew-model-text);
+}
+
+.runPicker:focus-visible,
+.modelPicker:focus-visible,
+.pane:focus-visible,
+.field:focus-visible,
+.toggle input:focus-visible {
+    outline: var(--ew-model-focus-width) solid var(--ew-model-accent);
+    outline-offset: var(--ew-model-focus-width);
+}
+
+.body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--ew-model-pane-width) minmax(0, 1fr);
+    gap: var(--ew-model-space-2);
+    padding: var(--ew-model-space-3);
+    overflow: hidden;
+}
+
+.panes {
+    display: grid;
+    gap: var(--ew-model-space-1);
+    align-content: start;
+    padding-right: var(--ew-model-space-2);
+    border-right: var(--ew-model-hairline) solid var(--ew-model-line);
+    overflow-y: auto;
+}
+
+.pane {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--ew-model-space-1);
+    padding: var(--ew-model-space-1) var(--ew-model-space-2);
+    border: 0;
+    border-radius: var(--ew-model-radius-md);
+    background: transparent;
+    color: var(--ew-model-muted);
+    font: inherit;
+    font-size: var(--ew-model-text-xs);
+    text-align: left;
+    cursor: pointer;
+    transition: color var(--ew-model-fast), background var(--ew-model-fast);
+}
+
+.pane:hover {
+    color: var(--ew-model-text);
+    background: var(--ew-model-surface-2);
+}
+
+.pane[aria-selected='true'] {
+    color: var(--ew-model-accent);
+    background: var(--ew-model-accent-soft);
+}
+
+/* Marks the pane holding the active field. */
+.paneDot {
+    flex: none;
+    width: var(--ew-model-dot);
+    height: var(--ew-model-dot);
+    border-radius: var(--ew-model-radius-pill);
+    background: currentColor;
+}
+
+.fields {
+    display: grid;
+    align-content: start;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto var(--ew-model-swatch-width);
+    gap: var(--ew-model-space-2);
+    align-items: center;
+    padding: var(--ew-model-space-1) var(--ew-model-space-2);
+    border: 0;
+    border-radius: var(--ew-model-radius-md);
+    background: transparent;
+    color: var(--ew-model-text);
+    font: inherit;
+    font-size: var(--ew-model-text-sm);
+    text-align: left;
+    cursor: pointer;
+    transition: color var(--ew-model-fast), background var(--ew-model-fast);
+}
+
+.field:hover {
+    background: var(--ew-model-surface-2);
+}
+
+.field[aria-pressed='true'] {
+    color: var(--ew-model-accent);
+    background: var(--ew-model-accent-soft);
+}
+
+/* the split view's other side shows this field */
+.field:disabled {
+    cursor: default;
+    opacity: var(--ew-model-disabled-opacity);
+}
+
+.field:disabled:hover {
+    background: transparent;
+}
+
+.fieldName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fieldUnits {
+    color: var(--ew-model-faint);
+    font-size: var(--ew-model-text-2xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.swatch {
+    height: var(--ew-model-swatch-height);
+    border-radius: var(--ew-model-radius-pill);
+}
+
+.foot {
+    flex: none;
+    display: grid;
+    gap: var(--ew-model-space-2);
+    padding: var(--ew-model-space-2) var(--ew-model-space-3);
+    border-top: var(--ew-model-hairline) solid var(--ew-model-line);
+    background: var(--ew-model-surface);
+}
+
+.valid {
+    color: var(--ew-model-muted);
+    font-size: var(--ew-model-text-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.valid b {
+    color: var(--ew-model-text);
+    font-weight: var(--ew-model-weight-medium);
+}
+
+.valid[data-forecast='true'] b {
+    color: var(--ew-model-forecast);
+}
+
+.status {
+    color: var(--ew-model-faint);
+    font-size: var(--ew-model-text-xs);
+}
+
+/* A model or field asked for in the address that does not exist; it names what there is. */
+.requestError {
+    flex: none;
+    padding: var(--ew-model-space-2) var(--ew-model-space-3);
+    border-bottom: var(--ew-model-hairline) solid var(--ew-model-line);
+    background: var(--ew-model-surface);
+    color: var(--ew-model-error);
+    font-size: var(--ew-model-text-xs);
+    overflow-wrap: anywhere;
+}
+
+.toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ew-model-space-2);
+    color: var(--ew-model-muted);
+    font-size: var(--ew-model-text-xs);
+    cursor: pointer;
+}
+
+.toggle input {
+    accent-color: var(--ew-model-accent);
+}
+
+.toggle:has(input:disabled) {
+    opacity: var(--ew-model-disabled-opacity);
+    cursor: default;
+}
+
+/* Phones: model and run sit side by side at one height. */
+.pickerRow {
+    display: flex;
+    align-items: stretch;
+    gap: var(--ew-model-space-2);
+}
+
+.pickerRow > select,
+.pickerRow > div {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.pickerRow > select,
+.pickerRow > div > button {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--ew-model-hit);
+}
+
+.pickerRow > div {
+    display: block;
+}
+
+/* Phones: the panes become chips above the fields in one row that scrolls sideways. */
+.root[data-layout='phone'] .body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: visible;
+}
+
+.root[data-layout='phone'] .panes {
+    display: flex;
+    gap: var(--ew-model-space-1);
+    padding: 0 0 var(--ew-model-space-2);
+    border-right: 0;
+    border-bottom: var(--ew-model-hairline) solid var(--ew-model-line);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+
+.root[data-layout='phone'] .pane {
+    flex: none;
+    min-height: var(--ew-model-hit);
+    border: var(--ew-model-hairline) solid var(--ew-model-line);
+    border-radius: var(--ew-model-radius-pill);
+}
+
+.root[data-layout='phone'] .runPicker,
+.root[data-layout='phone'] .modelPicker {
+    width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pane,
+    .field,
+    .modelPicker,
+    .runPicker,
+    .modelPicker option,
+    .runPicker option,
+    .modelPicker::picker-icon,
+    .runPicker::picker-icon {
+        transition: none;
+    }
+}

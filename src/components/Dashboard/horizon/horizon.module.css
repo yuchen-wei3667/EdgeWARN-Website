@@ -1,0 +1,72 @@
+/* The dashboard sky: three canvases (sky, drifting clouds, land) under a scrim that keeps the cards legible. */
+.horizon {
+  --hz-scrim-top: rgb(7 18 37 / 0.1);
+  --hz-scrim-bottom: rgb(7 18 37 / 0.28);
+  --hz-cloud-span: 1.3;
+  --hz-drift-travel: calc(-100% * (var(--hz-cloud-span) - 1) / var(--hz-cloud-span));
+  --hz-drift-duration: 420s;
+  /* The glass cards blur whatever is behind them, and they re-blur every frame the sky changes. The drift
+     is about 1px a second, so it moves in 2s steps (a couple of pixels each) and the blur runs every 2s, not 60 times a second. */
+  --hz-drift-steps: 210;
+  --hz-fade-duration: 900ms;
+  --hz-easing: ease-in-out;
+}
+
+.horizon {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--hz-fade-duration) var(--hz-easing);
+}
+
+.horizon[data-ready='true'] {
+  opacity: 1;
+}
+
+/* Lightning draws over the page content, lightening it, so the cards underneath never see it as backdrop. */
+.strikes {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.horizon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--hz-scrim-top), var(--hz-scrim-bottom));
+}
+
+.layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The cloud canvas is wider than the screen; it slides across the extra width and back. */
+.clouds {
+  width: calc(100% * var(--hz-cloud-span));
+  animation: hz-drift var(--hz-drift-duration) steps(var(--hz-drift-steps)) infinite alternate;
+  will-change: transform;
+}
+
+@keyframes hz-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--hz-drift-travel), 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .horizon { transition: none; }
+  .clouds { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .horizon, .strikes { display: none; }
+}
