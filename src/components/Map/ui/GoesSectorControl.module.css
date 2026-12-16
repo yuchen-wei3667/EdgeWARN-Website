@@ -1,0 +1,89 @@
+/* Native sector dropdown aligned with the map menu, with fallbacks for the phone drawer. */
+.control {
+    --space-1: var(--ew-float-space-1, 0.25rem);
+    --space-2: var(--ew-float-space-2, 0.5rem);
+    --space-3: var(--ew-float-space-3, 0.75rem);
+    --radius-control: var(--ew-float-radius-sm, 0.1875rem);
+    --hairline: 1px;
+    --focus-width: 2px;
+    --target-min: 2.75rem;
+    --text-small: var(--ew-float-text-2xs, 0.6875rem);
+    --text-body: var(--ew-float-text-xs, 0.75rem);
+    --weight-label: var(--ew-float-weight-medium, 500);
+    --weight-strong: var(--ew-float-weight-strong, 600);
+    --colour-field: var(--ew-float-field, #060c1a);
+    --colour-line: var(--ew-float-line-strong, #334155);
+    --colour-text: var(--ew-float-text, #e2e8f0);
+    --colour-muted: var(--ew-float-muted, #94a3b8);
+    --colour-action: var(--ew-float-accent, #22d3ee);
+    --colour-action-text: var(--ew-float-accent-ink, #04101c);
+    --colour-action-soft: var(--ew-float-accent-soft, rgba(34, 211, 238, 0.12));
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-block: var(--space-2) var(--space-1);
+    min-width: 0;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    color: var(--colour-muted);
+    font-size: var(--text-body);
+    font-weight: var(--weight-label);
+}
+
+.select {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--target-min);
+    padding: var(--space-1) var(--space-2);
+    border: var(--hairline) solid var(--colour-line);
+    border-radius: var(--radius-control);
+    background: var(--colour-field);
+    color: var(--colour-text);
+    color-scheme: dark;
+    font: inherit;
+    cursor: pointer;
+}
+
+.select:hover {
+    border-color: var(--colour-action);
+}
+
+.select:focus-visible,
+.button:focus-visible {
+    outline: var(--focus-width) solid var(--colour-action);
+    outline-offset: var(--focus-width);
+}
+
+.notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    font-size: var(--text-small);
+    color: var(--colour-muted);
+}
+
+.button {
+    min-height: var(--target-min);
+    padding: 0 var(--space-2);
+    background: transparent;
+    color: var(--colour-action);
+    border: var(--hairline) solid var(--colour-line);
+    border-radius: var(--radius-control);
+    font: inherit;
+    font-size: var(--text-body);
+    font-weight: var(--weight-strong);
+    cursor: pointer;
+}
+
+.button:hover {
+    border-color: var(--colour-action);
+    background: var(--colour-action-soft);
+}

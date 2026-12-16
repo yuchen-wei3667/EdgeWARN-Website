@@ -1,0 +1,148 @@
+/* The alert details dialog. Every value is a Briefing token (--hd-*, set by the .briefing class on the dialog);
+   this module only lays them out. Centred modal: enters with scale and fade, leaves faster (exit < enter). */
+.dialog {
+  box-sizing: border-box;
+  width: min(100% - 2 * var(--hd-gutter), var(--hd-modal-w));
+  max-width: none;
+  max-height: var(--hd-modal-max-h);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--hd-radius-lg);
+  background: var(--hd-surface-solid);
+  color: var(--hd-ink);
+  font-family: var(--hd-font);
+  box-shadow: var(--hd-float-shadow), inset 0 0 0 var(--hd-hair) var(--hd-line);
+  overflow: hidden;
+  opacity: 0;
+  transform: scale(var(--hd-enter-scale));
+  transition:
+    opacity var(--hd-dur-exit) var(--hd-ease-out),
+    transform var(--hd-dur-exit) var(--hd-ease-out),
+    overlay var(--hd-dur-exit) allow-discrete,
+    display var(--hd-dur-exit) allow-discrete;
+}
+
+.dialog[open] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--hd-dur-sheet) var(--hd-ease-out),
+    transform var(--hd-dur-sheet) var(--hd-ease-out),
+    overlay var(--hd-dur-sheet) allow-discrete,
+    display var(--hd-dur-sheet) allow-discrete;
+}
+
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: scale(var(--hd-enter-scale));
+  }
+}
+
+.dialog::backdrop {
+  background: var(--hd-backdrop);
+  opacity: 0;
+  transition: opacity var(--hd-dur-exit) var(--hd-ease-out), overlay var(--hd-dur-exit) allow-discrete, display var(--hd-dur-exit) allow-discrete;
+}
+
+.dialog[open]::backdrop {
+  opacity: 1;
+  transition: opacity var(--hd-dur-sheet) var(--hd-ease-out), overlay var(--hd-dur-sheet) allow-discrete, display var(--hd-dur-sheet) allow-discrete;
+}
+
+@starting-style {
+  .dialog[open]::backdrop { opacity: 0; }
+}
+
+/* Focus moves inside the dialog, so the dialog itself draws no ring. */
+.dialog:focus-visible { outline: 0; }
+.dialog :focus-visible { outline: var(--hd-focus) solid var(--hd-sky); outline-offset: var(--hd-focus-offset); }
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--hd-modal-max-h);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--hd-space-3);
+  padding: var(--hd-space-4) var(--hd-space-2) var(--hd-space-3) var(--hd-space-5);
+  border-bottom: var(--hd-hair) solid var(--hd-line);
+}
+
+.head h2 {
+  margin: var(--hd-space-2) 0 0;
+  font-size: var(--hd-type-title-sm);
+  font-weight: var(--hd-weight-heading);
+  letter-spacing: var(--hd-track-display);
+  line-height: var(--hd-lead-tight);
+}
+
+.head p {
+  margin: var(--hd-space-1) 0 0;
+  color: var(--hd-muted);
+  font-size: var(--hd-type-support);
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--hd-target);
+  height: var(--hd-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--hd-radius-sm);
+  background: transparent;
+  color: var(--hd-muted);
+  cursor: pointer;
+}
+
+.close svg { width: var(--hd-icon); height: var(--hd-icon); }
+
+.body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--hd-space-2) var(--hd-space-5) var(--hd-space-6);
+}
+
+.facts { margin: 0; }
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--hd-space-4);
+  padding: var(--hd-space-3) 0;
+  border-bottom: var(--hd-hair) solid var(--hd-line);
+}
+
+.facts dt { color: var(--hd-muted); font-size: var(--hd-type-body); }
+.facts dd { margin: 0; font-size: var(--hd-type-body); font-weight: var(--hd-weight-label); text-align: end; }
+
+.section { margin-top: var(--hd-space-6); scroll-margin-top: var(--hd-space-4); }
+.section:focus { outline: 0; }
+
+.section h3 {
+  margin: 0 0 var(--hd-space-2);
+  font-size: var(--hd-type-heading);
+  font-weight: var(--hd-weight-heading);
+}
+
+.section p {
+  margin: 0 0 var(--hd-space-3);
+  color: var(--hd-muted);
+  font-size: var(--hd-type-body);
+  line-height: var(--hd-lead-body);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .close:hover { color: var(--hd-ink); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog, .dialog[open] { transform: none; }
+}

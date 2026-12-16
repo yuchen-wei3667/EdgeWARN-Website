@@ -1,0 +1,389 @@
+/* Phone panels: the bottom sheet (half and full detents) and the small option sheet.
+   Rendered inside the phone chrome, so the --mm-* tokens come from mobileMap.module.css (.chrome). */
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: var(--mm-z-sheet);
+  background: var(--mm-scrim);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--mm-sheet-close) ease;
+}
+
+.scrim[data-on="true"] {
+  pointer-events: auto;
+}
+
+.sheet {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(env(safe-area-inset-top, 0px) + var(--mm-space-2));
+  bottom: 0;
+  z-index: var(--mm-z-sheet);
+  display: flex;
+  flex-direction: column;
+  border-top: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
+  background: var(--mm-surface);
+  pointer-events: auto;
+  will-change: transform;
+  transform: translateY(100%);
+}
+
+.sheet[data-detent="closed"]:not([data-moving="true"]) {
+  visibility: hidden;
+  transition: visibility 0s var(--mm-sheet-close);
+}
+
+/* Settling: a transition on transform only, so a new touch mid-flight retargets from where the sheet is. */
+.settle {
+  transition: transform var(--mm-sheet-open) var(--mm-ease-drawer);
+}
+
+.settle.closing {
+  transition-duration: var(--mm-sheet-close);
+}
+
+.sheet[data-detent="closed"].settle {
+  transition: transform var(--mm-sheet-close) var(--mm-ease-drawer), visibility 0s var(--mm-sheet-close);
+}
+
+/* The grabber and header own vertical drags; the body scrolls natively. */
+.grab {
+  flex: none;
+  padding: var(--mm-space-2) var(--mm-inset-right) var(--mm-space-3) var(--mm-inset-left);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.grabber {
+  width: var(--mm-grabber-w);
+  height: var(--mm-grabber-h);
+  margin: 0 auto var(--mm-space-2);
+  border-radius: var(--mm-radius-pill);
+  background: var(--mm-faint);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--mm-space-1);
+}
+
+.tabs {
+  flex: 1;
+  display: flex;
+  gap: var(--mm-space-0);
+  padding: var(--mm-seg-pad);
+  border-radius: var(--mm-radius-md);
+  background: var(--mm-ground);
+}
+
+.tab {
+  flex: 1;
+  min-height: var(--mm-tab-h);
+  padding: 0 var(--mm-space-2);
+  border: 0;
+  border-radius: var(--mm-radius-md);
+  background: transparent;
+  color: var(--mm-quiet);
+  font-size: var(--mm-type-support);
+  font-weight: var(--mm-weight-label);
+  cursor: pointer;
+  transition: transform var(--mm-press) var(--mm-ease-out), background-color var(--mm-fade) ease, color var(--mm-fade) ease;
+}
+
+.tab[aria-selected="true"] {
+  background: var(--mm-panel-press);
+  color: var(--mm-ink);
+}
+
+.iconButton {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--mm-hit);
+  height: var(--mm-hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--mm-radius-md);
+  background: transparent;
+  color: var(--mm-quiet);
+  cursor: pointer;
+  transition: transform var(--mm-press) var(--mm-ease-out);
+}
+
+.iconButton svg {
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+}
+
+/* Connection lost: an exclamation, not a colour dot, so colour is not the only signal. */
+.alertBadge {
+  position: absolute;
+  top: var(--mm-space-1);
+  right: var(--mm-space-1);
+  display: grid;
+  place-items: center;
+  min-width: var(--mm-spinner);
+  height: var(--mm-spinner);
+  border-radius: var(--mm-radius-pill);
+  background: var(--mm-rose);
+  color: var(--mm-ground);
+  font-size: var(--mm-type-min);
+  font-weight: var(--mm-weight-heading);
+  line-height: 1;
+}
+
+.iconButton[aria-pressed="true"] {
+  background: var(--mm-sky-soft);
+  color: var(--mm-sky);
+}
+
+.tab:active,
+.iconButton:active,
+.option:active {
+  transform: scale(var(--mm-press-scale));
+}
+
+.iconButton:active {
+  background: var(--mm-panel-press);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  touch-action: pan-y;
+}
+
+/* Panels written for the desktop windows keep their own scroll; the column hands them its height. */
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+/* Layers: desktop's Map layers picker at phone density. The window's tokens come from .tokens on the same
+   element; these override the ones that would break the phone floor (0.75rem type, --mm-hit targets). */
+.layers {
+  --ew-float-hit-size: var(--mm-hit);
+  --ew-float-text-2xs: var(--mm-type-min);
+  --ew-float-text-xs: var(--mm-type-min);
+  --ew-float-text-sm: var(--mm-type-support);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--mm-inset-right) 0 var(--mm-inset-left);
+  color: var(--mm-ink);
+  font-size: var(--mm-type-support);
+}
+
+/* Target floor for the panels moved in from the drawer: native fields and the small toggles reach --mm-hit. */
+.body :where(select) {
+  min-height: var(--mm-hit);
+}
+
+.body :where(input[type="checkbox"], input[type="radio"]) {
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+}
+
+.body :where(label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) {
+  min-height: var(--mm-hit);
+}
+
+.body :where(input[type="range"]) {
+  min-height: var(--mm-hit);
+}
+
+/* ---------- small option sheet (station product and tilt) ---------- */
+
+.catch {
+  position: absolute;
+  inset: 0;
+  z-index: var(--mm-z-sheet);
+  background: var(--mm-scrim);
+  pointer-events: auto;
+  transition: opacity var(--mm-fade) ease;
+}
+
+.options {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--mm-z-sheet);
+  max-height: var(--mm-option-max);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--mm-space-2) var(--mm-inset-right) calc(env(safe-area-inset-bottom, 0px) + var(--mm-space-3)) var(--mm-inset-left);
+  border-top: var(--mm-hair) solid var(--mm-rule);
+  border-radius: var(--mm-radius-lg) var(--mm-radius-lg) 0 0;
+  background: var(--mm-surface);
+  pointer-events: auto;
+  transition: transform var(--mm-sheet-open) var(--mm-ease-drawer), opacity var(--mm-fade) ease;
+}
+
+@starting-style {
+  .options {
+    transform: translateY(100%);
+  }
+
+  .catch {
+    opacity: 0;
+  }
+}
+
+@container map-chrome (max-height: 30rem) {
+  .options {
+    left: auto;
+    right: var(--mm-inset-right);
+    width: var(--mm-landscape-w);
+    border-inline: var(--mm-hair) solid var(--mm-rule);
+  }
+}
+
+.optionsHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mm-space-2);
+}
+
+.optionsTitle {
+  flex: 1;
+  margin: 0;
+  font-size: var(--mm-type-title);
+  font-weight: var(--mm-weight-heading);
+}
+
+.group {
+  margin: var(--mm-space-3) 0 var(--mm-space-1);
+  color: var(--mm-quiet);
+  font-size: var(--mm-type-support);
+  font-weight: var(--mm-weight-label);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--mm-space-3);
+  width: 100%;
+  min-height: var(--mm-hit);
+  padding: var(--mm-space-2) var(--mm-space-1);
+  border: 0;
+  border-bottom: var(--mm-hair) solid var(--mm-rule);
+  background: transparent;
+  font-size: var(--mm-type-body);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--mm-press) var(--mm-ease-out);
+}
+
+.option:disabled {
+  color: var(--mm-faint);
+  cursor: not-allowed;
+}
+
+.option svg {
+  flex: none;
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+  color: var(--mm-c, var(--mm-quiet));
+}
+
+.radio {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--mm-icon);
+  height: var(--mm-icon);
+  border: var(--mm-focus) solid var(--mm-faint);
+  border-radius: var(--mm-radius-round);
+}
+
+.option[aria-checked="true"] .radio {
+  border-color: var(--mm-sky);
+}
+
+.option[aria-checked="true"] .radio::after {
+  content: "";
+  width: var(--mm-nudge);
+  height: var(--mm-nudge);
+  border-radius: var(--mm-radius-round);
+  background: var(--mm-sky);
+}
+
+.optionName {
+  flex: 1;
+  min-width: 0;
+}
+
+.optionNote {
+  display: block;
+  margin-top: var(--mm-space-0);
+  color: var(--mm-quiet);
+  font-size: var(--mm-type-min);
+}
+
+.optionState {
+  flex: none;
+  color: var(--mm-quiet);
+  font-size: var(--mm-type-min);
+  font-variant-numeric: tabular-nums;
+}
+
+.optionState[data-loading="true"] {
+  color: var(--mm-warn-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tab:not([aria-selected="true"]):hover,
+  .iconButton:not([aria-pressed="true"]):hover,
+  .option:not(:disabled):hover {
+    background: var(--mm-panel-press);
+  }
+}
+
+/* Reduced motion: the sheets cross-fade in place instead of travelling. */
+@media (prefers-reduced-motion: reduce) {
+  .settle,
+  .settle.closing,
+  .sheet[data-detent="closed"].settle {
+    transition: opacity var(--mm-fade) ease, visibility 0s var(--mm-fade);
+  }
+
+  .sheet[data-detent="closed"] {
+    opacity: 0;
+  }
+
+  .options {
+    transition: opacity var(--mm-fade) ease;
+  }
+
+  .tab:active,
+  .iconButton:active,
+  .option:active {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .scrim,
+  .catch {
+    background: var(--mm-ground);
+  }
+}

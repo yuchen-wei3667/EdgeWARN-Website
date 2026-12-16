@@ -1,0 +1,70 @@
+/*
+ * The canvas the station plots are drawn on: over the map, under its popups, never taking a click,
+ * and the note that says the METARs are loading. Canvas drawing colours and sizes live in config/obsLayers.ts.
+ */
+.canvas,
+.status {
+    /* layout */
+    --sp-layer: 1;
+    --sp-layer-status: 2;
+    --sp-inset: 0.75rem;
+    --sp-gap: 0.5rem;
+    --sp-pad-block: 0.375rem;
+    --sp-pad-inline: 0.75rem;
+    --sp-radius: 62.5rem;
+    --sp-center: -50%;
+    --sp-turn: 360deg;
+    /* type and colour */
+    --sp-text: 0.75rem;
+    --sp-ink: #e2e8f0;
+    --sp-ink-error: #fca5a5;
+    --sp-surface: rgba(15, 23, 42, 0.85);
+    --sp-spinner: 0.75rem;
+    --sp-spinner-stroke: 0.125rem;
+    --sp-spinner-track: #334155;
+    --sp-spinner-head: #7dd3fc;
+    --sp-spin: 0.8s;
+}
+
+.canvas {
+    position: absolute;
+    inset: 0;
+    z-index: var(--sp-layer);
+    pointer-events: none;
+}
+
+.status {
+    position: absolute;
+    top: var(--sp-inset);
+    left: 50%;
+    transform: translateX(var(--sp-center));
+    z-index: var(--sp-layer-status);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-gap);
+    padding: var(--sp-pad-block) var(--sp-pad-inline);
+    border-radius: var(--sp-radius);
+    background: var(--sp-surface);
+    color: var(--sp-ink);
+    font-size: var(--sp-text);
+    pointer-events: none;
+}
+
+.status[hidden] { display: none; }
+.status[data-phase='error'] { color: var(--sp-ink-error); }
+
+.status[data-phase='loading']::before {
+    content: '';
+    width: var(--sp-spinner);
+    height: var(--sp-spinner);
+    border: var(--sp-spinner-stroke) solid var(--sp-spinner-track);
+    border-top-color: var(--sp-spinner-head);
+    border-radius: 50%;
+    animation: sp-spin var(--sp-spin) linear infinite;
+}
+
+@keyframes sp-spin { to { transform: rotate(var(--sp-turn)); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .status[data-phase='loading']::before { animation: none; }
+}

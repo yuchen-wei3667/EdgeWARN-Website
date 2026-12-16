@@ -1,0 +1,32 @@
+/* The desktop side rail. Settings opens as a modal over the map (`UI/Panels/settings/`), so the rail never
+   narrows the map: a width change resized the map, and each WebGL resize cleared the canvas.
+   Instrument family. Every size, colour and duration comes from the token block on .shell. */
+.shell {
+    /* layout */
+    --sb-rail: 3.5rem;
+    /* above the map chrome and timeline bar (520), below the floating windows (550) */
+    --sb-z: 530;
+    /* space and shape */
+    --sb-hairline: 1px;
+    /* colour */
+    --sb-rule: var(--ew-border, rgba(148, 163, 184, 0.10));
+    --sb-ground: linear-gradient(180deg, rgba(10, 18, 36, 0.96), rgba(6, 12, 26, 0.92));
+    --sb-shadow: 1.375rem 0 2.5rem rgba(2, 6, 23, 0.35);
+
+    position: relative;
+    z-index: var(--sb-z);
+    display: flex;
+    flex: none;
+    width: var(--sb-rail);
+    height: 100%;
+    min-height: 0;
+    border-right: var(--sb-hairline) solid var(--sb-rule);
+    background: var(--sb-ground);
+    box-shadow: var(--sb-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .shell {
+        --sb-ground: #0a1224;
+    }
+}

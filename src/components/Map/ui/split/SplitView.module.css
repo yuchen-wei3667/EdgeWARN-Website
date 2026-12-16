@@ -1,0 +1,331 @@
+/* Split view: two maps side by side under one timeline. Every size, colour and duration comes from the token block on .splitOn. */
+.splitOn {
+    /* layout */
+    --split-divider-w: 0.375rem;
+    --split-strip-h: 2.25rem;
+    --split-ramp-w: 6rem;
+    --split-ramp-h: 0.5rem;
+    --split-hub-button: 2rem;
+    --split-icon: 1rem;
+    --split-chevron: 0.875rem;
+    --split-cross: 1.125rem;
+    --split-cross-gap: 0.25rem;
+    /* centring: half the box, and the pull back by half its own size */
+    --split-half: 50%;
+    --split-center-pull: -50%;
+    --split-cross-arm: calc(var(--split-half) - var(--split-cross-gap));
+    /* above the map and the coordinates bar, below the loading pills, floating windows and popups */
+    --split-z-cursor: 440;
+    --split-z-strip: 450;
+
+    /* space and shape */
+    --split-space-1: 0.25rem;
+    --split-space-2: 0.5rem;
+    --split-space-3: 0.75rem;
+    --split-radius-sm: 0.1875rem;
+    --split-radius-md: 0.3125rem;
+    --split-radius-lg: 0.4375rem;
+    --split-radius-pill: 62.5rem;
+    --split-hairline: 1px;
+    --split-focus-width: 2px;
+    --split-cross-stroke: 1.5px;
+
+    /* type */
+    --split-text-2xs: 0.6875rem;
+    --split-text-xs: 0.75rem;
+    --split-text-sm: 0.8125rem;
+    --split-weight-medium: 500;
+    --split-weight-strong: 600;
+    --split-leading: 1.4;
+
+    /* colour: the floating windows' palette */
+    --split-surface: #0a1224;
+    --split-surface-2: #111c34;
+    --split-surface-3: #18264a;
+    --split-glass: rgba(10, 18, 36, 0.86);
+    --split-field: #060c1a;
+    --split-line: var(--ew-border-hover, rgba(148, 163, 184, 0.22));
+    --split-line-strong: rgba(148, 163, 184, 0.34);
+    --split-text: var(--ew-text, #e2e8f0);
+    --split-muted: var(--ew-text-muted, #94a3b8);
+    --split-faint: #8a9bb0;
+    --split-accent: var(--ew-cyan, #22d3ee);
+    --split-accent-soft: rgba(34, 211, 238, 0.12);
+    --split-accent-line: rgba(34, 211, 238, 0.5);
+    --split-shadow-sm: 0 0.375rem 1rem rgba(0, 0, 0, 0.4);
+
+    /* motion and states */
+    --split-fast: 120ms;
+    --split-disabled-opacity: 0.5;
+}
+
+/* The map area: one map, or the two maps and the bar between them. The main map's container never remounts. */
+.single,
+.grid {
+    width: 100%;
+    height: 100%;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--split-divider-w) minmax(0, 1fr);
+}
+
+.pane {
+    position: relative;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+.paneMap {
+    position: absolute;
+    inset: 0;
+}
+
+/* The coordinates bar sits where the two strips meet; the linked cursor stands in for it. */
+.splitOn :global(.ew-map-topbar) {
+    display: none;
+}
+
+/* ---- divider and hub ---- */
+.divider {
+    position: relative;
+    z-index: var(--split-z-strip);
+    background: var(--split-surface);
+    border-inline: var(--split-hairline) solid var(--split-line-strong);
+}
+
+.hub {
+    position: absolute;
+    top: var(--split-half);
+    left: var(--split-half);
+    translate: var(--split-center-pull) var(--split-center-pull);
+    display: flex;
+    flex-direction: column;
+    gap: var(--split-space-1);
+    padding: var(--split-space-1);
+    background: var(--split-surface);
+    border: var(--split-hairline) solid var(--split-line-strong);
+    border-radius: var(--split-radius-pill);
+    box-shadow: var(--split-shadow-sm);
+}
+
+.hubButton {
+    display: grid;
+    place-items: center;
+    width: var(--split-hub-button);
+    height: var(--split-hub-button);
+    border: 0;
+    border-radius: var(--split-radius-pill);
+    background: transparent;
+    color: var(--split-muted);
+    cursor: pointer;
+    transition: background-color var(--split-fast), color var(--split-fast);
+}
+
+.hubButton svg {
+    width: var(--split-icon);
+    height: var(--split-icon);
+}
+
+.hubButton:hover:not(:disabled) {
+    background: var(--split-surface-3);
+    color: var(--split-text);
+}
+
+.hubButton[aria-pressed='true'] {
+    color: var(--split-accent);
+}
+
+.hubButton:disabled {
+    cursor: default;
+    opacity: var(--split-disabled-opacity);
+}
+
+/* ---- header strip ---- */
+.strip {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: var(--split-z-strip);
+    height: var(--split-strip-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--split-space-3);
+    padding-inline: var(--split-space-2);
+    background: var(--split-glass);
+    border-bottom: var(--split-hairline) solid var(--split-line);
+    color: var(--split-text);
+    font-size: var(--split-text-sm);
+    line-height: var(--split-leading);
+}
+
+.stripButton {
+    display: flex;
+    align-items: center;
+    gap: var(--split-space-2);
+    min-width: 0;
+    padding: var(--split-space-1) var(--split-space-2);
+    border: 0;
+    border-radius: var(--split-radius-md);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color var(--split-fast);
+}
+
+.stripButton:hover:not(:disabled),
+.stripButton[aria-expanded='true'] {
+    background: var(--split-surface-3);
+}
+
+.stripButton:disabled {
+    cursor: default;
+}
+
+.stripSource {
+    flex: none;
+    color: var(--split-accent);
+    font-size: var(--split-text-xs);
+    font-weight: var(--split-weight-strong);
+}
+
+.stripName {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: var(--split-weight-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.stripChevron {
+    flex: none;
+    width: var(--split-chevron);
+    height: var(--split-chevron);
+    color: var(--split-muted);
+}
+
+.scale {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--split-space-2);
+    color: var(--split-faint);
+    font-size: var(--split-text-2xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.ramp {
+    width: var(--split-ramp-w);
+    height: var(--split-ramp-h);
+    border-radius: var(--split-radius-sm);
+    background: var(--split-ramp);
+}
+
+/* ---- Right map layers window: the Map layers rows and the Models fields, one at a time ---- */
+.panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.tabs {
+    flex: none;
+    display: flex;
+    gap: var(--split-space-1);
+    padding: var(--split-space-1);
+    margin: var(--split-space-2) var(--split-space-2) 0;
+    background: var(--split-field);
+    border: var(--split-hairline) solid var(--split-line);
+    border-radius: var(--split-radius-md);
+}
+
+.tab {
+    flex: 1;
+    padding: var(--split-space-1) var(--split-space-2);
+    border: 0;
+    border-radius: var(--split-radius-sm);
+    background: transparent;
+    color: var(--split-muted);
+    font: inherit;
+    font-size: var(--split-text-xs);
+    font-weight: var(--split-weight-medium);
+    cursor: pointer;
+    transition: background-color var(--split-fast), color var(--split-fast);
+}
+
+.tab:hover {
+    color: var(--split-text);
+}
+
+.tab[aria-selected='true'] {
+    background: var(--split-surface-3);
+    color: var(--split-text);
+}
+
+.panelBody {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ---- linked cursor ---- */
+.cursor {
+    position: absolute;
+    top: var(--split-cursor-y);
+    left: var(--split-cursor-x);
+    z-index: var(--split-z-cursor);
+    pointer-events: none;
+}
+
+.crosshair {
+    position: absolute;
+    width: var(--split-cross);
+    height: var(--split-cross);
+    translate: var(--split-center-pull) var(--split-center-pull);
+    /* four arms with a gap at the centre, so the spot itself stays visible */
+    background:
+        linear-gradient(var(--split-accent), var(--split-accent)) center top / var(--split-cross-stroke) var(--split-cross-arm) no-repeat,
+        linear-gradient(var(--split-accent), var(--split-accent)) center bottom / var(--split-cross-stroke) var(--split-cross-arm) no-repeat,
+        linear-gradient(var(--split-accent), var(--split-accent)) left center / var(--split-cross-arm) var(--split-cross-stroke) no-repeat,
+        linear-gradient(var(--split-accent), var(--split-accent)) right center / var(--split-cross-arm) var(--split-cross-stroke) no-repeat;
+}
+
+.reading {
+    position: absolute;
+    left: var(--split-space-3);
+    bottom: var(--split-space-2);
+    padding: var(--split-space-1) var(--split-space-2);
+    background: var(--split-surface);
+    border: var(--split-hairline) solid var(--split-line-strong);
+    border-radius: var(--split-radius-md);
+    color: var(--split-text);
+    font-size: var(--split-text-xs);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--split-weight-medium);
+    white-space: nowrap;
+}
+
+.readingMirrored {
+    border-color: var(--split-accent-line);
+}
+
+/* ---- focus ---- */
+.hubButton:focus-visible,
+.stripButton:focus-visible,
+.tab:focus-visible {
+    outline: var(--split-focus-width) solid var(--split-accent);
+    outline-offset: var(--split-focus-width);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hubButton,
+    .stripButton,
+    .tab {
+        transition: none;
+    }
+}

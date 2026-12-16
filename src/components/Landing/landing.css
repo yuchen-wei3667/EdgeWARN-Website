@@ -1,0 +1,518 @@
+/* The landing page, copied verbatim from the approved artifact "EdgeWARN Landing Mockup"
+   (https://claude.ai/artifact/HYKssZWPt7Y3X1s5JL8zS4). Values are kept exactly as designed, so this file
+   does not follow the token rules in styling/STYLING.md; it is listed as debt in styling/inventory.md.
+   Every rule is scoped under .ew-landing so nothing leaks to other routes after a client-side navigation.
+   Global changes the artifact made on html/body are applied only while the landing is mounted (:has).
+
+   Ground, hero and tokens: one navy ground, hairline rules, cyan, Sora.
+   Below the hero: one idea per section, and every section uses a different real weather event
+   (hero: Quad-State supercell, Dec 10 2021; depth dial: Rolling Fork EF4, Mar 24 2023; minutes: Barnsdall EF4, May 6 2024; toolkit: Ida's remnants, Sep 1 2021).
+   1 Depth dial   one storm, one slider, from "tell me what to do" to "show me everything" (public + enthusiasts, same map)
+   2 Minutes      a sample twelve minutes, EdgeWARN analysis beside the official NWS warning
+   3 Toolkit      eight live miniatures, filterable by who they are for
+   4 Free         the price, the licence, the data
+   Colour means weather: radar ramp only inside radar, cyan for EdgeWARN's own analysis, violet for enthusiast tools.
+   NWS warnings use one pair, the NWS display colours: Tornado #ff0000, Severe Thunderstorm #ffa500, with one fill alpha per type and the same dark halo.
+   Every warning polygon (hero, depth scene, minutes, toolkit map, trust strip) draws from the NWS constant in scene/shared.ts; --warn and --svr mirror it for CSS.
+   Nothing else uses those two colours. The one exception is the sounding temperature line, which keeps the conventional red. The CTA amber (#fbbf24) is a separate colour. */
+html:has(.ew-landing){scroll-behavior:smooth}
+body:has(.ew-landing){margin:0;background:#060c1a;overflow-x:clip}
+.ew-landing{color-scheme:dark;box-sizing:border-box;
+--bg:#060c1a;--bg2:#081125;--panel:#0a1224;--ink:#edf6ff;--sub:#aebccd;--rule:rgba(148,163,184,.16);--rule2:rgba(148,163,184,.3);
+--accent:#67e8f9;--cyan:#22d3ee;--warn:#ff0000;--svr:#ffa500;--amber:#fbbf24;--pro:#a78bfa;--cta-ink:#04101c;
+--ease:cubic-bezier(.22,1,.36,1);--pad:max(5vw,16px);
+/* Apple's default UI spring (damping ratio 1, response .35 s) sampled for CSS; run it over --spring-t. A transition retargets
+   from the on-screen value, so a second click mid-flight redirects the thumb instead of restarting it. */
+--spring:linear(0,.075,.227,.39,.536,.656,.75,.821,.873,.911,.938,.957,.971,.98,.986,.991,.994,.996,.997,.998,1);--spring-t:.5s;
+--press-t:.1s}
+.ew-landing,.ew-landing *{box-sizing:border-box;min-width:0}
+.ew-landing{background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--font-landing),"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.ew-landing img{max-width:100%}
+.ew-landing :is(h1,h2,h3,h4){margin:0;font-weight:650;letter-spacing:-.035em;line-height:1.06;text-wrap:balance}
+.ew-landing h2{font-size:clamp(2.1rem,4.6vw,4rem);max-width:17ch;font-weight:800;letter-spacing:-.05em;line-height:1}
+.ew-landing h3{font-size:clamp(1.25rem,2vw,1.6rem);font-weight:750;line-height:1.12}
+.ew-landing p{margin:0}
+.ew-landing a{color:inherit}
+.ew-landing .in{max-width:1160px;margin:0 auto}
+.ew-landing .band{border-bottom:1px solid var(--rule);padding-block:clamp(4.5rem,9vw,8rem);padding-left:max(var(--pad),env(safe-area-inset-left,0px));padding-right:max(var(--pad),env(safe-area-inset-right,0px))}
+.ew-landing .alt{background:var(--bg2)}
+.ew-landing .lede{font-size:clamp(1.08rem,1.7vw,1.3rem);color:var(--sub);max-width:40rem;margin-top:1.4rem}
+.ew-landing .small{font-size:13px;color:var(--sub);margin-top:16px}
+.ew-landing .case{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;margin:0 0 1.1rem;font-size:.78rem;font-weight:650;color:var(--sub)}
+.ew-landing .case b{padding:.18rem .65rem;border-radius:999px;font-weight:800;color:var(--cta-ink);background:var(--c,var(--accent))}
+.ew-landing .case span+span::before{content:"·";margin-right:.7rem}
+.ew-landing #depth.pinned .case{margin-bottom:.45rem}
+.ew-landing .btn{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:2.9rem;padding:.76rem 1.15rem;border-radius:.5rem;font-weight:800;font-size:.9rem;text-decoration:none;border:1px solid transparent;cursor:pointer;font-family:inherit;transition:transform var(--spring-t) var(--spring),background-color .2s var(--ease),border-color .2s var(--ease)}
+.ew-landing .btn.on-dark{background:var(--amber);border-color:var(--amber);color:var(--cta-ink)}   /* amber is the one accent against the two blues: primary actions only */
+.ew-landing .btn.line{background:rgba(5,13,29,.74);color:#f8fafc;border-color:rgba(255,255,255,.3);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.ew-landing .btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule2)}
+/* Hover only changes colour; nothing floats. The press answers on pointer-down and springs back on release. */
+@media(hover:hover){.ew-landing .btn.on-dark:hover{background:#fcd34d;border-color:#fcd34d}.ew-landing .btn.line:hover,.ew-landing .btn.ghost:hover{border-color:var(--accent)}}
+.ew-landing .btn:active{transform:scale(.97);transition:transform var(--press-t) var(--ease)}
+.ew-landing :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.ew-landing ::selection{background:rgba(34,211,238,.32);color:#fff}
+
+/* nav + hero */
+.ew-landing nav.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:linear-gradient(180deg,rgba(3,8,19,.84),rgba(3,8,19,0));color:#f8fafc}
+/* The bar's material is a static blurred layer that cross-fades in once the hero is gone: backdrop-filter and a gradient
+   background cannot transition, so animating them on the nav itself snapped. */
+.ew-landing nav.top::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(6,12,26,.82);-webkit-backdrop-filter:blur(14px) saturate(130%);backdrop-filter:blur(14px) saturate(130%);box-shadow:0 1px 0 var(--rule);opacity:0;transition:opacity .35s var(--ease);pointer-events:none}
+.ew-landing nav.top.scrolled::before{opacity:1}
+.ew-landing nav.top .row{max-width:1160px;margin:0 auto;height:4.6rem;display:flex;align-items:center;gap:28px;padding-left:max(var(--pad),env(safe-area-inset-left,0px));padding-right:max(var(--pad),env(safe-area-inset-right,0px))}
+.ew-landing .wordmark{display:inline-flex;align-items:center;gap:.7rem;font-weight:800;letter-spacing:-.02em;font-size:1rem;text-decoration:none}
+.ew-landing .wordmark img{width:2.125rem;height:2.125rem;border-radius:.55rem;box-shadow:0 7px 20px rgba(2,6,23,.32)}
+.ew-landing nav.top .links{display:flex;gap:24px;font-size:14px;margin-left:auto}
+/* Products: a glass menu that opens from its button (hover, or focus for keyboard and touch) */
+.ew-landing .pm{position:relative}
+.ew-landing .pm>button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:.35rem;font-weight:650;color:#f8fafc;opacity:.83;transition:opacity .15s ease,color .15s ease}
+.ew-landing .pm>button::after{content:"";width:.38rem;height:.38rem;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-.12rem) rotate(45deg);transition:transform .35s var(--ease)}
+.ew-landing .pm:hover>button,.ew-landing .pm:focus-within>button{opacity:1;color:var(--accent)}
+.ew-landing .pm:hover>button::after,.ew-landing .pm:focus-within>button::after{transform:translateY(.04rem) rotate(225deg)}
+.ew-landing .pm>button:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-radius:.3rem}
+.ew-landing .pm-menu{position:absolute;top:calc(100% + .7rem);left:50%;width:19rem;padding:.4rem;border-radius:1rem;background:rgba(10,18,36,.74);-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);box-shadow:0 0 0 1px var(--rule2),inset 0 1px 0 rgba(255,255,255,.07),0 1.5rem 3rem -.5rem rgba(0,0,0,.6);opacity:0;visibility:hidden;transform:translate(-50%,-.4rem) scale(.97);transform-origin:50% 0;transition:opacity .25s var(--ease),transform .4s var(--ease),visibility 0s .4s}
+.ew-landing .pm-menu::before{content:"";position:absolute;left:0;right:0;top:-.8rem;height:.8rem}
+.ew-landing .pm:hover .pm-menu,.ew-landing .pm:focus-within .pm-menu{opacity:1;visibility:visible;transform:translate(-50%,0) scale(1);transition:opacity .25s var(--ease),transform .4s var(--ease),visibility 0s}
+.ew-landing .pm-menu a{display:block;padding:.6rem .8rem;border-radius:.65rem;text-decoration:none;color:var(--ink);transition:background-color .15s ease}
+.ew-landing .pm-menu a:hover,.ew-landing .pm-menu a:focus-visible{background:rgba(255,255,255,.08)}
+.ew-landing .pm-menu a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ew-landing .pm-menu b{display:block;font-size:.9rem;font-weight:700;letter-spacing:-.015em}
+.ew-landing .pm-menu span{display:block;font-size:.78rem;font-weight:500;color:var(--sub)}
+.ew-landing nav.top .btn{min-height:2.25rem;padding:0 .9rem;font-size:.8rem}
+@media(max-width:780px){.ew-landing nav.top .btn{margin-left:0}.ew-landing .pm-menu{left:auto;right:0;transform:translateY(-.4rem) scale(.97);transform-origin:100% 0}.ew-landing .pm:hover .pm-menu,.ew-landing .pm:focus-within .pm-menu{transform:none}}
+/* Phones: the row (wordmark, Products, button) is wider than the screen, so the wordmark keeps only its logo (the name stays
+   for screen readers), the gaps tighten and the button stays on one line. The menu spans the nav's padded width instead of hanging
+   off the left edge from its button. */
+@media(max-width:560px){
+.ew-landing nav.top .row{gap:.9rem}
+.ew-landing nav.top .links{gap:0}
+.ew-landing nav.top .btn{white-space:nowrap;padding:0 .75rem;min-height:2.75rem}
+.ew-landing .pm>button{min-height:2.75rem;padding:0 .6rem;border-radius:.5rem}   /* 44px taps; the padding replaces the gap */
+.ew-landing .wordmark span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ew-landing .pm{position:static}
+.ew-landing .pm-menu{top:calc(100% - .4rem);left:max(var(--pad),env(safe-area-inset-left,0px));right:max(var(--pad),env(safe-area-inset-right,0px));width:auto;transform-origin:50% 0}
+}
+.ew-landing .seq{height:200svh;background:var(--bg);margin-top:-4.6rem}
+.ew-landing .stage{position:sticky;top:0;height:100svh;overflow:hidden;isolation:isolate}
+.ew-landing .map{position:absolute;inset:0;z-index:0}
+.ew-landing .map .zoom{position:absolute;inset:0;transform-origin:60% 50%;will-change:transform}
+.ew-landing .map video,.ew-landing .map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ew-landing .map video{object-fit:fill;max-width:none;opacity:0;transition:opacity .8s var(--ease)}   /* max-width: undo Tailwind preflight's 100% cap, the video is drawn wider than the stage */
+.ew-landing .map::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,12,26,.88) 0%,rgba(6,12,26,.5) 45%,rgba(6,12,26,0) 80%),linear-gradient(0deg,rgba(6,12,26,.7),rgba(6,12,26,0) 30%)}
+.ew-landing .hero{position:absolute;inset:0;z-index:2;display:flex;align-items:center;color:var(--ink);padding-left:max(var(--pad),env(safe-area-inset-left,0px));padding-right:max(var(--pad),env(safe-area-inset-right,0px));will-change:opacity,transform}
+.ew-landing .hero .copy{width:min(100%,1160px);margin:1rem auto 0}
+.ew-landing .hero h1{max-width:14em;padding:.08em 0;font-size:clamp(2.4rem,5.2vw,4.8rem);font-weight:800;line-height:1;letter-spacing:-.055em;background:linear-gradient(135deg,#22d3ee,#38bdf8,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 12px 40px rgba(0,0,0,.46))}
+.ew-landing .hero .line1{max-width:32rem;margin-top:1.65rem;color:#d8e2ef;font-size:clamp(1rem,2vw,1.25rem);line-height:1.65;text-shadow:0 3px 18px #020617}
+.ew-landing .hero .acts{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}
+.ew-landing .stage .cap{position:absolute;z-index:2;right:max(5vw,16px);bottom:1.5rem;display:grid;gap:.35rem;max-width:21rem;text-align:right;font-size:.72rem;line-height:1.5;color:var(--sub);text-shadow:0 2px 12px #020617}
+.ew-landing .stage .cap b{font-size:1rem;font-weight:700;letter-spacing:-.01em;color:var(--ink);font-variant-numeric:tabular-nums}
+.ew-landing .veil{position:absolute;inset:0;z-index:3;background:var(--bg);transform:translateY(100%);will-change:transform;pointer-events:none}
+/* Phones: no gradient scrim, the radar runs to the bottom of the screen with the storm centred (scene/hero.ts). The words sit on bright radar, so the whole map is dimmed evenly and the words carry a tight dark halo; the first section rises while the veil is still climbing
+   (main overlaps the hero track) instead of after a full screen of empty navy. The headline's tracking is sized for the small
+   type: -.055em shrank each space too, so the words ran together; the gradient's violet end is lighter to keep contrast. */
+@media(max-width:760px){.ew-landing .seq{height:170svh;margin-bottom:-35svh}.ew-landing main{position:relative;z-index:1}.ew-landing .hero{align-items:flex-end;padding-bottom:max(3.5rem,env(safe-area-inset-bottom))}.ew-landing .map::after{background:rgba(6,12,26,.58)}.ew-landing .hero h1{line-height:1.04;letter-spacing:-.028em;word-spacing:.04em;background-image:linear-gradient(135deg,#67e8f9,#7dd3fc,#a5b4fc);filter:drop-shadow(0 .1rem .15rem rgba(2,6,23,.85)) drop-shadow(0 .5rem 1.5rem rgba(2,6,23,.6))}.ew-landing .hero .line1{margin-top:1.5rem;line-height:1.6;color:#e8eef6;text-shadow:0 .06rem .15rem rgba(2,6,23,.95),0 0 1.2rem #020617}.ew-landing .hero .acts{display:grid;width:min(100%,22rem)}.ew-landing .stage .cap{left:max(5vw,16px);right:auto;top:5.5rem;bottom:auto;text-align:left}}
+@keyframes ew-landing-rise{from{opacity:0;transform:translate3d(0,1.5rem,0)}}
+@keyframes ew-landing-bloom{from{opacity:0;transform:scale(.94)}}
+/* The artifact gated these on a .js class added only without reduced motion; the media query is the same gate without a flash after hydration. */
+@media(prefers-reduced-motion:no-preference){
+.ew-landing .hero .copy>*{animation:ew-landing-rise 1.2s var(--ease) both}
+.ew-landing .hero .copy>:nth-child(2){animation-delay:.12s}
+.ew-landing .hero .copy>:nth-child(3){animation-delay:.24s}
+.ew-landing .map .zoom{animation:ew-landing-bloom 1.6s var(--ease) .2s backwards}
+}
+
+/* 1 Depth dial */
+.ew-landing .depth{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);margin-top:3.5rem;align-items:start}
+.ew-landing .scene{position:relative;border-radius:1.1rem;overflow:hidden;background:var(--panel);box-shadow:0 0 0 1px var(--rule),0 2.5rem 5rem -1.5rem rgba(0,0,0,.7);aspect-ratio:1.472}
+.ew-landing .scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ew-landing .sfail{position:absolute;inset:0;display:grid;place-items:center;padding:2rem;text-align:center;color:var(--sub);font-size:.95rem}
+.ew-landing .clock{position:absolute;left:3%;top:4%;padding:.3rem .7rem;border-radius:999px;background:rgba(6,12,26,.88);font-size:clamp(.74rem,1.3vw,.88rem);font-weight:650;font-variant-numeric:tabular-nums}
+.ew-landing .tctl{display:flex;align-items:center;gap:.9rem;margin-top:.9rem}
+.ew-landing .pp{all:unset;cursor:pointer;flex:none;width:2.2rem;height:2.2rem;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--rule2);transition:box-shadow .2s var(--ease),transform var(--spring-t) var(--spring)}
+.ew-landing .pp:hover{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.ew-landing .pp:active{transform:scale(.94);transition-duration:.2s,var(--press-t);transition-timing-function:var(--ease)}
+.ew-landing .pp:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ew-landing .pp svg{width:.8rem;height:.8rem;fill:var(--ink)}
+.ew-landing .tctl .trk{position:relative;flex:1}
+.ew-landing .tctl input{width:100%;accent-color:var(--accent);margin:0;height:1.4rem;cursor:pointer;display:block}
+.ew-landing .tctl .mark{position:absolute;top:-.1rem;width:2px;height:.55rem;background:var(--warn);transform:translateX(-50%);pointer-events:none}
+.ew-landing .tl2{flex:none;font-size:.8rem;color:var(--sub);font-variant-numeric:tabular-nums;min-width:6.5em;text-align:right}
+.ew-landing .plain{position:absolute;left:4%;bottom:5%;max-width:min(21rem,62%);padding:.85rem 1rem .9rem;background:rgba(6,12,26,.92);border-radius:.6rem;border-left:4px solid var(--warn);box-shadow:0 .8rem 2rem rgba(0,0,0,.5);transition:transform .7s var(--ease),max-width .7s var(--ease),opacity .5s var(--ease)}
+.ew-landing .plain b{display:block;font-size:clamp(.95rem,1.7vw,1.15rem);font-weight:750;letter-spacing:-.02em}
+.ew-landing .plain span{display:block;margin-top:.15rem;font-size:clamp(.78rem,1.3vw,.92rem);color:var(--sub);line-height:1.4}
+.ew-landing .plain{transform:scale(.78);transform-origin:left bottom}
+.ew-landing .scene[data-l="0"] .plain{transform:none}
+.ew-landing .scene[data-l="3"] .plain{opacity:0;pointer-events:none}
+.ew-landing .clock{transition:opacity .4s var(--ease)}
+.ew-landing .scene[data-l="3"] .clock{opacity:0}
+/* pinned: the section is a tall track and its content sticks to the viewport while the scroll picks the level */
+.ew-landing #depth.pinned{padding-block:0;height:calc(100svh + 320svh)}   /* 80svh intro (INTRO_SHARE in scene/depth.ts), then 60svh per level */
+.ew-landing #depth.pinned>.in{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;justify-content:center;padding-top:5rem;padding-bottom:1rem}
+/* pinned: a compact header (one-line title, wider two- or three-line lede) so the scene gets the height.
+   The scene width is measured in JS (--sw); below 560px wide the section does not pin at all. */
+/* pinned: the title and lede are an intro centred over the pinned viewport, at full size, out of the flow;
+   scene/depth.ts fades them out as the scene, dial and copy fade in, so the scene gets the whole height. */
+.ew-landing #depth.pinned .dhead{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding-top:4.6rem;pointer-events:none;will-change:opacity,transform}
+.ew-landing #depth.pinned .depth{margin-top:0;will-change:opacity,transform}
+.ew-landing #depth.pinned .dial{margin-top:.7rem}
+.ew-landing #depth.pinned .depth .small{margin-top:.5rem}
+.ew-landing #depth.pinned .scene{width:min(100%,var(--sw,100%))}
+/* level 4: a replica of the dashboard's radar volume window (same surfaces, hairlines, mono type and amber box) */
+.ew-landing .vw{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;background:#0a1224;color:#e2e8f0;font-size:.8125rem;line-height:1.45;opacity:0;pointer-events:none}   /* scene/depthVolume.ts fades it in step with the flight from the flat map */
+.ew-landing .scene[data-l="3"] .vw{opacity:1;pointer-events:auto}
+.ew-landing .vw-tabs{flex:none;display:flex;gap:.25rem;padding-inline:.75rem;border-bottom:1px solid rgba(148,163,184,.22)}
+.ew-landing .vw-tabs span{padding:.5rem;font-size:.75rem;color:#94a3b8;border-bottom:2px solid transparent;margin-bottom:-1px}
+.ew-landing .vw-tabs .on{color:#e2e8f0;border-bottom-color:#22d3ee}
+.ew-landing .vw-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:.5rem;padding:.5rem .75rem .75rem}
+.ew-landing .vw-stage{position:relative;flex:1;min-height:6rem;overflow:hidden;background:#040812;border:1px solid rgba(148,163,184,.22);border-radius:.3125rem}
+.ew-landing .vw-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.ew-landing .vw-stage canvas.drag{cursor:grabbing}
+.ew-landing .vw-stage canvas.vw-ov{pointer-events:none;cursor:auto}   /* the box, height axis and north drawn over the WebGL view */
+.ew-landing #sc{transform-origin:0 0;will-change:transform}   /* zoomed onto the 3D box during the flight */
+.ew-landing .vw-chip{position:absolute;left:.5rem;top:.5rem;max-width:calc(100% - 1rem);padding:1px .25rem;border-radius:.1875rem;background:rgba(6,12,26,.9);color:#94a3b8;font:.6875rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.ew-landing .vw-hint{position:absolute;left:.5rem;bottom:.5rem;color:#8a9bb0;font-size:.6875rem;pointer-events:none}
+.ew-landing .vw-foot{flex:none;display:flex;align-items:flex-end;gap:.75rem;min-width:0}
+.ew-landing .vw-cb{flex:1;min-width:0;display:grid;gap:1px}
+.ew-landing .vw-cb i{display:block;height:.5rem;border-radius:.1875rem}
+.ew-landing .vw-cb span{display:flex;justify-content:space-between;font:.6875rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#8a9bb0}
+.ew-landing .vw-foot label{width:7.5rem;display:grid;grid-template-columns:1fr auto;gap:.25rem;color:#94a3b8;font-size:.6875rem}
+.ew-landing .vw-foot output{font:.6875rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#e2e8f0}
+.ew-landing .vw-foot input{grid-column:1/-1;width:100%;margin:0;accent-color:#22d3ee}
+@media(max-width:560px){.ew-landing .vw-cb,.ew-landing .vw-hint{display:none}.ew-landing .vw-foot label{flex:1}}
+/* Phones: at 62% of a phone-width scene the warning card wraps to eight lines and covers the map; wider and tighter, it takes half. */
+@media(max-width:560px){.ew-landing .plain{left:3%;bottom:4%;max-width:94%;padding:.6rem .75rem .65rem}}
+/* During the flight from the flat map, scene/depthVolume.ts sets --vw-chrome from 0 to 1: the 3D content arrives first on the
+   map's own ground, then the window materialises around it (panel, stage frame, tabs from above, sliders from below). */
+.ew-landing .vw{background:rgb(10 18 36/var(--vw-chrome,1))}
+.ew-landing .vw-stage{background:rgb(4 8 18/var(--vw-chrome,1));border-color:rgb(148 163 184/calc(.22*var(--vw-chrome,1)))}
+.ew-landing :is(.vw-tabs,.vw-foot,.vw-chip,.vw-hint){opacity:var(--vw-chrome,1)}
+.ew-landing .vw-tabs{transform:translateY(calc((var(--vw-chrome,1) - 1)*.5rem))}
+.ew-landing .vw-foot{transform:translateY(calc((1 - var(--vw-chrome,1))*.5rem))}
+.ew-landing .plain em{font-style:normal;color:#fca5a5}
+.ew-landing .plain:empty,.ew-landing .sfail[hidden]{display:none}
+.ew-landing .dial{margin-top:1.6rem}
+.ew-landing .dial input{width:100%;accent-color:var(--accent);height:1.6rem;cursor:pointer;margin:0}
+.ew-landing .dial .stops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:.2rem}
+.ew-landing .dial .stops button{all:unset;cursor:pointer;font-size:clamp(.74rem,1.4vw,.9rem);font-weight:650;color:var(--sub);padding:.4rem 0;line-height:1.25;transition:color .25s var(--ease)}
+.ew-landing .dial .stops button:nth-of-type(2){text-align:center}.ew-landing .dial .stops button:nth-of-type(3){text-align:center}.ew-landing .dial .stops button:last-of-type{text-align:right}
+.ew-landing .dial .stops button:first-of-type{text-align:left}
+.ew-landing .dial .stops-thumb{display:none}
+.ew-landing .dial .stops button[aria-pressed=true]{color:var(--ink)}
+.ew-landing .dial .stops button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* Phones: the four words under a thin slider read as captions and are too small to hit, so the slider goes (the section does not
+   pin here, so it has no scroll to mirror) and the stops become the toolkit's pill: 44px segments, the white thumb on the level,
+   moved by --i (scene/depth.ts setLevel) on the landing spring, so a second tap mid-glide redirects it. */
+@media(max-width:560px){
+.ew-landing .dial input{display:none}
+.ew-landing .dial .stops{position:relative;margin-top:0;padding:.25rem;border-radius:999px;background:rgba(10,18,36,.6);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);box-shadow:inset 0 0 0 1px var(--rule),inset 0 1px 0 rgba(255,255,255,.06)}
+.ew-landing .dial .stops-thumb{display:block;position:absolute;top:.25rem;bottom:.25rem;left:.25rem;width:calc((100% - .5rem)/4);border-radius:999px;background:var(--ink);transform:translateX(calc(var(--i,0)*100%));transition:transform var(--spring-t) var(--spring)}
+.ew-landing .dial .stops button:nth-of-type(n){position:relative;z-index:1;min-height:2.75rem;padding:0 .25rem;display:grid;place-items:center;text-align:center;font-size:.8125rem;line-height:1.2;color:#c4d0de;border-radius:999px;transition:color .3s var(--ease),transform var(--spring-t) var(--spring)}
+.ew-landing .dial .stops button[aria-pressed=true]{color:var(--bg)}
+.ew-landing .dial .stops button:active{transform:scale(.97);transition:color .3s var(--ease),transform var(--press-t) var(--ease)}
+}
+@media(max-width:560px) and (prefers-reduced-transparency:reduce){.ew-landing .dial .stops{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}}
+.ew-landing .dcopy h3{font-size:clamp(1.5rem,2.6vw,2.2rem)}
+.ew-landing .dcopy p{color:var(--sub);margin-top:.9rem;max-width:30em}
+.ew-landing .layers{list-style:none;margin:1.8rem 0 0;padding:0;border-top:1px solid var(--rule)}
+.ew-landing .layers li{display:flex;align-items:center;gap:.8rem;padding:.62rem 0;border-bottom:1px solid var(--rule);font-size:.95rem;color:#71819a;transition:color .5s var(--ease)}
+.ew-landing .layers li i{width:.7rem;height:.7rem;border-radius:50%;box-shadow:inset 0 0 0 2px currentColor;transition:background-color .5s var(--ease),box-shadow .5s var(--ease)}
+.ew-landing .layers li.on{color:var(--ink)}
+.ew-landing .layers li.on i{background:var(--c,var(--cyan));box-shadow:none}
+.ew-landing .layers li em{margin-left:auto;font-style:normal;font-size:.8rem;color:var(--sub)}
+@media(max-width:900px){.ew-landing .depth{grid-template-columns:minmax(0,1fr)}}
+
+/* 2 Minutes */
+.ew-landing .mins{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);margin-top:3.5rem;align-items:center}
+.ew-landing .mapbox{border-radius:1.1rem;overflow:hidden;background:var(--panel);box-shadow:0 0 0 1px var(--rule);aspect-ratio:10/7;position:relative}
+.ew-landing .mapbox svg{position:absolute;inset:0;width:100%;height:100%}
+.ew-landing .mapbox video,.ew-landing .mapbox canvas{position:absolute;display:block}
+.ew-landing .mapbox video{object-fit:fill;max-width:none}
+.ew-landing .mapbox canvas{inset:0;width:100%;height:100%}
+.ew-landing .tl{list-style:none;margin:0;padding:0;position:relative;isolation:isolate}   /* the dots' z-index stays inside the list: an active row (opacity 1, no stacking context of its own) drew its dot over the phone's sticky map */
+.ew-landing .tl::before{content:"";position:absolute;left:.46rem;top:.6rem;bottom:.6rem;width:2px;background:var(--rule)}
+.ew-landing .tl li{position:relative;padding:0 0 1.15rem 2.1rem;opacity:.3;transition:opacity .5s var(--ease)}
+.ew-landing .tl li:last-child{padding-bottom:0}
+.ew-landing .tl button{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer}
+.ew-landing .tl button:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:.4rem}
+/* the rail fills as the minutes pass; scene/minutes.ts sets --played from 0 to 1 */
+.ew-landing .tl::after{content:"";position:absolute;left:.46rem;top:.6rem;bottom:.6rem;width:.125rem;background:var(--cyan);transform-origin:top;transform:scaleY(var(--played,0))}
+.ew-landing .tl li::before{z-index:1}
+.ew-landing .tl li::before{content:"";position:absolute;left:0;top:.3rem;width:.95rem;height:.95rem;border-radius:50%;background:var(--bg2);box-shadow:inset 0 0 0 2px var(--c,var(--cyan));transition:background-color .4s var(--ease)}
+.ew-landing .tl li.on{opacity:1}
+.ew-landing .tl li.on::before{background:var(--c,var(--cyan))}
+.ew-landing .tl b{display:block;font-size:1.02rem;font-weight:700;letter-spacing:-.015em;line-height:1.3}
+.ew-landing .tl b .tl-time{font-weight:500;color:var(--sub);font-variant-numeric:tabular-nums;margin-right:.55rem}
+.ew-landing .tl .tl-text{display:block;font-size:.92rem;color:var(--sub);line-height:1.45;margin-top:.15rem}
+.ew-landing .playrow{display:flex;align-items:center;gap:1rem;margin-top:1.6rem;flex-wrap:wrap}
+.ew-landing .playrow .t{font-variant-numeric:tabular-nums;font-size:.95rem;color:var(--sub)}
+@media(max-width:900px){.ew-landing .mins{grid-template-columns:minmax(0,1fr)}}
+.ew-landing :is(.mins-stage,.tk-screen){display:contents}   /* only boxes on phones' scroll tracks (#minutes.track, #toolkit.track) */
+.ew-landing .tl-now{display:none}
+/* Phones' scroll track (scene/minutes.ts adds .track; not with reduced motion): .mins is tall and its stage (map, clock,
+   horizontal timeline, the current event's words) sticks under the nav, so scrolling plays the minutes as the pinned
+   desktop section does. The timeline is one line: each event's dot sits at its real minute (--at), the cyan line fills to
+   the playhead (--played), and only the times show; the reached event's title and words appear under it. */
+.ew-landing #minutes.track{--mins-track:260svh}
+.ew-landing #minutes.track .mins{display:block;height:var(--mins-track);margin-top:1.5rem}
+.ew-landing #minutes.track .mins-stage{position:sticky;top:var(--stick-top);height:calc(100svh - var(--stick-top));display:flex;flex-direction:column;padding:.5rem 0 1rem}
+.ew-landing #minutes.track .mapbox{position:relative;top:auto;align-self:stretch;flex:1 1 auto;min-height:0;aspect-ratio:auto;box-shadow:0 0 0 1px var(--rule)}
+.ew-landing #minutes.track #play{display:none}
+.ew-landing #minutes.track .playrow{order:-1;margin:.75rem 0 .5rem}
+.ew-landing #minutes.track .playrow .t{font-size:.85rem}
+.ew-landing #minutes.track .tl{height:3.25rem;margin:0 .5rem}
+.ew-landing #minutes.track .tl::before,.ew-landing #minutes.track .tl::after{left:0;right:0;top:.55rem;bottom:auto;width:auto;height:.125rem}
+.ew-landing #minutes.track .tl::after{transform-origin:left;transform:scaleX(var(--played,0))}
+.ew-landing #minutes.track .tl li{position:absolute;top:0;left:calc(var(--at,0) * 100%);padding:0;opacity:1}
+.ew-landing #minutes.track .tl li::before{top:.1rem;transform:translateX(-50%)}
+.ew-landing #minutes.track .tl button{width:auto;min-height:2.75rem;padding-top:1.3rem;white-space:nowrap;transform:translateX(calc(var(--at,0) * -100%))}   /* the end labels stay inside the line's span */
+.ew-landing #minutes.track .tl :is(.tl-title,.tl-text){display:none}
+.ew-landing #minutes.track .tl b{font-size:.75rem}
+.ew-landing #minutes.track .tl b .tl-time{margin:0}
+.ew-landing #minutes.track .tl li.on .tl-time{color:var(--ink)}
+.ew-landing #minutes.track .tl-now{display:block;min-height:7.5rem;margin-top:.5rem}
+.ew-landing #minutes.track .tl-now b{display:block;font-size:1.15rem;font-weight:750;letter-spacing:-.02em;line-height:1.25}
+.ew-landing #minutes.track .tl-now p{margin-top:.35rem;color:var(--sub);font-size:.95rem;line-height:1.5}
+
+/* 3 Toolkit */
+/* One panel, three places. The tabs are a glass pill with a sliding thumb; each panel is a window drawn like the dashboard's own. */
+.ew-landing .tk{margin-top:2.4rem}
+.ew-landing .tk-seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:.25rem;border-radius:999px;background:rgba(10,18,36,.6);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);box-shadow:inset 0 0 0 1px var(--rule),inset 0 1px 0 rgba(255,255,255,.06)}
+.ew-landing .tk-thumb{position:absolute;top:.25rem;bottom:.25rem;left:.25rem;width:calc((100% - .5rem)/3);border-radius:999px;background:var(--ink);transform:translateX(calc(var(--i,0)*100%));transition:transform var(--spring-t) var(--spring)}
+.ew-landing .tk-seg button{all:unset;position:relative;z-index:1;cursor:pointer;min-height:2.4rem;padding:0 1.3rem;display:grid;place-items:center;font-size:.92rem;font-weight:650;color:var(--sub);white-space:nowrap;text-align:center;transition:color .3s var(--ease),transform var(--spring-t) var(--spring)}
+.ew-landing .tk-seg button[aria-selected=true]{color:var(--bg)}
+.ew-landing .tk-seg button:active{transform:scale(.97);transition:color .3s var(--ease),transform var(--press-t) var(--ease)}
+.ew-landing .tk-seg button:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:999px}
+.ew-landing .tk-stage{display:grid;margin-top:1.6rem}
+.ew-landing .tk-panel{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;opacity:0;visibility:hidden;transform:translate3d(var(--from,0),0,0);transition:opacity .3s var(--ease),transform .55s var(--ease),visibility 0s .55s}
+.ew-landing .tk-panel.on{opacity:1;visibility:visible;transform:none;transition:opacity .45s var(--ease) .05s,transform .55s var(--ease),visibility 0s}
+.ew-landing .tk-win{position:relative;border-radius:1rem;overflow:hidden;background:var(--panel);box-shadow:0 0 0 1px var(--rule2),0 2.5rem 5rem -1.5rem rgba(0,0,0,.75),0 .5rem 1.5rem rgba(0,0,0,.35)}
+.ew-landing .tk-bar{display:flex;align-items:center;gap:.6rem;padding:.55rem .85rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--sub)}
+.ew-landing .tk-bar b{color:var(--ink);font-weight:650}
+.ew-landing .tk-bar time{margin-left:auto;font-variant-numeric:tabular-nums}
+.ew-landing .tk-view{position:relative;aspect-ratio:16/10;background:#040812}
+.ew-landing .tk-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ew-landing .tk-scrub{display:flex;align-items:center;gap:.8rem;padding:.55rem .85rem .7rem;border-top:1px solid var(--rule);font-size:.75rem;color:var(--sub)}
+.ew-landing .tk-scrub input{flex:1;accent-color:var(--accent);margin:0;height:1.4rem;cursor:pointer}
+/* Your town: the dashboard's Today page in its warning state (Dashboard/home/home.module.css, the --hd-alert-* tokens),
+   scaled to the window. --ev and --ev-ink are the official event colour and its ink, set by scene/toolkit.ts. */
+.ew-landing .db{container-type:inline-size;--ev:#8b0000;--ev-ink:#fff;--db-ink:#eef3f8;--db-quiet:#d3d3d8;--db-card:rgb(24 18 20/.74);--db-line:rgb(255 255 255/.1);color:var(--db-ink);background:radial-gradient(36rem 21rem at 12% 0%,color-mix(in srgb,var(--ev) 17%,transparent),transparent 70%),linear-gradient(180deg,#1a1315 0%,#131012 55%,#0d0c0e 100%)}
+.ew-landing .db svg{flex:none;width:.75rem;height:.75rem}
+.ew-landing .db-top{display:flex;align-items:center;gap:.6rem;padding:.45rem .75rem;background:var(--db-card);border-bottom:1px solid var(--db-line)}
+.ew-landing .db-top img{flex:none;width:1.75rem;height:1.75rem}
+.ew-landing .db-search{display:flex;align-items:center;gap:.4rem;flex:0 1 15rem;height:1.75rem;padding:0 .6rem;border-radius:.375rem;background:rgb(255 255 255/.08);font-size:.75rem;font-weight:500;white-space:nowrap;overflow:hidden}
+.ew-landing .db-search svg{width:.85rem;height:.85rem;color:var(--db-quiet)}
+.ew-landing .db-tabs{display:flex;gap:.15rem;margin-left:auto;padding:.15rem;border-radius:999rem;background:rgb(255 255 255/.08)}
+.ew-landing .db-tabs>span{display:flex;align-items:center;gap:.15rem;height:1.35rem;padding:0 .6rem;border-radius:999rem;color:var(--db-quiet);font-size:.68rem;font-weight:500;white-space:nowrap}
+.ew-landing .db-tabs>[aria-current]{background:rgb(255 255 255/.16);box-shadow:0 .0625rem .125rem rgb(0 0 0/.14);color:var(--db-ink);font-weight:600}
+.ew-landing .db-main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1.1rem 1.3rem;aspect-ratio:16/10;padding:1.2rem;overflow:hidden}
+.ew-landing .db-text{display:flex;flex-direction:column;justify-content:safe center}
+.ew-landing .db-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem}
+.ew-landing .db-meta>span{color:var(--db-quiet);font-size:.7rem;font-weight:500;line-height:1.3}
+.ew-landing .db-pill{display:inline-flex;align-items:center;gap:.3rem;min-height:1.35rem;padding:0 .55rem 0 .45rem;border-radius:.375rem;background:var(--ev);color:var(--ev-ink);font-size:.7rem;font-weight:700}
+.ew-landing .db-head{margin-top:.8rem;color:#fff;font-size:clamp(1.4rem,5cqi,2.4rem);font-weight:600;line-height:.98;letter-spacing:-.04em;text-wrap:balance}
+.ew-landing .db-body{margin-top:.6rem;color:var(--db-quiet);font-size:.78rem;line-height:1.45}
+.ew-landing .db-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.9rem}
+.ew-landing .db-btn{display:inline-flex;align-items:center;gap:.3rem;height:1.9rem;padding:0 .8rem;border-radius:.375rem;box-shadow:inset 0 0 0 1px rgb(255 255 255/.28);font-size:.72rem;font-weight:500;white-space:nowrap}
+/* The window is one link into the dashboard (LandingPage #tw), so its pictured buttons stay quiet outlines: a white one read as the
+   page's main action and did nothing. A press gives the same instant feedback as the real buttons. */
+.ew-landing .db-btn{box-shadow:inset 0 0 0 1px rgb(255 255 255/.16);color:var(--db-quiet)}
+.ew-landing a.db{display:block;text-decoration:none;transition:transform var(--spring-t) var(--spring),box-shadow .2s var(--ease)}
+.ew-landing a.db:active{transform:scale(.98);transition:transform var(--press-t) var(--ease)}
+@media(hover:hover){.ew-landing a.db:hover{box-shadow:0 0 0 1px var(--accent),0 2.5rem 5rem -1.5rem rgba(0,0,0,.75),0 .5rem 1.5rem rgba(0,0,0,.35)}}
+.ew-landing .db-facts{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;margin:.95rem 0 0}
+.ew-landing .db-facts dt{color:var(--db-quiet);font-size:.65rem}
+.ew-landing .db-facts dd{margin:.1rem 0 0;font-size:.8rem;font-weight:500;font-variant-numeric:tabular-nums}
+.ew-landing .db-also{margin-top:.6rem;color:var(--db-quiet);font-size:.7rem}
+.ew-landing .db-also:empty{display:none}
+.ew-landing .db-map{position:relative;overflow:hidden;border:1px solid rgb(255 255 255/.08);border-radius:.9rem;background:#0a1628}
+.ew-landing .db-map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ew-landing .db-cap{position:absolute;inset:auto 0 0;display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:1.3rem .8rem .55rem;background:linear-gradient(180deg,rgb(0 0 0/0) 0%,rgb(0 0 0/.72) 100%);font-size:.68rem}
+.ew-landing .db-cap-link{display:inline-flex;align-items:center;gap:.2rem;color:#fff;font-weight:500}
+/* a narrow window stacks like the dashboard's phone layout: text, then the map; the view tabs leave the top bar */
+@container (max-width:34rem){.ew-landing .db-main{grid-template-columns:minmax(0,1fr);aspect-ratio:auto}.ew-landing .db-map{aspect-ratio:16/10}.ew-landing .db-tabs{display:none}.ew-landing .db-search{flex:1 1 auto}}
+.ew-landing .tk-side h3{font-size:clamp(1.5rem,2.6vw,2.1rem)}
+.ew-landing .tk-side>p{margin-top:.8rem;max-width:30em;color:var(--sub)}
+.ew-landing .tk-list{list-style:none;margin:1.5rem 0 0;padding:0;border-top:1px solid var(--rule)}
+.ew-landing .tk-list li{border-bottom:1px solid var(--rule)}
+.ew-landing .tk-row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:.15rem .9rem;width:100%;padding:.85rem 0;transition:opacity .3s var(--ease)}
+.ew-landing .tk-row b{font-size:1rem;font-weight:700;letter-spacing:-.02em}
+.ew-landing .tk-chip{display:none}   /* the short name a phone's chip shows (#toolkit.track) */
+.ew-landing .tk-row>span{grid-column:1;font-size:.9rem;line-height:1.45;color:var(--sub)}
+.ew-landing button.tk-row{cursor:pointer}
+.ew-landing .tk-row:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:.4rem}
+.ew-landing .tk-sw{grid-column:2;grid-row:1/3;align-self:center;position:relative;width:2.4rem;height:1.45rem;border-radius:999px;background:var(--rule2);transition:background-color .3s var(--ease)}
+.ew-landing .tk-sw::after{content:"";position:absolute;top:.15rem;left:.15rem;width:1.15rem;height:1.15rem;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:transform var(--spring-t) var(--spring)}
+.ew-landing button.tk-row[aria-pressed=true] .tk-sw{background:var(--cyan)}
+.ew-landing button.tk-row[aria-pressed=true] .tk-sw::after{transform:translateX(.95rem)}
+.ew-landing button.tk-row:active b{opacity:.7}
+.ew-landing button.tk-row[data-pane][aria-pressed=true] b{color:var(--accent)}   /* the pane it spotlights in the window */
+.ew-landing .tk-side .btn{margin-top:1.6rem}
+@media(max-width:900px){.ew-landing .tk-panel{grid-template-columns:minmax(0,1fr)}}
+/* Phones: a third of the pill is narrower than "Interactive map", so labels may wrap to two lines rather than run under the next tab. */
+@media(max-width:560px){.ew-landing .tk-seg{display:grid}.ew-landing .tk-seg button{padding:.3rem .35rem;font-size:.8rem;line-height:1.2;white-space:normal}}
+@media(prefers-reduced-motion:reduce){.ew-landing .tk-panel,.ew-landing .tk-panel.on{transform:none;transition:opacity .2s linear,visibility 0s}.ew-landing .tk-thumb,.ew-landing .tk-sw::after,.ew-landing .dial .stops-thumb{transition:none}}
+
+/* 4 Free */
+.ew-landing .free{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,96px);align-items:center}
+.ew-landing .free .big{font-size:clamp(5.5rem,16vw,13rem);font-weight:800;letter-spacing:-.08em;line-height:.9;padding:.05em 0;background:linear-gradient(135deg,#22d3ee,#38bdf8,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ew-landing .facts{margin:0;padding:0;list-style:none;border-top:1px solid var(--rule)}
+.ew-landing .facts li{padding:1.15rem 0;border-bottom:1px solid var(--rule)}
+.ew-landing .facts b{display:block;font-size:1.25rem;font-weight:750;letter-spacing:-.025em}
+.ew-landing .facts span{display:block;margin-top:.2rem;color:var(--sub);font-size:.98rem}
+.ew-landing .term{margin-top:2.4rem;background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule);border-radius:1rem;padding:1.3rem 1.5rem;font:13.5px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre}
+.ew-landing .term .c{color:#8a9bb0}
+/* The self-host command stays one click away, so the free pitch reads as a product first and a repo second. */
+.ew-landing .selfhost{margin-top:2rem}
+.ew-landing .selfhost summary{display:inline-block;cursor:pointer;color:var(--sub);font-size:.98rem;font-weight:650;border-bottom:1px solid var(--rule);list-style:none}
+.ew-landing .selfhost summary::-webkit-details-marker{display:none}
+.ew-landing .selfhost summary::after{content:' +'}
+.ew-landing .selfhost[open] summary::after{content:' −'}
+.ew-landing .selfhost summary:hover{color:var(--ink,#fff)}
+.ew-landing .selfhost .term{margin-top:1.2rem}
+@media(max-width:860px){.ew-landing .free{grid-template-columns:minmax(0,1fr)}}
+/* Phones: smaller type so more of each command line shows before the block scrolls sideways */
+@media(max-width:560px){.ew-landing .term{padding:1rem 1.1rem;font-size:.72rem}}
+
+/* trust strip */
+.ew-landing .trust{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);margin-top:2.6rem}
+.ew-landing .trust svg{width:100%;height:auto;display:block;margin-bottom:1.1rem;border-radius:.9rem}
+.ew-landing .trust p{color:var(--sub);margin-top:.5rem;max-width:30em;font-size:.98rem}
+.ew-landing .disclosure{max-width:58rem;margin-top:2.4rem;padding-left:1rem;border-left:2px solid var(--amber);color:#b8c5d5;font-size:.93rem;line-height:1.75}
+@media(max-width:760px){.ew-landing .trust{grid-template-columns:minmax(0,1fr)}}
+
+.ew-landing .tmap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:2.6rem;align-items:start}   /* the spec panel's top lines up with the map window's */
+/* One quiet panel, two rows. Each row leads with a swatch drawn the way the map draws it: solid red edge, dashed cyan shaded area. */
+.ew-landing .tspecs{display:grid;border-radius:1rem;background:var(--panel);box-shadow:0 0 0 1px var(--rule)}
+.ew-landing .spec{padding:1.6rem 1.6rem 1.7rem;transition:opacity .45s var(--ease)}
+.ew-landing .spec-in{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1.25rem;align-items:start}   /* one wrapper, so the words can pause as one on phones (.dwell) */
+.ew-landing .spec+.spec{border-top:1px solid var(--rule)}
+.ew-landing .spec.off{opacity:.3}
+.ew-landing .swatch{display:block;width:3.4rem;height:2.6rem;margin-top:.15rem;border-radius:.4rem}
+.ew-landing .official .swatch{border:3px solid var(--warn);background:rgba(255,0,0,.1)}
+.ew-landing .analysis .swatch{border:1.5px dashed var(--cyan);background:linear-gradient(90deg,rgba(253,224,71,.55),rgba(249,115,22,.6) 50%,rgba(190,24,93,.65))}
+.ew-landing .stag{display:block;font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.ew-landing .official .stag{color:#ff8a8a}
+.ew-landing .analysis .stag{color:var(--accent)}
+.ew-landing .spec b{display:block;margin-top:.4rem;font-size:clamp(1.15rem,1.8vw,1.35rem);font-weight:750;letter-spacing:-.03em;line-height:1.15}
+.ew-landing .spec p{margin-top:.5rem;color:var(--sub);font-size:.95rem;line-height:1.55;max-width:28em}
+@media(max-width:480px){.ew-landing .spec-in{grid-template-columns:minmax(0,1fr)}}
+.ew-landing .tk-seg button[aria-checked=true]{color:var(--bg)}
+@media(max-width:900px){.ew-landing .tmap{grid-template-columns:minmax(0,1fr)}}
+/* Minutes, toolkit and trust strip pinned, like the depth dial: a tall track (about 60svh per minute-stretch, tab or choice) with
+   the content stuck to the viewport while the scroll plays it. Compact header, and the map window gives up height before the
+   content overflows the screen; scene/scroll.ts unpins a section when it still does not fit. */
+.ew-landing :is(#minutes,#toolkit,#trust).pinned{padding-block:0;height:calc(100svh + 180svh)}
+.ew-landing :is(#minutes,#toolkit,#trust).pinned>.in{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;justify-content:center;padding-top:5rem;padding-bottom:1rem}
+.ew-landing :is(#minutes,#toolkit,#trust).pinned h2{font-size:clamp(1.6rem,2.4vw,2.2rem);max-width:none}
+.ew-landing :is(#minutes,#toolkit,#trust).pinned .lede{margin-top:.5rem;font-size:.95rem;line-height:1.5;max-width:64rem}
+.ew-landing #minutes.pinned{--mins-chrome:21rem;--mins-gap:1.2rem;--mins-row:.7rem;--mins-text:.85rem}
+.ew-landing #minutes.pinned .mins{margin-top:var(--mins-gap)}
+.ew-landing #minutes.pinned .mapbox{width:100%;max-width:calc((100svh - var(--mins-chrome)) * 10 / 7);justify-self:center}
+.ew-landing #minutes.pinned .tl li:not(:last-child){padding-bottom:var(--mins-row)}
+.ew-landing #minutes.pinned .tl .tl-text{font-size:var(--mins-text)}
+.ew-landing #minutes.pinned :is(.playrow,.small){margin-top:var(--mins-row)}
+/* the scroll moves the panels and thumb itself (scene/toolkit.ts), so nothing lags behind it */
+.ew-landing #toolkit.pinned :is(.tk-panel,.tk-panel.on,.tk-thumb){transition:none}
+.ew-landing #free .big{transform-origin:left center}
+.ew-landing #toolkit.pinned .tk{margin-top:1.2rem}
+.ew-landing #toolkit.pinned .tk-stage{margin-top:1rem}
+.ew-landing #toolkit.pinned :is(.tk-view,.db-main){max-height:calc(100svh - 22rem)}
+.ew-landing #toolkit.pinned .tk-row{padding:.6rem 0}
+.ew-landing #toolkit.pinned .tk-side .btn{margin-top:1.1rem}
+.ew-landing #trust.pinned .tmap{margin-top:1.2rem}
+.ew-landing #trust.pinned .tk-view{max-height:calc(100svh - 24rem)}
+.ew-landing #trust.pinned .disclosure{margin-top:1.2rem;font-size:.85rem;line-height:1.6}
+/* close */
+.ew-landing .close{background:var(--bg);text-align:center}
+/* The closing call to action, centred: a headline that leads into the primary button, in ink (cyan means EdgeWARN's analysis). */
+.ew-landing .close h2{max-width:14ch;margin-inline:auto;font-size:clamp(2.6rem,6.4vw,5.6rem);letter-spacing:-.055em;line-height:.98}
+.ew-landing .close .lede{margin-inline:auto}
+.ew-landing .close .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;margin-top:2.2rem}
+@media(max-width:760px){.ew-landing .close .acts{display:grid;width:min(100%,22rem);margin-inline:auto}}
+.ew-landing footer{background:var(--bg);color:#8d9caf;font-size:.78rem;font-weight:650;border-top:1px solid var(--rule);padding-block:26px calc(26px + env(safe-area-inset-bottom,0px));padding-left:max(var(--pad),env(safe-area-inset-left,0px));padding-right:max(var(--pad),env(safe-area-inset-right,0px))}
+.ew-landing footer .in{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between}
+.ew-landing footer nav{display:flex;flex-wrap:wrap;gap:8px 22px}
+.ew-landing footer a{text-decoration:none}
+.ew-landing footer a:hover{color:var(--ink)}
+/* Phones (nothing pins below 901px): every interactive panel stays in view under the nav while the words about it scroll
+   beneath, as the pinned desktop layout keeps them side by side. The depth scene and trust map take a short frame (--panel-h)
+   so the words keep room; the step whose text crosses the reading line drives the panel (scroll.ts stackSteps) and the other
+   steps dim. Each sticky part sits on a ledge of the section's ground, so text slides under it, not through it.
+   The depth scene crops its storm box to fit (sceneView in scene/depth.ts); the trust map keeps equal ground scale.
+   The minutes and toolkit are scroll tracks instead (#minutes.track, #toolkit.track): one stuck screen the scroll plays.
+   Without them (reduced motion) the minutes map sticks while its timeline plays, with the play button right below it. */
+.ew-landing .dsteps{display:none;list-style:none;margin:0;padding:0}
+@media(max-width:560px){
+.ew-landing{--stick-top:calc(4.6rem + env(safe-area-inset-top,0px));--panel-h:min(calc((100vw - 2 * var(--pad)) * .9),40svh)}
+.ew-landing .mins{margin-top:2rem}
+.ew-landing .mins .mapbox{position:sticky;top:var(--stick-top);z-index:1;align-self:start;box-shadow:0 0 0 1px var(--rule),0 1rem 0 .75rem var(--bg2),0 2.25rem 1rem .5rem var(--bg2)}   /* a ledge in the section's ground: the timeline slides under it, not out below the map */
+.ew-landing .mins-stage>div:last-child{display:flex;flex-direction:column}
+.ew-landing .mins .playrow{order:-1;margin:0 0 1.6rem}
+
+/* depth: the scene and its pill stick; the four level texts are the steps, the caption follows them */
+.ew-landing .depth{gap:0;margin-top:2rem}
+.ew-landing .depth>div:first-child{display:contents}
+.ew-landing .dstick{position:sticky;top:var(--stick-top);z-index:2;padding:.5rem 0 .75rem;background:var(--bg);box-shadow:0 1rem 1rem var(--bg)}
+.ew-landing .dstick .scene{aspect-ratio:auto;height:var(--panel-h)}
+.ew-landing .dial{margin-top:.75rem}
+.ew-landing .depth .small{order:1;margin-top:1.5rem}
+.ew-landing .dcopy>:is(#dh,#dp){display:none}
+.ew-landing .dsteps{display:block}
+.ew-landing .dsteps li{padding-top:1.5rem;opacity:.35;transition:opacity .4s var(--ease)}
+.ew-landing .dsteps li.on{opacity:1}
+.ew-landing .dsteps h3{font-size:1.5rem}
+.ew-landing .dsteps p{margin-top:.75rem;color:var(--sub)}
+
+.ew-landing .tk-segbar .tk-seg button{box-sizing:border-box;min-height:2.75rem}   /* all:unset left them content-box, so the padding added to the 44px */
+
+/* toolkit (scene/toolkit.ts adds .track; not with reduced motion): #tk is a tall track and .tk-screen (tabs, the current
+   window, and a short form of its words) sticks under the nav, so the scroll walks the three panels as the pinned desktop
+   section does. The panels share one cell and slide in from the side the tabs move to. The window takes what room is left;
+   under it the heading, the line, the window's own toggles as one row of chips, and the panel's button. */
+.ew-landing #toolkit.track{--tk-track:300svh}
+.ew-landing #toolkit.track .tk{height:var(--tk-track);margin-top:1.5rem}
+.ew-landing #toolkit.track .tk-screen{position:sticky;top:var(--stick-top);height:calc(100svh - var(--stick-top));display:flex;flex-direction:column;padding:.5rem 0 1rem}
+.ew-landing #toolkit.track .tk-stage{flex:1;min-height:0;margin-top:.75rem;grid-template:minmax(0,1fr)/minmax(0,1fr)}   /* a fixed column: the chip row must scroll, not widen it */
+.ew-landing #toolkit.track .tk-panel{display:flex;flex-direction:column;align-items:stretch;gap:1rem;min-height:0}
+.ew-landing #toolkit.track .tk-win{flex:1 1 auto;min-height:0;max-height:44svh;display:flex;flex-direction:column;box-shadow:0 0 0 1px var(--rule2)}   /* capped so the words under it keep room; hairline only: the desktop drop shadow (5rem blur) dimmed the heading under it */
+.ew-landing #toolkit.track .tk-view{flex:1;min-height:0;aspect-ratio:auto}
+.ew-landing #toolkit.track .db-main{flex:1;min-height:0;aspect-ratio:auto;display:flex;flex-direction:column;gap:.75rem;padding:.9rem}
+.ew-landing #toolkit.track .db-map{flex:1;min-height:0;aspect-ratio:auto}
+.ew-landing #toolkit.track :is(.db-body,.db-actions,.db-facts,.db-also,#tw-until){display:none}   /* the town window keeps its warning, headline and radar */
+.ew-landing #toolkit.track .tk-side{flex:none}
+.ew-landing #toolkit.track .tk-side h3{font-size:1.3rem}
+.ew-landing #toolkit.track .tk-side>p{margin-top:.35rem;font-size:.92rem;line-height:1.45}
+.ew-landing #toolkit.track .tk-list{display:flex;gap:.5rem;margin:.75rem calc(-1 * var(--pad)) 0;padding:0 var(--pad);border:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.ew-landing #toolkit.track .tk-list::-webkit-scrollbar{display:none}
+/* chips fade out at a side only while more chips are hidden past it (scene/toolkit.ts sets --fade-l/--fade-r), so the row
+   reads as one you can scroll, and the chip at either end shows whole */
+.ew-landing #toolkit.track .tk-list{--fade:2.5rem;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l,0px),#000 calc(100% - var(--fade-r,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l,0px),#000 calc(100% - var(--fade-r,0px)),transparent)}
+.ew-landing #toolkit.track .tk-list li{flex:none;border:0}
+.ew-landing #toolkit.track .tk-list li:has(>div.tk-row),.ew-landing #toolkit.track .tk-list:not(:has(button)){display:none}   /* only the toggles that change the window */
+.ew-landing #toolkit.track button.tk-row{display:inline-flex;align-items:center;gap:.55rem;width:auto;min-height:2.75rem;padding:0 .9rem;border-radius:999px;box-shadow:inset 0 0 0 1px var(--rule2)}
+.ew-landing #toolkit.track button.tk-row[data-pane][aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--accent)}   /* the pane the window shows */
+.ew-landing #toolkit.track :is(.tk-row>span,.tk-name){display:none}
+.ew-landing #toolkit.track .tk-chip{display:inline}
+.ew-landing #toolkit.track .tk-row b{font-size:.85rem;white-space:nowrap}
+.ew-landing #toolkit.track .tk-sw{width:1.9rem;height:1.15rem}
+.ew-landing #toolkit.track .tk-sw::after{width:.85rem;height:.85rem}
+.ew-landing #toolkit.track button.tk-row[aria-pressed=true] .tk-sw::after{transform:translateX(.75rem)}
+.ew-landing #toolkit.track .tk-side .btn{margin-top:.9rem;width:100%}
+
+/* trust: the map and its switch stick; the two spec cards are the steps (above them the map shows Both) */
+.ew-landing .tmap{margin-top:2rem;gap:0}
+.ew-landing .tmap>div:first-child{position:sticky;top:var(--stick-top);z-index:2;padding:.5rem 0 .75rem;background:var(--bg2);box-shadow:0 1rem 1rem var(--bg2)}
+.ew-landing #trust .tk-view{aspect-ratio:auto;height:var(--panel-h)}
+.ew-landing .tspecs{background:none;box-shadow:none}
+.ew-landing .spec{padding:2rem 0 0}
+.ew-landing .spec+.spec{border-top:0}
+
+/* A step whose words fit the room under its panel pauses there: scroll.ts marks it .dwell and sets --step-top (just under
+   the stuck panel); its words stick at that line while the step's extra --dwell of height scrolls by, then move on with the
+   page. Nothing snaps or pulls the scroll back; the scroll just keeps the text still long enough to read. */
+.ew-landing{--dwell:30svh}
+.ew-landing .dwell::after{content:"";display:block;height:var(--dwell)}   /* in the content box: sticky words can't travel through padding */
+.ew-landing .dwell>:first-child{position:sticky;top:var(--step-top)}
+}
+@media(prefers-reduced-motion:reduce){html:has(.ew-landing){scroll-behavior:auto}.ew-landing .seq{height:auto;margin-bottom:0}.ew-landing .stage{position:relative}.ew-landing .lyr,.ew-landing .plain,.ew-landing .tl li{transition:none}.ew-landing .pm-menu{transition:opacity .2s var(--ease),visibility 0s .2s}.ew-landing .pm:hover .pm-menu,.ew-landing .pm:focus-within .pm-menu{transition:opacity .2s var(--ease),visibility 0s}}
+/* Reduced transparency: the glass surfaces go solid. */
+@media(prefers-reduced-transparency:reduce){.ew-landing nav.top::before,.ew-landing :is(.pm-menu,.tk-seg,.btn.line){background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}}

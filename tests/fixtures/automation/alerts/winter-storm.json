@@ -1,0 +1,36 @@
+{
+  "now": "2026-12-01T21:14:00Z",
+  "feature": {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.4b6e05.001.1",
+    "type": "Feature",
+    "geometry": null,
+    "properties": {
+      "id": "urn:oid:2.49.0.1.840.0.4b6e05.001.1",
+      "areaDesc": "Northern Westchester; Southern Westchester; Putnam; Rockland; Orange; Bronx; New York (Manhattan); Northern Fairfield; Southern Fairfield",
+      "geocode": { "SAME": ["036119", "036079", "036087"], "UGC": ["NYZ067", "NYZ071", "NYZ068", "NYZ069", "NYZ070", "NYZ072", "NYZ073", "CTZ005", "CTZ009"] },
+      "affectedZones": [
+        "https://api.weather.gov/zones/forecast/NYZ067",
+        "https://api.weather.gov/zones/forecast/NYZ071",
+        "https://api.weather.gov/zones/forecast/NYZ068"
+      ],
+      "sent": "2026-12-01T15:47:00-05:00",
+      "effective": "2026-12-01T15:47:00-05:00",
+      "onset": "2026-12-02T19:00:00-05:00",
+      "expires": "2026-12-02T04:00:00-05:00",
+      "ends": "2026-12-03T13:00:00-05:00",
+      "status": "Actual",
+      "messageType": "Alert",
+      "category": "Met",
+      "severity": "Moderate",
+      "certainty": "Likely",
+      "urgency": "Expected",
+      "event": "Winter Storm Warning",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "senderName": "NWS Upton NY",
+      "headline": "Winter Storm Warning issued December 1 at 3:47PM EST until December 3 at 1:00PM EST by NWS Upton NY",
+      "description": "* WHAT...Heavy snow. Total snow accumulations of 6 to 10 inches.\n\n* WHERE...Portions of southeast New York and southwest Connecticut.\n\n* WHEN...From 7 PM Wednesday to 1 PM EST Thursday.",
+      "instruction": "TRAVEL COULD BE VERY DIFFICULT. IF YOU MUST TRAVEL, KEEP AN EXTRA FLASHLIGHT, FOOD, AND WATER IN YOUR VEHICLE IN CASE OF AN EMERGENCY. THE LATEST ROAD CONDITIONS CAN BE OBTAINED BY CALLING 5 1 1.",
+      "response": "Prepare"
+    }
+  }
+}

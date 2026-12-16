@@ -1,0 +1,856 @@
+.page {
+  /* glass cards: the sky shows through, blurred, with a light top edge */
+  --ew-glass: rgb(15 31 54 / 0.52);
+  --ew-glass-edge: rgb(255 255 255 / 0.16);
+  --ew-glass-shine: rgb(255 255 255 / 0.22);
+  --ew-glass-lift: 0 1.25rem 3rem rgb(0 0 0 / 0.22);
+  --ew-glass-blur: 0.75rem;
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  font-family: var(--font-sora), sans-serif;
+  scrollbar-width: none;
+  background: radial-gradient(circle at 12% 0%, rgba(14,165,233,.15), transparent 32rem), linear-gradient(180deg,#071225,#0b1730 55%,#071121);
+  color: #eaf2ff;
+}
+/* The page paints the overscroll area too, so Safari's rubber band never shows white. */
+:global(html):has(.page) {
+  background: #071225;
+}
+.page::-webkit-scrollbar {
+  display: none;
+}
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  min-height: 64px;
+  height: 64px;
+  padding: 0 20px 0 244px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(5,14,30,.88);
+  border-bottom: 1px solid rgba(148,163,184,.16);
+}
+.brandLogo {
+  border-radius: 6px;
+  object-fit: contain;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.brandText {
+  color: #f1f5f9;
+}
+/* The shared LocationSearch (home/home.module.css) draws the field, menu and locate button. */
+.headerSearch {
+  flex: 0 1 22rem;
+  min-width: 0;
+}
+.headerStatus {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 auto;
+  /* safe: when it can't fit, the status clips at its end rather than losing text from both sides */
+  justify-content: safe center;
+  min-width: 0;
+  overflow: hidden;
+  container: header-status / inline-size;
+  color: #8fa2ba;
+  font-size: .78rem;
+  white-space: nowrap;
+}
+.headerStatusLocation {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #dbeafe;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+.headerStatusAlertsQuiet,.headerStatusAlertsActive {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.headerStatusAlertsQuiet {
+  color: #8fa2ba;
+}
+.headerStatusAlertsActive {
+  color: #fca5a5;
+}
+.headerStatusDotQuiet,.headerStatusDotActive {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+.headerStatusDotQuiet {
+  background: #475569;
+}
+.headerStatusDotActive {
+  background: #f87171;
+}
+.sidebarStatusDot {
+  margin-left: auto;
+}
+.sidebarStatusDotElevated {
+  background: #f59e0b;
+}
+/* The status gives up detail as its slot narrows (tablet widths, where the sidebar,
+   search and nav take most of the header): first the update time, then the place,
+   then the long alert wording, and finally everything but the dot and the alert count.
+   The full wording stays readable to screen readers throughout. */
+.headerStatusAlertsShort,.headerStatusAlertsCount {
+  display: none;
+}
+@container header-status (max-width: 22rem) {
+  .headerStatusUpdated { display: none; }
+}
+@container header-status (max-width: 14rem) {
+  .headerStatusLocation { display: none; }
+}
+@container header-status (max-width: 9rem) {
+  .headerStatusAlertsFull {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .headerStatusAlertsShort { display: inline; }
+}
+@container header-status (max-width: 5rem) {
+  .headerStatusAlertsShort { display: none; }
+  .headerStatusAlertsCount { display: inline; }
+}
+/* Desktop home names the place in its hero, so the header skips it there. */
+@media (min-width: 761px) {
+  .headerStatusLocationHome { display: none; }
+}
+.headerStatusUpdated {
+  color: #64748b;
+}
+.nav {
+  display: flex;
+  gap: 4px;
+  margin-left: 0;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.nav a,.footer a {
+  color: #a9b9d0;
+  text-decoration: none;
+  font-size: .88rem;
+}
+.nav a:hover,.footer a:hover {
+  color: white;
+}
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  color: #a9b9d0;
+  text-decoration: none;
+  font-size: .85rem;
+  font-weight: 600;
+}
+.navLink:hover {
+  color: white;
+  background: rgba(255,255,255,.05);
+}
+.navLinkActive {
+  color: white;
+  background: rgba(37,99,235,.18);
+}
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #1e40af;
+  border-radius: 8px;
+  background: #2563eb;
+  color: white;
+  font-weight: 700;
+  font-size: .85rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.menuButton {
+  display: none;
+  margin-left: auto;
+  border: 1px solid rgba(148,163,184,.18);
+  background: rgba(255,255,255,.05);
+  color: #dbeafe;
+  border-radius: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.dashboardShell {
+  width: 100%;
+  max-width: none;
+  min-height: calc(100vh - 64px);
+  min-height: calc(100dvh - 64px);
+  margin: 0;
+  display: grid;
+  grid-template-columns: 224px minmax(0,1fr);
+}
+.dashboardMain {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  grid-column: 2;
+}
+.sidebar {
+  position: fixed;
+  z-index: 950;
+  top: 0;
+  left: 0;
+  align-self: start;
+  width: 224px;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-right: 1px solid rgba(148,163,184,.14);
+  background: rgba(5,14,30,.36);
+}
+.sidebarBrand {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 20px;
+  color: #f1f5f9;
+  text-decoration: none;
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  border-bottom: 1px solid rgba(148,163,184,.16);
+}
+.sidebarNav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sidebarApp {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-top: 1px solid rgba(148,163,184,.14);
+}
+.sidebarAppTitle {
+  margin: 0;
+  padding: 0 11px 4px;
+  color: #61758f;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.sidebarItem {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 11px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #9fb0c7;
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 650;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sidebarItem svg {
+  flex: 0 0 auto;
+}
+.sidebarItem:hover {
+  color: #f8fafc;
+  background: rgba(255,255,255,.05);
+}
+.sidebarItemActive {
+  color: #f8fafc;
+  border-color: rgba(56,189,248,.2);
+  background: rgba(37,99,235,.22);
+}
+.sidebarMobileHeader,.sidebarBackdrop {
+  display: none;
+}
+.content {
+  width: min(1180px,calc(100% - 48px));
+  margin: 0 auto;
+  padding: 34px 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.tenDayForecast {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.tenDayHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+/* The forecast pages sit inside the home frame, which supplies the --hd-* tokens; the fallbacks keep them usable alone. */
+.tenDayHeader h1 {
+  margin: 5px 0 4px;
+  color: var(--hd-ink, #7dd3fc);
+  font-size: clamp(1.75rem,3vw,2.45rem);
+  font-weight: var(--hd-weight-title, 800);
+  line-height: 1.08;
+  letter-spacing: -.035em;
+}
+.tenDayHeader p,.tenDaySourceNote {
+  margin: 0;
+  color: var(--hd-muted, #8ea1b9);
+}
+.tenDayUpdated {
+  flex: 0 0 auto;
+  color: var(--hd-muted, #8295ad);
+  font-size: .76rem;
+}
+.tenDayNotice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 14px;
+  border: 1px solid rgba(251,191,36,.2);
+  border-radius: 12px;
+  background: rgba(120,53,15,.18);
+  color: #fde68a;
+  font-size: .8rem;
+}
+.forecastAlertImageLayout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  width: 100%;
+  min-width: 0;
+  min-height: 98px;
+  padding: 18px 20px;
+  border: 1px solid;
+  border-radius: 10px;
+  text-shadow: none;
+}
+.forecastAlertCompactPrimary {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.forecastAlertCompactHeading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+.forecastAlertCompactHeading svg { flex: none; }
+.forecastAlertCompactHeading strong { font-weight: 750; }
+.forecastAlertCompactTiming { font-size: 1rem; font-weight: 500; line-height: 1.25; }
+.forecastAlertCompactMore {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.forecastAlertCompactMore svg { transition: transform 170ms ease; }
+.forecastAlertCompactMore[aria-expanded="true"] svg { transform: rotate(90deg); }
+.forecastAlertCompactList {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid rgb(255 255 255 / .22);
+}
+.forecastAlertCompactList button {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.forecastAlertCompactPrimary:hover strong,
+.forecastAlertCompactList button:hover { text-decoration: underline; }
+.forecastAlertCompactPrimary:focus-visible,
+.forecastAlertCompactMore:focus-visible,
+.forecastAlertCompactList button:focus-visible { outline: 2px solid #f8fafc; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .forecastAlertImageLayout { padding: 16px; border-radius: 8px; }
+  .forecastAlertCompactHeading { font-size: 1.05rem; }
+  .forecastAlertCompactTiming { font-size: .875rem; }
+  .forecastAlertCompactMore { font-size: .95rem; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .forecastAlertCompactMore svg { transition: none; } }
+.tenDayGrid {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 8px;
+}
+/* Daily cards share tracks for the date, icon, condition, temperatures, and
+   wind. The temperature range absorbs spare space to extend its bar. */
+.tenDayGridDaily {
+  --daily-column-gap: 12px;
+  column-gap: var(--daily-column-gap);
+  min-width: 0;
+  width: 100%;
+  grid-template-columns: max-content 44px minmax(0,max-content) minmax(0,1fr) max-content max-content;
+}
+.tenDayGridDaily > .tenDayCard {
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+.hourlyDayHeader {
+  margin: 16px 0 4px;
+  color: var(--hd-ink, #7dd3fc);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.hourlyDayHeader:first-child {
+  margin-top: 0;
+}
+.tenDayCard {
+  min-width: 0;
+  min-height: 78px;
+  padding: 12px 18px;
+  display: grid;
+  grid-template-columns: minmax(auto,.7fr) 44px minmax(0,1.8fr) 48px minmax(80px,1fr) 48px 96px 52px 20px;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--hd-line, rgba(148,163,184,.15));
+  border-radius: var(--hd-radius-md, 10px);
+  background: var(--hd-surface, linear-gradient(145deg,rgba(19,34,60,.92),rgba(10,22,43,.92)));
+  box-shadow: var(--hd-card-shadow, 0 14px 34px rgba(0,0,0,.14));
+}
+.tenDayCard:first-child {
+  border-color: var(--hd-sky, rgba(56,189,248,.3));
+  background: var(--hd-surface, linear-gradient(145deg,rgba(14,55,91,.96),rgba(10,29,54,.96)));
+}
+
+.forecastCardChevron {
+  justify-self: end;
+  color: #8295ad;
+}
+.tenDayGridDaily > .tenDayCard > .tenDayPrecipitation {
+  justify-content: flex-start;
+}
+.tenDayCondition {
+  min-width: 0;
+  color: #f8fafc;
+  font-size: .9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+.tenDayCard > :global(.ew-forecast-weather-icon) {
+  justify-self: start;
+}
+.tenDayDate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.tenDayDate strong {
+  color: #f8fafc;
+  font-size: .9rem;
+  white-space: nowrap;
+}
+.tenDayDateDay {
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+}
+.tenDayDateDay strong {
+  font-size: 1.2rem;
+}
+.tenDayDate span {
+  color: #8295ad;
+  font-size: .7rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tenDayLow {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+  color: #8ea1b9;
+  font-size: 1rem;
+}
+.tenDayHigh {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.tenDayRange {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(100,116,139,.28);
+}
+.tenDayRange span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 5px;
+  border-radius: inherit;
+  background: linear-gradient(90deg,#38bdf8 0%,#facc15 52%,#f97316 100%);
+  box-shadow: 0 0 10px rgba(250,204,21,.25);
+}
+.tenDayPrecipitation {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #7dd3fc;
+  font-size: .84rem;
+  font-weight: 700;
+}
+.tenDayPrecipitation > svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+.tenDayWind {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-width: 0;
+  color: #a9b9d0;
+  font-size: .8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tenDayWind svg {
+  flex: 0 0 auto;
+  color: #94a3b8;
+}
+.tenDayWindCompact { display: none; }
+.windArrow {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tenDaySourceNote {
+  font-size: .76rem;
+  line-height: 1.5;
+}
+.forecastStatus {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #9fb0c7;
+  text-align: center;
+}
+.forecastStatus p {
+  margin: 0;
+}
+.card {
+  border: 1px solid var(--ew-glass-edge);
+  border-radius: 20px;
+  background: var(--ew-glass);
+  box-shadow: inset 0 1px 0 var(--ew-glass-shine), var(--ew-glass-lift);
+  -webkit-backdrop-filter: blur(var(--ew-glass-blur));
+  backdrop-filter: blur(var(--ew-glass-blur));
+  padding: 24px;
+  min-width: 0;
+}
+.card h2 {
+  margin: 6px 0 16px;
+  color: #f8fafc;
+  font-size: 1.24rem;
+  letter-spacing: -.025em;
+}
+.card h3 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 1rem;
+}
+.card p {
+  color: #b8c5d8;
+  line-height: 1.55;
+}
+@keyframes dashboardLoadingSpin {
+  to { transform: rotate(360deg); }
+}
+.footer {
+  width: min(1180px,calc(100% - 48px));
+  margin: 0 auto;
+  padding: 0 0 35px;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  color: #71849d;
+  font-size: .72rem;
+}
+.footer p {
+  max-width: 700px;
+  margin: 0;
+}
+.footer nav {
+  display: flex;
+  gap: 16px;
+}
+.errorText {
+  color: #fca5a5!important;
+}
+.muted {
+  color: #8295ad;
+  font-size: .78rem;
+}
+.header button:focus-visible,.header a:focus-visible,.sidebar button:focus-visible,.sidebar a:focus-visible,.card a:focus-visible,.primaryButton:focus-visible {
+  outline: 3px solid #7dd3fc;
+  outline-offset: 3px;
+}
+@media(min-width:761px) and (max-width:1100px) {
+  /* tablet: the search gives up width before the header status does */
+  .headerSearch {
+    flex: 0 1 230px;
+    min-width: 10rem;
+  }
+  /* room for the short alert label; the search shrinks first */
+  .headerStatus {
+    flex: 1 0 6rem;
+  }
+  .tenDayCard {
+    grid-template-columns: minmax(auto,.7fr) 44px minmax(0,1.6fr) 44px minmax(64px,1fr) 44px 84px 44px 20px;
+    gap: 10px;
+  }
+  .tenDayGridDaily {
+    --daily-column-gap: 10px;
+  }
+
+}
+@media(max-width:760px) {
+  /* Let the document scroll on phones, so Safari collapses its toolbars and a status-bar tap scrolls to top. */
+  .page {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-y: visible;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  .page :is(button,a,select,input) {
+    touch-action: manipulation
+  }
+  /* Phone header for the dashboard routes other than home (home draws its own header). */
+  .header {
+    padding: env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));
+    gap: 9px;
+    height: calc(3.75rem + env(safe-area-inset-top));
+    min-height: calc(3.75rem + env(safe-area-inset-top));
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%)
+  }
+  .nav {
+    display: none
+  }
+  .headerStatus {
+    display: none
+  }
+  .menuButton {
+    display: flex
+  }
+  /* min-width 0 lets the search give way so the GPS and menu buttons stay on screen */
+  .headerSearch {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto
+  }
+  .menuButton {
+    flex: none
+  }
+  .dashboardShell {
+    display: block;
+    min-height: calc(100vh - 60px);
+    min-height: calc(100dvh - 60px)
+  }
+  .dashboardMain {
+    grid-column: auto;
+  }
+  .tenDayHeader {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tenDayGrid {
+    gap: 7px;
+  }
+  .sidebar {
+    position: fixed;
+    z-index: 980;
+    top: 0;
+    left: 0;
+    width: min(280px,85vw);
+    height: 100vh;
+    height: 100dvh;
+    padding: env(safe-area-inset-top) 14px calc(20px + env(safe-area-inset-bottom));
+    gap: 22px;
+    background: rgba(5,14,30,.98);
+    box-shadow: 24px 0 60px rgba(0,0,0,.45);
+    visibility: hidden;
+    transform: translateX(-105%);
+    transition: transform .2s ease,visibility .2s
+  }
+  .sidebarOpen {
+    visibility: visible;
+    transform: translateX(0)
+  }
+  .sidebarMobileHeader {
+    min-height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 7px;
+    border-bottom: 1px solid rgba(148,163,184,.14)
+  }
+  .sidebarBrand {
+    display: none;
+  }
+  .sidebarMobileHeader button {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer
+  }
+  .sidebarBackdrop {
+    position: fixed;
+    z-index: 970;
+    inset: 0;
+    display: block;
+    border: 0;
+    background: rgba(2,6,23,.65);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease
+  }
+  .sidebarBackdropOpen {
+    opacity: 1;
+    pointer-events: auto
+  }
+  .content {
+    width: min(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right),1180px);
+    padding-top: 18px
+  }
+  .dashboardMain {
+    padding-bottom: env(safe-area-inset-bottom)
+  }
+  .footer {
+    flex-direction: column
+  }
+  .footer {
+    width: calc(100% - 24px)
+  }
+  .footer nav {
+    flex-wrap: wrap
+  }
+}
+@media(max-width:1024px) {
+  .headerStatusUpdated {
+    display: none
+  }
+  .headerStatusLocation {
+    max-width: 140px
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .page * {
+    scroll-behavior: auto!important;
+    animation: none!important;
+    transition: none!important
+  }
+}
+
+/* Expandable daily rows keep the shared date/icon tracks. */
+.tenDayGridDaily > .dailyForecastCard { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; width: 100%; max-width: 100%; padding: 0; gap: 0; overflow: hidden; }
+.dailyForecastVisual { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.dailyForecastHeader { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; gap: var(--daily-column-gap); min-width: 0; width: 100%; min-height: 78px; padding: 12px 18px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; border-radius: inherit; }
+.dailyForecastHeader:hover { background: rgb(56 189 248 / .08); }
+.dailyForecastHeader:focus-visible { outline: 2px solid #67e8f9; outline-offset: -3px; }
+.dailyForecastHeader > :global(.ew-forecast-weather-icon) { justify-self: start; }
+.dailyForecastTemperatures { display: grid; grid-template-columns: max-content minmax(80px,1fr) max-content; align-items: center; gap: var(--daily-column-gap); }
+.dailyForecastEnd { --daily-chevron-width: 18px; grid-column: 6; display: flex; align-items: center; gap: calc(var(--daily-chevron-width) / 2); white-space: nowrap; }
+.dailyForecastEnd .tenDayPrecipitation { flex: none; }
+.dailyForecastEnd .forecastCardChevron { width: var(--daily-chevron-width); height: var(--daily-chevron-width); flex: none; }
+.dailyForecastHeader .forecastCardChevron { transition: transform 170ms ease; }
+.dailyForecastHeader[aria-expanded="true"] .forecastCardChevron { transform: rotate(180deg); }
+.dailyForecastPanel { grid-column: 1 / -1; min-width: 0; width: 100%; max-width: 100%; background: transparent; animation: dailyReveal 170ms ease-out; }
+.dailyForecastPanel[hidden] { display: none; }
+@keyframes dailyReveal { from { opacity: .5; clip-path: inset(0 0 100%); } to { opacity: 1; clip-path: inset(0); } }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .dailyForecastTemperatures { grid-template-columns: max-content minmax(64px,1fr) max-content; }
+}
+@media (prefers-reduced-motion: reduce) { .dailyForecastPanel { animation: none; } .dailyForecastHeader .forecastCardChevron { transition: none; } }

@@ -1,0 +1,61 @@
+# EdgeWARN Website, optionally with EdgeWARN Core beside it.
+#
+#   docker compose up -d --build                 # the website alone
+#   docker compose --profile core up -d --build  # the website and Core
+#
+# Values come from .env (see .env.example). NEXT_PUBLIC_* values are build args: rebuild after changing them.
+
+services:
+  website:
+    build:
+      context: .
+      args:
+        # Listed without values: each is taken from .env or the shell, and left unset when neither has it.
+        - NEXT_PUBLIC_SITE_URL
+        - NEXT_PUBLIC_SITE_OPERATOR
+        - NEXT_PUBLIC_SITE_CONTACT_EMAIL
+        - NEXT_PUBLIC_EDGEWARN_API_URL
+        - NEXT_PUBLIC_UMAMI_WEBSITE_ID
+        - NEXT_PUBLIC_UMAMI_ENABLED
+        - NEXT_PUBLIC_RAIN_BG_ANIMATION
+    image: edgewarn-website
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Read per request, so it can change without a rebuild. Defaults to the core service below.
+      EDGEWARN_API_UPSTREAM: ${EDGEWARN_API_UPSTREAM:-http://core:5000}
+    # Lets UMAMI_UPSTREAM=http://host.docker.internal:5555 reach an Umami running on the Docker host (Linux).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${WEBSITE_PORT:-3000}:3000"
+    volumes:
+      - daily-history:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  # EdgeWARN Core has no published image: build edgewarn-core:3.2.0 in an EdgeWARN-Core checkout first
+  # (`docker compose build` there), and set EDGEWARN_CORE_DIR to that checkout for its config.
+  core:
+    profiles: ["core"]
+    image: edgewarn-core:3.2.0
+    restart: unless-stopped
+    command: ["edgewarn", "run", "--config-path", "/etc/edgewarn/config"]
+    environment:
+      EDGEWARN_BASE_DIR: /var/lib/edgewarn
+      EDGEWARN_CONFIG_DIR: /etc/edgewarn/config
+      EDGEWARN_WITH_API: "1"
+    volumes:
+      - core-data:/var/lib/edgewarn
+      - ${EDGEWARN_CORE_DIR:-../EdgeWARN-Core}/config:/etc/edgewarn/config:ro
+    stop_grace_period: 25s
+
+volumes:
+  daily-history:
+  core-data:

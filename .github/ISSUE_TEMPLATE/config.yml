@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: EdgeWARN Core (storm cells, alert snapshots, backend)
+    url: https://github.com/ewsofficial/EdgeWARN-Core/issues
+    about: Problems with the backend that serves storm cells, EdgeWARN alert snapshots and frame timestamps.
+  - name: Official weather information
+    url: https://www.weather.gov/
+    about: EdgeWARN is not an official source. For warnings and safety decisions, use the National Weather Service.

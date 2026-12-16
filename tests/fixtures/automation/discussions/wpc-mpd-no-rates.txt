@@ -1,0 +1,25 @@
+Mesoscale Precipitation Discussion 0412
+NWS Weather Prediction Center College Park MD
+458 PM CST Wed Nov 18 2026
+
+Areas affected...Central Mississippi...West-Central Alabama
+
+Concerning...Heavy rainfall...Flash flooding possible
+
+Valid 182258Z - 190500Z
+
+Training thunderstorms over soils already soaked by Tuesday's rain
+may bring flash flooding to central Mississippi into tonight.
+
+DISCUSSION...Fixture text written for EdgeWARN tests in the format of
+a WPC mesoscale precipitation discussion. It has no summary heading
+and names no rain rate or storm total.
+
+Example
+
+ATTN...WFO...JAN...BMX...
+
+ATTN...RFC...LMRFC...
+
+LAT...LON   33558986 33508822 32878744 32178769 31968902 32329029
+            33069057 33558986

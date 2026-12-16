@@ -1,0 +1,172 @@
+/* /automation/models: a status line, a progress bar and the result. Instrument family, as the export studio.
+   Every size, colour and duration comes from the token block on .page. */
+.page {
+    /* layout */
+    --am-width: 40rem;
+    --am-preview-max: 70dvh;
+    --am-progress: 0.375rem;
+    --am-hit: 2.5rem;
+    --am-focus: 2px;
+    --am-hairline: 1px;
+    /* the hidden render map (ExportRenderer) reads this name to sit off screen */
+    --xs-offscreen: -1000rem;
+
+    /* space and shape */
+    --am-space-1: 0.25rem;
+    --am-space-2: 0.5rem;
+    --am-space-3: 0.75rem;
+    --am-space-4: 1rem;
+    --am-space-6: 1.5rem;
+    --am-radius-sm: 0.3125rem;
+    --am-radius-pill: 0.5rem;
+
+    /* type */
+    --am-font: var(--font-sora), system-ui, sans-serif;
+    --am-text-xs: 0.75rem;
+    --am-text-sm: 0.875rem;
+    --am-text-lg: 1.125rem;
+    --am-leading: 1.5;
+    --am-weight-strong: 600;
+
+    /* colour */
+    --am-ground: var(--ew-bg-deep, #060c1a);
+    --am-panel: #111c34;
+    --am-panel-2: #18264a;
+    --am-line: rgba(148, 163, 184, 0.3);
+    --am-text: #e2e8f0;
+    --am-text-strong: #f8fafc;
+    --am-muted: #94a3b8;
+    --am-accent: var(--ew-cyan, #22d3ee);
+    --am-accent-ink: #04101c;
+    --am-bad: #fda4af;
+
+    /* motion */
+    --am-move: 200ms;
+    --am-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    min-height: 100dvh;
+    padding: var(--am-space-6) var(--am-space-4);
+    box-sizing: border-box;
+    font-family: var(--am-font);
+    font-size: var(--am-text-sm);
+    line-height: var(--am-leading);
+    color: var(--am-text);
+    background: var(--am-ground);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-4);
+    max-width: var(--am-width);
+    margin-inline: auto;
+    padding: var(--am-space-4);
+    background: var(--am-panel);
+    border: var(--am-hairline) solid var(--am-line);
+    border-radius: var(--am-radius-sm);
+}
+
+.kicker {
+    margin: 0;
+    font-size: var(--am-text-xs);
+    color: var(--am-muted);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--am-text-lg);
+    font-weight: var(--am-weight-strong);
+    color: var(--am-text-strong);
+}
+
+.title:focus-visible { outline: none; }
+
+.readout,
+.note {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.readout { color: var(--am-muted); }
+.note[data-tone='bad'] { color: var(--am-bad); }
+
+.issues {
+    margin: 0;
+    padding-left: var(--am-space-4);
+    color: var(--am-bad);
+}
+
+.track {
+    height: var(--am-progress);
+    border-radius: var(--am-radius-pill);
+    background: var(--am-panel-2);
+    overflow: hidden;
+}
+
+.fill {
+    display: block;
+    height: 100%;
+    background: var(--am-accent);
+    transform: scaleX(var(--am-progress-value));
+    transform-origin: left center;
+    transition: transform var(--am-move) var(--am-ease);
+}
+
+.frame {
+    display: grid;
+    place-items: center;
+    padding: var(--am-space-2);
+    border-radius: var(--am-radius-sm);
+    background: var(--am-ground);
+    border: var(--am-hairline) solid var(--am-line);
+}
+
+.media {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: var(--am-preview-max);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--am-space-2);
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--am-space-2);
+    min-height: var(--am-hit);
+    padding-inline: var(--am-space-4);
+    font: inherit;
+    font-weight: var(--am-weight-strong);
+    color: var(--am-text);
+    background: var(--am-panel-2);
+    border: var(--am-hairline) solid var(--am-line);
+    border-radius: var(--am-radius-sm);
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.button[data-kind='primary'] {
+    color: var(--am-accent-ink);
+    background: var(--am-accent);
+    border-color: var(--am-accent);
+}
+
+.button:focus-visible,
+.link:focus-visible {
+    outline: var(--am-focus) solid var(--am-accent);
+    outline-offset: var(--am-focus);
+}
+
+.link { color: var(--am-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+    .fill { transition: none; }
+}

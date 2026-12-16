@@ -1,0 +1,87 @@
+/* Comparison surfaces. Tokens come from the .root block in ../ModelViewer.module.css; there are no raw sizes or colours here. */
+
+/* ---- launcher ----------------------------------------------------------------------------- */
+.launcher { position: relative; }
+.launcherButton { display: inline-flex; align-items: center; gap: var(--mv-space-1); min-height: var(--mv-picker-height); padding: 0 var(--mv-space-3); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); color: var(--mv-text); font: inherit; cursor: pointer; }
+.launcherButton svg { width: var(--mv-icon); height: var(--mv-icon); }
+.launcherButton:hover, .launcherButton[aria-expanded='true'] { border-color: var(--mv-accent); }
+.launcherButton:active { opacity: var(--mv-disabled-opacity); }
+.launcherButton:focus-visible, .launcherItem:focus-visible, .quiet:focus-visible, .iconButton:focus-visible, .select:focus-visible, .number:focus-visible, .formula:focus-visible, .disclosureSummary:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: var(--mv-focus-width); }
+.chevron { transition: opacity var(--mv-fast); }
+.chevron[data-open='true'] { opacity: var(--mv-disabled-opacity); }
+.launcherMenu { position: absolute; top: 100%; right: 0; z-index: var(--mv-z-menu); display: flex; flex-direction: column; width: var(--mv-cmp-menu-width); margin-top: var(--mv-space-1); padding: var(--mv-space-1); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-lg); background: var(--mv-surface-2); box-shadow: var(--mv-shadow); }
+.launcherItem { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: var(--mv-space-2) var(--mv-space-3); border: 0; border-radius: var(--mv-radius-md); background: transparent; color: var(--mv-text); font: inherit; text-align: left; cursor: pointer; }
+.launcherItem:hover { background: var(--mv-accent-soft); }
+.launcherItem:active { opacity: var(--mv-disabled-opacity); }
+.launcherName { display: inline-flex; align-items: center; gap: var(--mv-space-2); font-size: var(--mv-text-sm); font-weight: var(--mv-weight-medium); }
+.launcherDetail { color: var(--mv-muted); font-size: var(--mv-text-xs); }
+.experimental { padding: 0 var(--mv-tag-pad); border-radius: var(--mv-radius-lg); background: var(--mv-experimental-bg); color: var(--mv-experimental-ink); font-size: var(--mv-text-xs); font-weight: var(--mv-weight-medium); }
+
+/* ---- editor ------------------------------------------------------------------------------- */
+.editor { display: flex; flex-direction: column; gap: var(--mv-ensemble-gap); padding: var(--mv-space-3); color: var(--mv-text); font-size: var(--mv-text-sm); }
+.editorHead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--mv-space-2); }
+.editorTitle { margin: 0; font-size: var(--mv-text-md); font-weight: var(--mv-weight-strong); }
+.hint { margin: 0; color: var(--mv-muted); font-size: var(--mv-text-xs); line-height: var(--mv-leading); }
+.hint[data-warn='true'] { color: var(--mv-warn); }
+.problem { margin: 0; color: var(--mv-bad); font-size: var(--mv-text-xs); line-height: var(--mv-leading); }
+.quiet { display: inline-flex; align-items: center; gap: var(--mv-space-1); min-height: var(--mv-chip-height); padding: 0 var(--mv-space-2); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: transparent; color: var(--mv-muted); font: inherit; font-size: var(--mv-text-xs); cursor: pointer; }
+.quiet svg { width: var(--mv-text-md); height: var(--mv-text-md); }
+.quiet:hover { color: var(--mv-text); }
+.quiet:active { opacity: var(--mv-disabled-opacity); }
+.iconButton { display: grid; place-items: center; width: var(--mv-chip-height); height: var(--mv-chip-height); margin-left: auto; padding: 0; border: 0; border-radius: var(--mv-radius-md); background: transparent; color: var(--mv-muted); cursor: pointer; }
+.iconButton svg { width: var(--mv-icon); height: var(--mv-icon); }
+.iconButton:hover { color: var(--mv-text); }
+
+.operands { display: flex; flex-direction: column; gap: var(--mv-space-3); }
+/* One bordered slab split down the middle. Each side is a subgrid of rows (model, ensemble choice, init time, problem) so both sides line up
+   whatever one side lacks. The seam is the grid gap showing the line colour behind the cells. */
+.matchup { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--mv-hairline); background: var(--mv-line); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-lg); }
+.operand { display: grid; grid-row: span 4; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; background: var(--mv-surface); }
+.operand > * { grid-column: 1; }
+.operand:first-child { border-top-left-radius: var(--mv-radius-lg); }
+.operand:nth-child(2) { border-top-right-radius: var(--mv-radius-lg); }
+.operand:first-child:nth-last-child(2) { border-bottom-left-radius: var(--mv-radius-lg); }
+.operand:nth-child(2):last-child { border-bottom-right-radius: var(--mv-radius-lg); }
+.operand:nth-child(n+3) { border-top: var(--mv-hairline) solid var(--mv-line); }
+.operandHead { grid-row: 1; display: flex; align-items: center; gap: var(--mv-space-1); padding: var(--mv-space-2) var(--mv-space-3) var(--mv-space-1); }
+.operandId { color: var(--mv-accent); font-size: var(--mv-text-sm); font-weight: var(--mv-weight-strong); }
+.modelSlot { flex: 1; min-width: 0; }
+.modelName { font-size: var(--mv-text-sm); font-weight: var(--mv-weight-medium); }
+.productPair { display: flex; flex-wrap: wrap; gap: 0 var(--mv-space-2); padding: 0 var(--mv-space-3); }
+.initField { display: flex; align-items: baseline; gap: var(--mv-space-2); min-width: 0; padding: var(--mv-space-1) var(--mv-space-3) var(--mv-space-3); }
+.initField .select { flex: 1; }
+.operand > .problem { padding: 0 var(--mv-space-3) var(--mv-space-3); }
+.quietSelect { min-width: 0; max-width: 100%; padding: var(--mv-space-1) 0; border: 0; background: transparent; color: var(--mv-text); font: inherit; font-size: var(--mv-text-xs); cursor: pointer; }
+.quietSelect:hover { color: var(--mv-accent); }
+.quietSelect:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: var(--mv-focus-width); }
+.quietSelect:disabled { color: var(--mv-muted); cursor: default; }
+/* Sits in the first row of the second side, straddling the seam, level with the model names and clear of the init selects. */
+.versus { grid-row: 1; grid-column: 1; z-index: 1; justify-self: start; align-self: center; transform: translateX(var(--mv-half-back)); padding: var(--mv-space-1); background: var(--mv-surface); color: var(--mv-muted); font-size: var(--mv-text-xs); }
+
+.select { box-sizing: border-box; width: 100%; min-width: 0; height: var(--mv-picker-height); padding: var(--mv-space-1) var(--mv-space-2); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); color: var(--mv-text); font: inherit; font-size: var(--mv-text-xs); }
+.weightRow { display: flex; align-items: center; gap: var(--mv-space-2); }
+.weightName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mv-muted); font-size: var(--mv-text-xs); }
+.number { box-sizing: border-box; width: var(--mv-cmp-weight-width); height: var(--mv-picker-height); padding: 0 var(--mv-space-2); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); color: var(--mv-text); font: inherit; font-size: var(--mv-input-text); text-align: right; }
+.unit { min-width: var(--mv-space-4); color: var(--mv-muted); font-size: var(--mv-text-xs); }
+.formula { box-sizing: border-box; width: 100%; min-height: var(--mv-cmp-formula-height); padding: var(--mv-space-2); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); color: var(--mv-text); font-family: var(--mv-mono); font-size: var(--mv-input-text); resize: vertical; }
+.formula[aria-invalid='true'] { border-color: var(--mv-bad); }
+
+/* ---- disclosure --------------------------------------------------------------------------- */
+.disclosure { border-top: var(--mv-hairline) solid var(--mv-line); padding-top: var(--mv-space-2); }
+.disclosureSummary { color: var(--mv-muted); font-size: var(--mv-text-xs); font-weight: var(--mv-weight-medium); cursor: pointer; }
+.disclosureSummary:hover { color: var(--mv-text); }
+.disclosureBody { display: flex; flex-direction: column; gap: var(--mv-space-3); margin-top: var(--mv-space-2); }
+
+/* ---- blend rows: letter, model, init time, weight and remove on one line; an ensemble model's product choice sits under it ------ */
+.rows { display: flex; flex-direction: column; }
+.listRow { display: grid; grid-template-columns: var(--mv-cmp-id-size) minmax(0, 1fr) minmax(0, 1fr) auto var(--mv-chip-height); align-items: center; column-gap: var(--mv-space-1); row-gap: var(--mv-space-1); padding: var(--mv-space-2) 0; }
+.listRow + .listRow { border-top: var(--mv-hairline) solid var(--mv-line); }
+.listRow .operandId { text-align: center; }
+.listModel, .listRun { min-width: 0; }
+.listWeight { display: flex; align-items: center; gap: var(--mv-space-1); }
+.listWeight .number { width: var(--mv-cmp-share-width); padding: 0 var(--mv-space-1); }
+.listSpacer { width: var(--mv-chip-height); }
+.listDetail { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--mv-space-1) var(--mv-space-2); min-width: 0; }
+.listRow .iconButton { margin-left: 0; }
+.listRow .select { padding-inline: var(--mv-space-1); text-overflow: ellipsis; }
+.listRow .unit { min-width: 0; }

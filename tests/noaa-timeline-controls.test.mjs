@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { parseTimestampUTC } from '@edgewarn/web-utils/time';
+import { fillTimelineGaps } from '../src/utils/helpers/timelineGaps.ts';
+
+// Execute the actual hook with controlled effects and deferred NOAA listings. This exercises
+// timeline changes and cleanup without a map, worker, or live NOAA connection.
+function harness() {
+    const slots = [], effects = [], requests = [], timers = new Map(), warnings = [];
+    let position = 0, timerId = 0, productTimes = {};
+    const react = {
+        useRef(value) { const i = position++; return slots[i] ??= { current: value }; },
+        useCallback(fn) { position++; return fn; },
+        useState(value) {
+            const i = position++;
+            slots[i] ??= { value, set(next) { slots[i].value = typeof next === 'function' ? next(slots[i].value) : next; } };
+            return [slots[i].value, slots[i].set];
+        },
+        useEffect(run, deps) {
+            const i = position++;
+            if (!slots[i] || deps.some((value, j) => !Object.is(value, slots[i].deps[j]))) {
+                effects.push(() => { slots[i]?.cleanup?.(); slots[i] = { deps, cleanup: run() }; });
+            }
+        },
+    };
+    const list = (product, sector, times, opts) => new Promise((resolve, reject) => requests.push({ product, sector, times, signal: opts.signal, resolve, reject }));
+    const imports = {
+        react,
+        '@/utils/helpers/debug': { debugLog() {} },
+        '@edgewarn/web-utils/time': { parseTimestampUTC },
+        '@/utils/helpers/timelineGaps': { fillTimelineGaps },
+        '../layers/mrms/mrmsSource': { isMrmsProduct: (id) => id === 'mrms', MRMS_UNAVAILABLE_REASON: 'MRMS unavailable', fetchMrmsTimelineFor: (id, times, opts) => list(id, null, times, opts) },
+        '../layers/goes/goesSource': { isGoesS3Product: (id) => id === 'goes', GOES_UNAVAILABLE_REASON: 'GOES unavailable', fetchGoesBandTimelineFor: list },
+        '@edgewarn/web-utils/goes': { DEFAULT_GOES_SECTOR: 'C', goesFrameKey: (id, sector) => `${id}@${sector}` },
+        '@/config/models': { MODEL_FORECAST_DWELL_MULTIPLIER: 5 },
+        '../ui/mobile/timeline': { nextPlaybackIndex() { throw new Error('Playback is disabled in this test'); } },
+        // Key bindings are covered by tests/map-shortcut-registry.test.mjs; this harness has no document.
+        '../keyboard/useShortcuts': { useShortcuts() {} },
+    };
+    const loaded = { exports: {} };
+    const code = ts.transpileModule(readFileSync(new URL('../src/components/Map/hooks/useMapTimelineControls.ts', import.meta.url), 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS },
+    }).outputText;
+    vm.runInNewContext(code, {
+        exports: loaded.exports, require: (id) => { assert.ok(imports[id], id); return imports[id]; },
+        AbortController, console: { warn: (...args) => warnings.push(args) },
+        setInterval: (run, delay) => { const id = ++timerId; timers.set(id, { run, delay }); return id; },
+        clearInterval: (id) => timers.delete(id), setTimeout: () => 0,
+        window: { addEventListener() {}, removeEventListener() {} },
+    });
+    const props = {
+        apiRef: { current: { fetchTimestamps: async () => props.timestamps } },
+        timestamps: ['20261011-110000', '20261011-120000'], currentIndex: 0, isConnected: true,
+        activeLayers: { mrms: { visible: true, opacity: 1 }, goes: { visible: true, opacity: 1 } },
+        goesSector: 'C',
+        setProductTimestamps: (update) => { productTimes = update(productTimes); },
+        setTimestamps() {}, setCurrentIndex() {}, setIsFlashing() {},
+        settings: { autoSnapToLatest: false, playbackSpeed: 500 }, isPlaying: false, setIsPlaying() {},
+        setServiceWarning: (...args) => warnings.push(args),
+    };
+    return {
+        props, requests, timers, warnings, times: () => productTimes,
+        render() { position = 0; loaded.exports.useMapTimelineControls(props); for (const run of effects.splice(0)) run(); },
+        dispose() { for (const slot of slots) slot?.cleanup?.(); },
+    };
+}
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+const iso = (request) => request.times.map((time) => time.toISOString());
+
+test('NOAA products are listed for the whole timeline; a new timeline re-lists and ignores obsolete responses and failures', async () => {
+    const h = harness();
+    h.render();
+    assert.equal(h.requests.length, 2);
+    assert.ok(h.requests.every((request) => iso(request).join() === '2026-10-11T11:00:00.000Z,2026-10-11T12:00:00.000Z'));
+    h.props.currentIndex = 1;
+    h.render();
+    assert.equal(h.requests.length, 2, 'moving the cursor does not re-list');
+    h.props.timestamps = [...h.props.timestamps, '20261011-130000'];
+    h.render();
+    assert.equal(h.requests.length, 4);
+    assert.ok(h.requests.slice(0, 2).every((request) => request.signal.aborted));
+    for (const request of h.requests.slice(2)) request.resolve(['20261011-120000']);
+    await flush();
+    h.requests[0].resolve(['20261011-110000']);
+    h.requests[1].reject(new Error('Obsolete network failure'));
+    await flush();
+    assert.deepEqual(JSON.parse(JSON.stringify(h.times())), { mrms: ['20261011-120000'], 'goes@C': ['20261011-120000'] });
+    assert.ok(h.warnings.every(([, active]) => active === false));
+    h.dispose();
+});
+
+test('sector changes and periodic refresh re-list the same timeline; opacity does not re-list', async () => {
+    const h = harness();
+    h.render();
+    h.props.activeLayers = { ...h.props.activeLayers, goes: { visible: true, opacity: 0.5 } };
+    h.render();
+    assert.equal(h.requests.length, 2);
+    h.props.goesSector = 'M1';
+    h.render();
+    assert.equal(h.requests.slice(2).find((request) => request.product === 'goes').sector, 'M1');
+    for (const request of h.requests) request.resolve(['20261011-110000']);
+    await flush();
+    const refresh = [...h.timers.values()].find((timer) => timer.delay === 30000);
+    await refresh.run();
+    h.render();
+    assert.equal(h.requests.length, 6);
+    assert.ok(h.requests.slice(4).every((request) => iso(request).join() === '2026-10-11T11:00:00.000Z,2026-10-11T12:00:00.000Z'));
+    h.dispose();
+    assert.ok(h.requests.slice(4).every((request) => request.signal.aborted));
+});

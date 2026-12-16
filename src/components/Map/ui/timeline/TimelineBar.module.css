@@ -1,0 +1,1291 @@
+/* `.tokens` carries the same block for timeline parts drawn outside the bar (the archive picker in the phone sheet). */
+.root,
+.tokens {
+    /* size */
+    --tl-bar-height: 3.5rem;
+    --tl-pad: 0.75rem;
+    --tl-gap: 0.75rem;
+    --tl-button: 2rem;
+    --tl-icon: 1rem;
+    --tl-slot-width: 0.875rem;
+    --tl-hour-width: 3.25rem;
+    --tl-cell-height: 1.125rem;
+    --tl-track-pad: 0.5rem;
+    --tl-rail-lift: 1.25rem;
+    /* playhead position: the share of the tape to its left that shows past frames */
+    --tl-head: 78%;
+    --tl-gap-line: rgba(6, 12, 26, 0.94);
+    --tl-segment-gap: 1px;
+    --tl-card-width: var(--ew-map-legend-width, 20rem);
+    /* The map tool buttons down the right edge. */
+    --tl-tools-clearance: 4rem;
+    --tl-card-pad-y: 0.5rem;
+    --tl-card-pad-x: 0.75rem;
+    --tl-gradient-height: 0.5rem;
+    --tl-lamp-dot: 0.4375rem;
+    --tl-queued-dot: 0.375rem;
+    --tl-lamp-max: 10rem;
+    --tl-float-offset: 0.5rem;
+    --tl-hairline: 1px;
+    --tl-space-1: 0.125rem;
+    --tl-space-2: 0.25rem;
+    --tl-space-3: 0.375rem;
+    --tl-space-4: 0.5rem;
+    --tl-caret: 0.75rem;
+    --tl-tick-row: 1rem;
+    --tl-line-glyph: 1rem;
+    --tl-line-glyph-stroke: 2px;
+    --tl-letter-wide: 0.04em;
+    --tl-error-max: 16rem;
+    --tl-menu-width: 14rem;
+    --tl-glow-sm: 0.5rem;
+    --tl-glow-md: 0.75rem;
+    --tl-focus-width: 2px;
+    --tl-radius-sm: 0.1875rem;
+    --tl-radius-md: 0.5rem;
+    --tl-radius-lg: 0.65rem;
+    --tl-z: 520;
+    /* hit area of a slot, padded out with ::after so the drawn cell keeps its size */
+    --tl-hit: 2rem;
+    /* day and hour picker (a model run): a day strip over that day's 24 hours */
+    --tl-picker-height: 5.5rem;
+    --tl-day-width: 5rem;
+    --tl-day-height: 2rem;
+    --tl-hours-height: 2.75rem;
+    --tl-day-fade: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+
+    /* type: nothing below the floor for time labels, receiving status, notices and units; 2xs is for credits and legend scale values only */
+    --tl-text-floor: 0.75rem;
+    --tl-text-2xs: 0.625rem;
+    --tl-text-xs: var(--tl-text-floor);
+    --tl-text-sm: 0.8125rem;
+    --tl-weight-medium: 500;
+    --tl-weight-strong: 600;
+
+    /* colour */
+    --tl-glass: rgba(6, 12, 26, 0.94);
+    --tl-glass-card: rgba(6, 12, 26, 0.92);
+    --tl-blur: blur(14px) saturate(130%);
+    --tl-line: var(--ew-border, rgba(148, 163, 184, 0.14));
+    --tl-line-strong: var(--ew-border-hover, rgba(148, 163, 184, 0.22));
+    --tl-text: var(--ew-text, #e2e8f0);
+    --tl-muted: var(--ew-text-muted, #94a3b8);
+    --tl-faint: var(--ew-text-faint, #8a9bb0);
+    --tl-accent: var(--ew-cyan, #22d3ee);
+    --tl-queued: var(--tl-accent);
+    --tl-accent-soft: rgba(34, 211, 238, 0.12);
+    --tl-accent-line: rgba(34, 211, 238, 0.28);
+    --tl-accent-glow: rgba(34, 211, 238, 0.55);
+    --tl-segment-pending: rgba(148, 163, 184, 0.16);
+    --tl-segment-partial: rgba(34, 211, 238, 0.22);
+    --tl-segment-ready: rgba(34, 211, 238, 0.5);
+    --tl-hover: rgba(255, 255, 255, 0.05);
+    --tl-error: #fda4af;
+    --tl-shadow: 0 1rem 2.25rem rgba(2, 6, 23, 0.45);
+    /* Forecast hours (model runs past the newest observed frame). */
+    --tl-forecast: #a78bfa;
+    --tl-forecast-soft: rgba(167, 139, 250, 0.16);
+    --tl-forecast-line: rgba(167, 139, 250, 0.55);
+    --tl-forecast-glow: rgba(167, 139, 250, 0.5);
+    --tl-forecast-zone: rgba(167, 139, 250, 0.07);
+    --tl-forecast-ready: rgba(167, 139, 250, 0.5);
+    --tl-forecast-pending: rgba(167, 139, 250, 0.2);
+    --tl-unpublished-a: rgba(148, 163, 184, 0.16);
+    --tl-unpublished-b: rgba(148, 163, 184, 0.05);
+    --tl-stripe: 0.25rem;
+    --tl-now: var(--ew-text, #e2e8f0);
+    /* Radar mode: one segment per scan of the chosen elevation, grouped under a bracket per NEXRAD volume. */
+    --tl-scan-width: 4.25rem;
+    --tl-group-gap: 0.625rem;
+    /* Room under the segments for the volume bracket and its label. */
+    --tl-bracket-room: 1.125rem;
+    --tl-bracket-gap: 0.1875rem;
+    --tl-scan-clock-width: 13rem;
+    --tl-receiving: #fbbf24;
+    --tl-receiving-soft: rgba(251, 191, 36, 0.22);
+    --tl-hatch-a: rgba(148, 163, 184, 0.22);
+    --tl-hatch-b: rgba(148, 163, 184, 0.06);
+    /* Archive mode: a past window from the archive. Sepia, apart from live cyan, forecast violet and receiving amber. */
+    --tl-archive: #d6b38a;
+    --tl-archive-ink: #1a1208;
+    --tl-archive-soft: rgba(214, 179, 138, 0.14);
+    --tl-archive-line: rgba(214, 179, 138, 0.45);
+    --tl-archive-glow: rgba(214, 179, 138, 0.55);
+    --tl-archive-ready: rgba(214, 179, 138, 0.5);
+    --tl-archive-partial: rgba(214, 179, 138, 0.22);
+    --tl-archive-width: 21.25rem;
+    --tl-archive-cell: 2.25rem;
+    --tl-archive-cell-touch: 2.75rem;
+    --tl-archive-gap: 0.75rem;
+    --tl-archive-pad: 1rem;
+    --tl-archive-title: 0.9375rem;
+    --tl-archive-go-height: 2.25rem;
+    --tl-archive-leading: 1.45;
+    --tl-pill: 1.75rem;
+    --tl-pill-radius: 62.5rem;
+
+    /* motion */
+    --tl-fast: 140ms;
+    --tl-reveal: 200ms;
+    --tl-pulse: 700ms;
+    --tl-spin: 900ms;
+    --tl-wait: 1100ms;
+    --tl-wait-low: 0.45;
+    --tl-instant: 0.01ms;
+    --tl-ease: var(--ew-ease-out);
+
+    /* geometry */
+    --tl-half: 50%;
+    --tl-round: 50%;
+}
+
+.root {
+    position: relative;
+    z-index: var(--tl-z);
+    color: var(--tl-text);
+    user-select: none;
+}
+
+/* ---- bar -------------------------------------------------------------------------------- */
+
+.bar {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-gap);
+    height: var(--tl-bar-height);
+    padding: 0 var(--tl-pad);
+    border-top: var(--tl-hairline) solid var(--tl-line);
+    background: var(--tl-glass);
+    backdrop-filter: var(--tl-blur);
+    -webkit-backdrop-filter: var(--tl-blur);
+}
+
+.bar[data-picker='true'] {
+    height: var(--tl-picker-height);
+}
+
+.clock {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.clockDate {
+    color: var(--tl-muted);
+    font-size: var(--tl-text-xs);
+}
+
+.clockTime {
+    font-size: var(--tl-text-sm);
+    font-weight: var(--tl-weight-strong);
+}
+
+.error {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: var(--tl-error-max);
+    overflow: hidden;
+    color: var(--tl-error);
+    font-size: var(--tl-text-xs);
+    font-weight: var(--tl-weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.notice {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: var(--tl-error-max);
+    overflow: hidden;
+    color: var(--tl-forecast);
+    font-size: var(--tl-text-xs);
+    font-weight: var(--tl-weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- scrolling tape --------------------------------------------------------------------- */
+
+.viewport {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
+}
+
+.scroller {
+    height: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    cursor: grab;
+    border-radius: var(--tl-radius-sm);
+}
+
+.scroller::-webkit-scrollbar {
+    display: none;
+}
+
+.scroller:active {
+    cursor: grabbing;
+}
+
+.scroller:focus-visible {
+    outline: var(--tl-focus-width) solid var(--tl-accent-glow);
+    outline-offset: var(--tl-focus-width);
+}
+
+/* The left padding is the playhead offset: scrolling by a slot moves the next slot under the playhead. */
+.track {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    width: max-content;
+    height: 100%;
+    padding-left: var(--tl-head);
+    padding-right: calc(100% - var(--tl-head));
+    padding-bottom: var(--tl-track-pad);
+    box-sizing: border-box;
+}
+
+.segment {
+    position: relative;
+    flex-shrink: 0;
+    width: var(--tl-slot-width);
+    height: var(--tl-cell-height);
+    box-sizing: border-box;
+    border-inline: var(--tl-segment-gap) solid var(--tl-gap-line);
+    background: var(--tl-segment-pending);
+    cursor: pointer;
+    transition: background var(--tl-fast) var(--tl-ease);
+}
+
+/* Taller hit area than the drawn cell: grows up and down, not sideways, so neighbours do not overlap. */
+.segment::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block: calc((100% - var(--tl-hit)) / 2);
+}
+
+.segment[data-forecast='true'] {
+    /* True time: --tl-span is how many usual steps the slot covers (1 for hourly and 15-minute models). */
+    width: calc(var(--tl-hour-width) * var(--tl-span, 1));
+}
+
+/* No frame in this 2-minute slot. */
+.segment[data-state='gap'] {
+    background: transparent;
+    box-shadow: inset 0 calc(-1 * var(--tl-hairline)) 0 var(--tl-line-strong);
+}
+
+.segment[data-state='partial'],
+.hourCell[data-state='partial'] {
+    background: var(--tl-segment-partial);
+}
+
+.segment[data-state='ready'],
+.hourCell[data-state='ready'] {
+    background: var(--tl-segment-ready);
+}
+
+.segment[data-state='ready'][data-played='true'] {
+    background: var(--tl-accent);
+}
+
+.segment[data-state='forecast-pending'],
+.hourCell[data-state='forecast-pending'] {
+    background: var(--tl-forecast-pending);
+}
+
+.segment[data-state='forecast-ready'],
+.hourCell[data-state='forecast-ready'] {
+    background: var(--tl-forecast-ready);
+}
+
+.segment[data-state='forecast-ready'][data-played='true'],
+.segment[data-state='forecast-pending'][data-played='true'] {
+    background: var(--tl-forecast);
+}
+
+/* Not published yet: striped and not selectable. */
+.segment[data-state='unpublished'],
+.hourCell[data-state='unpublished'] {
+    background: repeating-linear-gradient(135deg, var(--tl-unpublished-a) 0 var(--tl-stripe), var(--tl-unpublished-b) var(--tl-stripe) calc(2 * var(--tl-stripe)));
+    cursor: not-allowed;
+}
+
+.segment[data-state='gap'] {
+    cursor: default;
+}
+
+.segment[data-current='true'] {
+    outline: var(--tl-focus-width) solid var(--tl-text);
+    outline-offset: calc(-1 * var(--tl-focus-width));
+    z-index: 1;
+}
+
+/* ---- day and hour picker ---------------------------------------------------------------- */
+
+.picker {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--tl-space-3);
+    min-width: 0;
+}
+
+/* Scrolls and snaps; the left and right padding let the first and last day reach the middle. */
+.days {
+    position: relative;
+    display: flex;
+    gap: var(--tl-space-2);
+    padding-inline: calc(var(--tl-half) - var(--tl-day-width) / 2);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    cursor: grab;
+    -webkit-mask-image: var(--tl-day-fade);
+    mask-image: var(--tl-day-fade);
+}
+
+.days::-webkit-scrollbar {
+    display: none;
+}
+
+/* Held down, the strip follows the pointer 1:1; the snap returns on release. */
+.days:active {
+    scroll-snap-type: none;
+    cursor: grabbing;
+}
+
+.day {
+    flex: none;
+    width: var(--tl-day-width);
+    height: var(--tl-day-height);
+    border: var(--tl-hairline) solid var(--tl-line);
+    border-radius: var(--tl-radius-md);
+    background: transparent;
+    color: var(--tl-muted);
+    font: inherit;
+    font-size: var(--tl-text-sm);
+    font-weight: var(--tl-weight-medium);
+    cursor: pointer;
+    scroll-snap-align: center;
+    transition: background var(--tl-fast) var(--tl-ease), color var(--tl-fast) var(--tl-ease), border-color var(--tl-fast) var(--tl-ease);
+}
+
+.day:hover:not(:disabled) {
+    color: var(--tl-text);
+    background: var(--tl-hover);
+}
+
+.day[aria-selected='true'] {
+    border-color: var(--tl-accent-line);
+    background: var(--tl-accent-soft);
+    color: var(--tl-accent);
+    font-weight: var(--tl-weight-strong);
+}
+
+.picker[data-forecast='true'] .day[aria-selected='true'] {
+    border-color: var(--tl-forecast-line);
+    background: var(--tl-forecast-soft);
+    color: var(--tl-forecast);
+}
+
+.day:focus-visible,
+.hours:focus-visible {
+    outline: var(--tl-focus-width) solid var(--tl-accent-glow);
+    outline-offset: var(--tl-focus-width);
+}
+
+.day:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+/* One day, edge to edge: a press or drag picks the frame nearest the pointer in true time. */
+.hours {
+    position: relative;
+    height: var(--tl-hours-height);
+    overflow: hidden;
+    border-radius: var(--tl-radius-md);
+    background: var(--tl-hover);
+    cursor: pointer;
+    touch-action: none;
+}
+
+.hourCell {
+    position: absolute;
+    top: var(--tl-space-2);
+    height: var(--tl-cell-height);
+    box-sizing: border-box;
+    border-inline: var(--tl-segment-gap) solid var(--tl-gap-line);
+    background: var(--tl-segment-pending);
+    pointer-events: none;
+}
+
+.hourTick {
+    position: absolute;
+    bottom: var(--tl-space-1);
+    padding-left: var(--tl-space-2);
+    color: var(--tl-faint);
+    font-size: var(--tl-text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.hoursNow {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    padding-left: var(--tl-space-2);
+    border-left: var(--tl-focus-width) solid var(--tl-now);
+    color: var(--tl-now);
+    font-size: var(--tl-text-xs);
+    font-weight: var(--tl-weight-strong);
+    letter-spacing: var(--tl-letter-wide);
+    line-height: 1;
+    pointer-events: none;
+}
+
+/* The cursor, like the tape's playhead; forecast tints it purple. */
+.hoursHead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: var(--tl-focus-width);
+    border-radius: var(--tl-radius-sm);
+    background: var(--tl-text);
+    box-shadow: 0 0 var(--tl-glow-md) var(--tl-accent-glow);
+    transform: translateX(calc(-1 * var(--tl-half)));
+    pointer-events: none;
+}
+
+.picker[data-forecast='true'] .hoursHead {
+    background: var(--tl-forecast);
+    box-shadow: 0 0 var(--tl-glow-md) var(--tl-forecast-glow);
+}
+
+.root[data-mode='replay'] .hoursHead {
+    background: var(--tl-receiving);
+    box-shadow: 0 0 var(--tl-glow-md) var(--tl-receiving-soft);
+}
+
+/*
+ * Radar mode: one segment per scan, all one width (spacing is by count, not time). A volume's scans sit together
+ * with a wider gap before the next volume, over a bracket that carries the volume's start.
+ */
+.track[data-scans='true'] {
+    padding-bottom: var(--tl-bracket-room);
+}
+
+.segment[data-scan='true'] {
+    display: flex;
+    width: var(--tl-scan-width);
+    background: transparent;
+}
+
+.segment[data-group-start='true'] {
+    margin-left: var(--tl-group-gap);
+}
+
+.scanBody {
+    flex: 1;
+    background: var(--tl-segment-pending);
+    transition: background var(--tl-fast) var(--tl-ease), box-shadow var(--tl-fast) var(--tl-ease);
+}
+
+.scanBody[data-state='partial'] {
+    background: var(--tl-segment-partial);
+}
+
+.scanBody[data-state='ready'] {
+    background: var(--tl-segment-ready);
+}
+
+.segment[data-played='true'] .scanBody[data-state='ready'] {
+    background: var(--tl-accent);
+}
+
+/* The cut is coming in from the radar now. */
+.scanBody[data-state='receiving'] {
+    background: var(--tl-receiving-soft);
+    box-shadow: inset 0 0 0 var(--tl-hairline) var(--tl-receiving);
+}
+
+/* A later cut of the live volume: its time is estimated and it cannot be played yet. */
+.scanBody[data-state='expected'] {
+    background: transparent;
+    border: var(--tl-hairline) dashed var(--tl-line-strong);
+}
+
+.segment[data-scan='true'][aria-disabled='true'] {
+    cursor: default;
+}
+
+/* No volume was received for this time: hatched, and playback passes over it. */
+.scanBody[data-state='missing'] {
+    background: repeating-linear-gradient(135deg, var(--tl-hatch-a) 0 var(--tl-stripe), var(--tl-hatch-b) var(--tl-stripe) calc(2 * var(--tl-stripe)));
+}
+
+/* Each segment draws its share of the volume's bracket; the first one carries the label. */
+.bracket {
+    position: absolute;
+    top: calc(100% + var(--tl-bracket-gap));
+    /* Over the segment borders too, so one volume's pieces join into one line. */
+    inset-inline: calc(-1 * var(--tl-segment-gap));
+    padding-top: var(--tl-space-1);
+    border-top: var(--tl-hairline) solid var(--tl-line-strong);
+    color: var(--tl-muted);
+    font-size: var(--tl-text-xs);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.clock[data-scans='true'] {
+    width: var(--tl-scan-clock-width);
+}
+
+.clock[data-scans='true'] .clockDate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.stamp[data-dim='true'] {
+    color: var(--tl-line-strong);
+}
+
+.stamp {
+    position: absolute;
+    bottom: calc(100% + var(--tl-space-2));
+    left: 0;
+    color: var(--tl-faint);
+    font-size: var(--tl-text-xs);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.stamp[data-forecast='true'] {
+    color: var(--tl-forecast);
+}
+
+.hourLabel {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    color: var(--tl-text);
+    font-size: var(--tl-text-xs);
+    font-weight: var(--tl-weight-medium);
+    pointer-events: none;
+}
+
+/* The line between the newest observed frame and the first forecast hour. */
+.segment[data-now-edge='true']::before {
+    content: '';
+    position: absolute;
+    top: calc(-1 * var(--tl-rail-lift));
+    bottom: calc(-1 * var(--tl-track-pad));
+    left: calc(-1 * var(--tl-focus-width));
+    width: var(--tl-focus-width);
+    background: var(--tl-now);
+    pointer-events: none;
+}
+
+.nowLabel {
+    position: absolute;
+    top: calc(-1 * var(--tl-rail-lift));
+    left: var(--tl-space-3);
+    font-size: var(--tl-text-xs);
+    font-weight: var(--tl-weight-strong);
+    letter-spacing: var(--tl-letter-wide);
+    line-height: 1;
+    pointer-events: none;
+}
+
+/* Fixed marker the tape slides under; whatever slot is beneath it is on the map. */
+.playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--tl-head);
+    width: var(--tl-focus-width);
+    border-radius: var(--tl-radius-sm);
+    background: var(--tl-text);
+    box-shadow: 0 0 var(--tl-glow-md) var(--tl-accent-glow);
+    transform: translateX(calc(-1 * var(--tl-half)));
+    pointer-events: none;
+}
+
+.playhead[data-forecast='true'] {
+    background: var(--tl-forecast);
+    box-shadow: 0 0 var(--tl-glow-md) var(--tl-forecast-glow);
+}
+
+.clock[data-forecast='true'] .clockTime {
+    color: var(--tl-forecast);
+}
+
+.clockDate {
+    display: flex;
+    gap: var(--tl-space-2);
+    align-items: center;
+}
+
+/* The map mode chip (ModeChip) sits beside the frame time. */
+.clockRow {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-3);
+}
+
+/* A replayed past frame tints the playhead amber. The forecast tint is on .playhead[data-forecast]. */
+.root[data-mode='replay'] .playhead {
+    background: var(--tl-receiving);
+    box-shadow: 0 0 var(--tl-glow-md) var(--tl-receiving-soft);
+}
+
+.controlText {
+    width: auto;
+    padding: 0 var(--tl-space-4);
+    font-size: var(--tl-text-xs);
+    font-weight: var(--tl-weight-strong);
+    letter-spacing: var(--tl-letter-wide);
+}
+
+/* ---- controls --------------------------------------------------------------------------- */
+
+.controls {
+    display: flex;
+    flex-shrink: 0;
+    gap: var(--tl-space-2);
+}
+
+.control {
+    display: grid;
+    place-items: center;
+    width: var(--tl-button);
+    height: var(--tl-button);
+    padding: 0;
+    border: var(--tl-hairline) solid transparent;
+    border-radius: var(--tl-radius-md);
+    color: var(--tl-muted);
+    background: transparent;
+    cursor: pointer;
+    transition: color var(--tl-fast) var(--tl-ease), background var(--tl-fast) var(--tl-ease), border-color var(--tl-fast) var(--tl-ease);
+}
+
+.control svg {
+    width: var(--tl-icon);
+    height: var(--tl-icon);
+}
+
+.control:hover:not(:disabled) {
+    color: var(--tl-text);
+    border-color: var(--tl-line);
+    background: var(--tl-hover);
+}
+
+.control:focus-visible {
+    outline: var(--tl-focus-width) solid var(--tl-accent-glow);
+    outline-offset: var(--tl-focus-width);
+}
+
+.control:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.control svg[data-spin='true'] {
+    animation: control-spin var(--tl-spin) linear infinite;
+}
+
+@keyframes control-spin {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
+.control[data-active='true'] {
+    color: var(--tl-accent);
+    border-color: var(--tl-accent-line);
+    background: var(--tl-accent-soft);
+}
+
+/*
+ * Phone: one row has no room for the clock, the five controls and the day and hour picker, so the picker
+ * was squeezed to nothing. The clock and controls share the top row and the picker takes the full width below.
+ */
+@media (max-width: 767px) {
+    .bar[data-picker='true'] {
+        flex-wrap: wrap;
+        align-content: center;
+        row-gap: var(--tl-space-3);
+        height: auto;
+        padding-block: var(--tl-space-4);
+    }
+
+    .bar[data-picker='true'] .clock {
+        flex: 1;
+        min-width: 0;
+        order: 1;
+    }
+
+    .bar[data-picker='true'] .controls {
+        order: 2;
+    }
+
+    .bar[data-picker='true'] .picker {
+        flex: 1 0 100%;
+        order: 3;
+    }
+
+    .bar[data-picker='true'] .notice {
+        flex-basis: 100%;
+        max-width: none;
+        order: 4;
+    }
+}
+
+/* ---- legend card ------------------------------------------------------------------------ */
+
+.card {
+    position: absolute;
+    left: var(--tl-pad);
+    bottom: calc(100% + var(--tl-float-offset));
+    width: min(var(--tl-card-width), calc(100% - 2 * var(--tl-pad)));
+    padding: var(--tl-card-pad-y) var(--tl-card-pad-x);
+    border: var(--tl-hairline) solid var(--tl-line-strong);
+    border-radius: var(--tl-radius-lg);
+    background: var(--tl-glass-card);
+    backdrop-filter: var(--tl-blur);
+    -webkit-backdrop-filter: var(--tl-blur);
+    box-shadow: var(--tl-shadow);
+}
+
+.cardHead {
+    display: flex;
+    align-items: baseline;
+    gap: var(--tl-card-pad-y);
+    min-width: 0;
+}
+
+.switcher {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--tl-card-pad-y);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+}
+
+button.switcher {
+    cursor: pointer;
+}
+
+button.switcher:hover .name {
+    color: var(--tl-accent);
+}
+
+.switcher:focus-visible {
+    outline: var(--tl-focus-width) solid var(--tl-accent-glow);
+    outline-offset: var(--tl-focus-width);
+    border-radius: var(--tl-radius-sm);
+}
+
+.name {
+    overflow: hidden;
+    font-size: var(--tl-text-xs);
+    font-weight: var(--tl-weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color var(--tl-fast) var(--tl-ease);
+}
+
+.units {
+    flex-shrink: 0;
+    color: var(--tl-muted);
+    font-size: var(--tl-text-xs);
+}
+
+.caret {
+    align-self: center;
+    flex-shrink: 0;
+    width: var(--tl-caret);
+    height: var(--tl-caret);
+    color: var(--tl-muted);
+    transition: transform var(--tl-reveal) var(--tl-ease);
+}
+
+.caret[data-open='true'] {
+    transform: rotate(180deg);
+}
+
+.attribution {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: var(--tl-faint);
+    font-size: var(--tl-text-2xs);
+    white-space: nowrap;
+}
+
+.gradient {
+    height: var(--tl-gradient-height);
+    margin-top: var(--tl-space-3);
+    border-radius: var(--tl-radius-sm);
+}
+
+.lineRows {
+    display: grid;
+    gap: var(--tl-space-2);
+    margin: var(--tl-space-4) 0 0;
+    padding: var(--tl-space-4) 0 0;
+    border-top: var(--tl-hairline) solid var(--tl-line);
+    list-style: none;
+}
+
+.lineRows:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
+.lineRow {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-4);
+    min-width: 0;
+    font-size: var(--tl-text-xs);
+}
+
+/* A short run of the contour's own colour, the way the lines read on the map. */
+.lineGlyph {
+    flex-shrink: 0;
+    width: var(--tl-line-glyph);
+    height: var(--tl-line-glyph-stroke);
+    border-radius: var(--tl-line-glyph-stroke);
+    background: var(--tl-line-color, var(--tl-text));
+}
+
+.lineName {
+    overflow: hidden;
+    font-weight: var(--tl-weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lineDetail {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: var(--tl-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.ticks {
+    position: relative;
+    height: var(--tl-tick-row);
+    margin-top: var(--tl-space-1);
+}
+
+.tick {
+    position: absolute;
+    top: 0;
+    color: var(--tl-muted);
+    font-size: var(--tl-text-2xs);
+    font-variant-numeric: tabular-nums;
+    transform: translateX(calc(-1 * var(--tl-half)));
+    white-space: nowrap;
+}
+
+.tick[data-edge='start'] {
+    transform: none;
+}
+
+.tick[data-edge='end'] {
+    transform: translateX(calc(-1 * 100%));
+}
+
+.menu {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + var(--tl-float-offset));
+    width: var(--tl-menu-width);
+}
+
+/* Menu rows are buttons; the shared menu classes still win on colour. */
+:where(.menu) > button {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+}
+
+/* ---- layer lamps ------------------------------------------------------------------------ */
+
+.tray {
+    position: absolute;
+    /* Beside the colour scale card, clear of the map tools on the right edge. */
+    left: calc(var(--tl-card-width) + 2 * var(--tl-pad));
+    bottom: calc(100% + var(--tl-float-offset));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: var(--tl-space-2);
+    max-width: calc(100% - var(--tl-card-width) - 3 * var(--tl-pad) - var(--tl-tools-clearance));
+    padding: var(--tl-space-2);
+    border: var(--tl-hairline) solid var(--tl-line-strong);
+    border-radius: var(--tl-radius-md);
+    background: var(--tl-glass-card);
+    backdrop-filter: var(--tl-blur);
+    -webkit-backdrop-filter: var(--tl-blur);
+    opacity: 0;
+    transform: translateY(var(--tl-float-offset));
+    transition: opacity var(--tl-reveal) var(--tl-ease), transform var(--tl-reveal) var(--tl-ease);
+    pointer-events: none;
+}
+
+.tray[data-shown='true'] {
+    opacity: 1;
+    transform: none;
+}
+
+/* Buffering count beside Play. Visible text only; the live region announces state changes. */
+.playStatus {
+    align-self: center;
+    padding: 0 var(--tl-space-4);
+    color: var(--tl-muted);
+    font-size: var(--tl-text-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* A forward step waiting for layers to draw. A static dot under reduced motion. */
+.control[data-queued='true'] {
+    position: relative;
+}
+
+.control[data-queued='true']::after {
+    content: '';
+    position: absolute;
+    top: var(--tl-space-1);
+    right: var(--tl-space-1);
+    width: var(--tl-queued-dot);
+    height: var(--tl-queued-dot);
+    border-radius: var(--tl-round);
+    background: var(--tl-queued);
+    animation: queued-pulse var(--tl-pulse) ease-in-out infinite alternate;
+}
+
+@keyframes queued-pulse {
+    to {
+        opacity: 0.25;
+    }
+}
+
+.lamp {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tl-space-3);
+    max-width: var(--tl-lamp-max);
+    padding: var(--tl-space-1) var(--tl-space-4);
+    border: var(--tl-hairline) solid var(--tl-line);
+    border-radius: var(--tl-radius-sm);
+    color: var(--tl-faint);
+    font-size: var(--tl-text-xs);
+    font-weight: var(--tl-weight-medium);
+    transition: color var(--tl-fast) var(--tl-ease), border-color var(--tl-fast) var(--tl-ease);
+}
+
+.lampLabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lampDot {
+    flex-shrink: 0;
+    width: var(--tl-lamp-dot);
+    height: var(--tl-lamp-dot);
+    border-radius: var(--tl-round);
+    background: var(--tl-accent);
+    opacity: 0.25;
+    animation: lamp-wait var(--tl-pulse) ease-in-out infinite alternate;
+}
+
+.lamp[data-ready='true'] {
+    color: var(--tl-text);
+    border-color: var(--tl-accent-line);
+}
+
+.lamp[data-ready='true'] .lampDot {
+    opacity: 1;
+    box-shadow: 0 0 var(--tl-glow-sm) var(--tl-accent-glow);
+    animation: none;
+}
+
+@keyframes lamp-wait {
+    to {
+        opacity: 0.7;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .segment,
+    .day,
+    .scanBody,
+    .control,
+    .tray,
+    .lamp,
+    .caret,
+    .name {
+        transition-duration: var(--tl-instant);
+    }
+
+    .lampDot,
+    .control svg[data-spin='true'],
+    .control[data-queued='true']::after {
+        animation: none;
+    }
+}
+
+/* ---- archive mode ----------------------------------------------------------------------- */
+
+/* The live accent becomes the archive's, so every segment, playhead and pressed control rule recolours as it is. */
+.root[data-archive='true'] {
+    --tl-accent: var(--tl-archive);
+    --tl-accent-soft: var(--tl-archive-soft);
+    --tl-accent-line: var(--tl-archive-line);
+    --tl-accent-glow: var(--tl-archive-glow);
+    --tl-segment-ready: var(--tl-archive-ready);
+    --tl-segment-partial: var(--tl-archive-partial);
+}
+
+.root[data-archive='true'] .bar {
+    border-top-color: var(--tl-archive-line);
+}
+
+/* After the amber replay rule: an archive window is not a replay of the live feed. */
+.root[data-archive='true'] .playhead {
+    background: var(--tl-archive);
+    box-shadow: 0 0 var(--tl-glow-md) var(--tl-archive-glow);
+}
+
+/* While the window's frame lists load, the cells not yet loaded breathe, so the bar reads as filling rather than empty. */
+.root[data-loading='true'] .segment:not([data-state='ready']):not([data-state='gap']) {
+    animation: tape-wait var(--tl-wait) ease-in-out infinite alternate;
+}
+
+@keyframes tape-wait {
+    to {
+        opacity: var(--tl-wait-low);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .root[data-loading='true'] .segment:not([data-state='ready']):not([data-state='gap']) {
+        animation: none;
+        opacity: var(--tl-wait-low);
+    }
+}
+
+/* "6 h earlier" and "6 h later" at the ends of the tape. */
+.edge {
+    position: absolute;
+    top: var(--tl-half);
+    z-index: 1;
+    height: var(--tl-pill);
+    padding: 0 var(--tl-space-4);
+    border: var(--tl-hairline) solid var(--tl-archive-line);
+    border-radius: var(--tl-pill-radius);
+    background: var(--tl-glass);
+    color: var(--tl-archive);
+    font: inherit;
+    font-size: var(--tl-text-xs);
+    font-weight: var(--tl-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    transform: translateY(calc(-1 * var(--tl-half)));
+}
+
+.edge[data-side='start'] {
+    left: var(--tl-space-2);
+}
+
+.edge[data-side='end'] {
+    right: var(--tl-space-2);
+}
+
+.edge:hover {
+    background: var(--tl-archive-soft);
+}
+
+.edge:focus-visible,
+.archiveGo:focus-visible,
+.archiveSelect:focus-visible,
+.archiveTime:focus-visible {
+    outline: var(--tl-focus-width) solid var(--tl-archive-glow);
+    outline-offset: var(--tl-focus-width);
+}
+
+/* The calendar popover: the legend card's glass, anchored over the controls on the right. */
+.archiveCard {
+    left: auto;
+    right: var(--tl-pad);
+    display: flex;
+    flex-direction: column;
+    gap: var(--tl-archive-gap);
+    width: min(var(--tl-archive-width), calc(100% - 2 * var(--tl-pad)));
+    padding: var(--tl-archive-pad);
+}
+
+/* In the phone sheet the picker is the panel, not a floating card. */
+.archivePanel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tl-archive-gap);
+    color: var(--tl-text);
+    --tl-archive-cell: var(--tl-archive-cell-touch);
+    --tl-button: var(--tl-archive-cell-touch);
+}
+
+.archiveHead,
+.archiveMonth,
+.archiveRow {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-4);
+}
+
+.archiveHead {
+    justify-content: space-between;
+}
+
+.archiveTitle {
+    margin: 0;
+    font-size: var(--tl-archive-title);
+    font-weight: var(--tl-weight-strong);
+}
+
+.archiveSelect,
+.archiveTime {
+    height: var(--tl-button);
+    padding: 0 var(--tl-space-4);
+    border: var(--tl-hairline) solid var(--tl-line-strong);
+    border-radius: var(--tl-radius-md);
+    background: var(--tl-hover);
+    color: var(--tl-text);
+    font: inherit;
+    font-size: var(--tl-text-sm);
+    color-scheme: dark;
+}
+
+.archiveSelect {
+    flex: 1;
+    min-width: 0;
+}
+
+.archiveLabel {
+    flex: 1;
+    color: var(--tl-muted);
+    font-size: var(--tl-text-sm);
+}
+
+.archiveGrid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--tl-space-1);
+    text-align: center;
+}
+
+.archiveWeekday {
+    color: var(--tl-faint);
+    font-size: var(--tl-text-xs);
+}
+
+/* A calendar day: the day pill of the model-run picker, square and filling its column. */
+.archiveGrid .day {
+    width: auto;
+    height: var(--tl-archive-cell);
+    border-color: transparent;
+    scroll-snap-align: none;
+}
+
+.archiveGrid .day[aria-pressed='true'] {
+    border-color: var(--tl-archive);
+    background: var(--tl-archive);
+    color: var(--tl-archive-ink);
+}
+
+.archiveSegmented {
+    display: flex;
+}
+
+.archiveSegment {
+    flex: 1;
+    height: var(--tl-button);
+    border: var(--tl-hairline) solid var(--tl-line-strong);
+    background: transparent;
+    color: var(--tl-muted);
+    font: inherit;
+    font-size: var(--tl-text-sm);
+    font-weight: var(--tl-weight-medium);
+    cursor: pointer;
+}
+
+.archiveSegment:first-child {
+    border-radius: var(--tl-radius-md) 0 0 var(--tl-radius-md);
+}
+
+.archiveSegment:last-child {
+    border-radius: 0 var(--tl-radius-md) var(--tl-radius-md) 0;
+}
+
+.archiveSegment[aria-checked='true'] {
+    border-color: var(--tl-archive-line);
+    background: var(--tl-archive-soft);
+    color: var(--tl-archive);
+}
+
+.archiveSegment:focus-visible {
+    position: relative;
+    outline: var(--tl-focus-width) solid var(--tl-archive-glow);
+}
+
+.archiveNote {
+    margin: 0;
+    color: var(--tl-faint);
+    font-size: var(--tl-text-xs);
+    line-height: var(--tl-archive-leading);
+}
+
+.archiveGo {
+    height: var(--tl-archive-go-height);
+    border: 0;
+    border-radius: var(--tl-radius-md);
+    background: var(--tl-archive);
+    color: var(--tl-archive-ink);
+    font: inherit;
+    font-size: var(--tl-text-sm);
+    font-weight: var(--tl-weight-strong);
+    cursor: pointer;
+}
+
+.archiveGo:disabled {
+    opacity: 0.4;
+    cursor: default;
+}

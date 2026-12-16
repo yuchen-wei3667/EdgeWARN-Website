@@ -1,0 +1,49 @@
+Mesoscale Precipitation Discussion 1000
+NWS Weather Prediction Center College Park MD
+935 PM EDT Mon Aug 10 2026
+
+Areas affected...Northern NY...Northern VT...Northern NH
+
+Concerning...Heavy rainfall...Flash flooding possible
+
+Valid 110135Z - 110600Z
+
+SUMMARY...Heavy showers and thunderstorms will continue across
+portions of northern NY and northern New England over the next few
+hours. Some localized cell-training may result in some areas of
+flash flooding.
+
+DISCUSSION...The latest radar and satellite imagery shows a couple
+bands of loosely organized convection impacting portions of
+northern NY and northern New England as a shortwave trough digging
+across southeast Ontario and southern Quebec amplifies into the
+St. Lawrence River Valley. Meanwhile, a warm front is attempting
+to lift northeastward up across New England as surface low
+pressure approaches southern Quebec.
+
+A nose of MLCAPE values reaching 1500+ J/kg as edged into northern
+NY and is combining with 30 to 40 kts of effective bulk shear to
+promote some storm-scale organization. The activity is also be
+influenced by areas of higher terrain/orographics and deeper layer
+ascent associated with DPVA.
+
+The combination of these ingredients will support convection
+continuing for at least a few more hours, with multiple bands of
+convection advancing across northern NY and also adjacent areas of
+northern VT and northern NH. This will include the Green and White
+Mountains. Some cell-training concerns may exist for at least a
+couple of hours given the current nature of the activity.
+
+Rainfall rates of up to 1 to 2 inches/hour, some localized storm
+totals of 2 to 3+ inches will be possible. This may result in
+there being some areas of flash flooding for the sensitive areas
+of the higher terrain and adjacent slopes.
+
+Orrison
+
+ATTN...WFO...ALY...BTV...GYX...
+
+ATTN...RFC...TAR...NWC...
+
+LAT...LON   44997361 44997253 44997141 44527094 43947119
+            43687255 43807389 44157510 44507551 44927542

@@ -1,0 +1,35 @@
+{
+  "now": "2026-06-02T20:40:00Z",
+  "feature": {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.4b6e03.001.1",
+    "type": "Feature",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[[-74.20, 41.10], [-73.60, 41.20], [-73.45, 40.85], [-74.00, 40.75], [-74.20, 41.10]]]
+    },
+    "properties": {
+      "id": "urn:oid:2.49.0.1.840.0.4b6e03.001.1",
+      "areaDesc": "Westchester, NY; Rockland, NY; Bergen, NJ",
+      "geocode": { "SAME": ["036119", "036087", "034003"], "UGC": ["NYC119", "NYC087", "NJC003"] },
+      "affectedZones": ["https://api.weather.gov/zones/county/NYC119", "https://api.weather.gov/zones/county/NYC087", "https://api.weather.gov/zones/county/NJC003"],
+      "sent": "2026-06-02T16:38:00-04:00",
+      "effective": "2026-06-02T16:38:00-04:00",
+      "onset": "2026-06-02T16:38:00-04:00",
+      "expires": "2026-06-02T17:30:00-04:00",
+      "ends": "2026-06-02T17:30:00-04:00",
+      "status": "Actual",
+      "messageType": "Alert",
+      "category": "Met",
+      "severity": "Severe",
+      "certainty": "Observed",
+      "urgency": "Immediate",
+      "event": "Severe Thunderstorm Warning",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "senderName": "NWS Upton NY",
+      "headline": "Severe Thunderstorm Warning issued June 2 at 4:38PM EDT until June 2 at 5:30PM EDT by NWS Upton NY",
+      "description": "At 438 PM EDT, severe thunderstorms were located along a line from Nyack to Paramus, moving east at 35 mph.\n\nHAZARD...60 mph wind gusts and quarter size hail.\n\nSOURCE...Radar indicated.\n\nIMPACT...Hail damage to vehicles is expected.\n\nMAX HAIL SIZE...1.00 IN\nMAX WIND GUST...60 MPH",
+      "instruction": "For your protection move to an interior room on the lowest floor of a building.",
+      "response": "Shelter"
+    }
+  }
+}

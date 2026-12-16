@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a new layer, product or improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The task or question you have, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How the site could help. Name the data source if it is a new layer or product.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you use now
+      description: Other tools or workarounds you use for this, if any.

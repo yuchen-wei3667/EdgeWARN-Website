@@ -1,0 +1,202 @@
+/* The map tools strip: a row of tool buttons to the left of the toolbox button, which stays at the right.
+   Every size, colour and duration comes from the token block on .root. */
+.root {
+    --tb-button: 3rem;
+    --tb-slot: 2.75rem;
+    --tb-icon: 1.25rem;
+    --tb-gap: 0.5rem;
+    --tb-pad: 0.375rem;
+    --tb-slide: 0.75rem;
+    --tb-dot: 0.75rem;
+    --tb-dot-ring: 0.125rem;
+    --tb-hairline: 0.0625rem;
+    --tb-radius: 1.5rem;
+    --tb-radius-sm: 0.3125rem;
+    --tb-round: 50%;
+    --tb-space-1: 0.25rem;
+    --tb-space-3: 0.75rem;
+    --tb-key-pad-x: 0.375rem;
+    --tb-key-pad-y: 0.0625rem;
+    --tb-tip-gap: 0.625rem;
+    --tb-text-xs: 0.75rem;
+    --tb-weight: 500;
+    --tb-z-tip: 4;
+    --tb-z-toggle: 3;
+
+    --tb-line-strong: rgba(148, 163, 184, 0.34);
+    --tb-line: var(--ew-border-hover, rgba(148, 163, 184, 0.22));
+    --tb-text: var(--ew-text, #e2e8f0);
+    --tb-muted: var(--ew-text-muted, #94a3b8);
+    --tb-accent: var(--ew-cyan, #22d3ee);
+    --tb-accent-line: rgba(34, 211, 238, 0.5);
+    --tb-surface: #0a1224;
+    --tb-ring-gap: #060c1a;
+    --tb-shadow: 0 1.25rem 2.75rem rgba(0, 0, 0, 0.5);
+
+    --tb-dur: 220ms;
+    --tb-dur-fast: 140ms;
+    --tb-ease: var(--ew-ease-out);
+    --tb-press-scale: 0.94;
+    --tb-flip: 90deg;
+    --tb-flip-back: -90deg;
+    --tb-half: 50%;
+    --tb-half-back: -50%;
+
+    position: relative;
+    width: var(--tb-button);
+    height: var(--tb-button);
+}
+
+/* Tool components keep their own wrappers (popups, badges). They sit on the toolbox button. */
+.hosts.hosts > * {
+    position: absolute;
+    inset: 0;
+}
+
+/* The row of tools, to the left of the toolbox button and vertically centred on it. */
+.strip {
+    position: absolute;
+    right: calc(100% + var(--tb-gap));
+    top: var(--tb-half);
+    translate: 0 var(--tb-half-back);
+    display: flex;
+    align-items: center;
+    gap: var(--tb-gap);
+    padding: var(--tb-pad);
+    border: var(--tb-hairline) solid var(--tb-line-strong);
+    border-radius: var(--tb-radius);
+    background: var(--tb-surface);
+    box-shadow: var(--tb-shadow);
+    transition: opacity var(--tb-dur) var(--tb-ease), translate var(--tb-dur) var(--tb-ease), visibility var(--tb-dur);
+}
+
+.root[data-open='false'] .strip {
+    opacity: 0;
+    visibility: hidden;
+    translate: var(--tb-slide) var(--tb-half-back);
+}
+
+.slot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--tb-slot);
+    height: var(--tb-slot);
+}
+
+/* The tool's own button, drawn round to sit in the strip. */
+.slot :global(.ew-map-tool-button) {
+    border-radius: var(--tb-round);
+}
+
+/* The name, key and reason above a tool, on hover and on keyboard focus. */
+.tip {
+    position: absolute;
+    bottom: calc(100% + var(--tb-tip-gap));
+    left: var(--tb-half);
+    translate: var(--tb-half-back) 0;
+    display: flex;
+    align-items: center;
+    gap: var(--tb-space-1);
+    padding: var(--tb-space-1) var(--tb-space-3);
+    border: var(--tb-hairline) solid var(--tb-accent-line);
+    border-radius: var(--tb-radius-sm);
+    background: var(--tb-surface);
+    color: var(--tb-text);
+    font-size: var(--tb-text-xs);
+    font-weight: var(--tb-weight);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    z-index: var(--tb-z-tip);
+    transition: opacity var(--tb-dur-fast) var(--tb-ease);
+}
+
+.slot:hover .tip,
+.slot:has(:focus-visible) .tip {
+    opacity: 1;
+}
+
+.key {
+    padding: var(--tb-key-pad-y) var(--tb-key-pad-x);
+    border: var(--tb-hairline) solid var(--tb-line-strong);
+    border-radius: var(--tb-radius-sm);
+    background: var(--tb-ring-gap);
+    color: var(--tb-text);
+    font: inherit;
+    font-size: inherit;
+}
+
+.reason {
+    color: var(--tb-muted);
+}
+
+.toggle {
+    position: absolute;
+    inset: 0;
+    width: var(--tb-button);
+    height: var(--tb-button);
+    border-radius: var(--tb-round);
+    z-index: var(--tb-z-toggle);
+    cursor: pointer;
+    transition: scale var(--tb-dur-fast) var(--tb-ease), border-color var(--tb-dur-fast) var(--tb-ease), color var(--tb-dur-fast) var(--tb-ease), background var(--tb-dur-fast) var(--tb-ease);
+}
+
+.toggle:active {
+    scale: var(--tb-press-scale);
+}
+
+.icons {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--tb-icon);
+    height: var(--tb-icon);
+}
+
+.iconBox,
+.iconClose {
+    grid-area: 1 / 1;
+    transition: opacity var(--tb-dur-fast), transform var(--tb-dur) var(--tb-ease);
+}
+
+.iconClose {
+    opacity: 0;
+    transform: rotate(var(--tb-flip-back));
+}
+
+.root[data-open='true'] .iconBox {
+    opacity: 0;
+    transform: rotate(var(--tb-flip));
+}
+
+.root[data-open='true'] .iconClose {
+    opacity: 1;
+    transform: none;
+}
+
+/* A tool is on while the strip is folded, so the closed button shows it. */
+.dot {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--tb-dot);
+    height: var(--tb-dot);
+    border-radius: var(--tb-round);
+    background: var(--tb-accent);
+    border: var(--tb-dot-ring) solid var(--tb-ring-gap);
+    opacity: 0;
+    transition: opacity var(--tb-dur-fast);
+}
+
+.root[data-busy='true'][data-open='false'] .dot {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .root {
+        --tb-dur: 1ms;
+        --tb-dur-fast: 1ms;
+    }
+}

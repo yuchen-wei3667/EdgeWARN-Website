@@ -1,0 +1,82 @@
+.row {
+  --capacity: 2;
+  --time-width: 48px;
+  --icon-width: 30px;
+  display: grid;
+  grid-template-columns: var(--time-width) var(--icon-width) repeat(min(var(--configured-slots),var(--capacity)), minmax(0,1fr));
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 8px;
+  border: 1px solid var(--hd-line, rgba(148,163,184,.15));
+  border-radius: var(--hd-radius-md, 10px);
+  background: var(--hd-surface, linear-gradient(145deg,rgba(19,34,60,.92),rgba(10,22,43,.92)));
+  box-shadow: var(--hd-card-shadow, 0 14px 34px rgba(0,0,0,.14));
+  font-variant-numeric: tabular-nums;
+  color: var(--hd-ink, #e2e8f0);
+}
+.row[data-empty] { grid-template-columns: var(--time-width) var(--icon-width); }
+.now { border-color: var(--hd-sky, rgba(56,189,248,.3)); background: var(--hd-surface, linear-gradient(145deg,rgba(14,55,91,.96),rgba(10,29,54,.96))); }
+.time { font-weight: 700; font-size: .9rem; overflow-wrap: anywhere; }
+.condition { min-width: 0; }
+.condition :global(.ew-forecast-weather-icon) { width: var(--icon-width); height: var(--icon-width); }
+.slot { min-width: 0; text-align: center; font-size: .85rem; }
+.value { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; min-width: 0; }
+.value > span { min-width: 0; overflow-wrap: anywhere; }
+.value > svg { flex: none; color: #7dd3fc; }
+.slot:last-child { justify-self: end; text-align: right; }
+.slot:last-child .value { justify-content: flex-end; }
+.slot[data-widget="temperature"] { font-size: 1.25rem; font-weight: 700; color: #f8fafc; }
+.slot[data-slot-index="3"], .slot[data-slot-index="4"], .slot[data-slot-index="5"], .slot[data-slot-index="6"] { display: none; }
+.headerActions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.customize, .dialog button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 1px solid #405773; border-radius: 8px; background: #152c46; color: #e2e8f0; font: inherit; font-size: .85rem; cursor: pointer; }
+.customize:hover, .dialog button:hover { background: #203e5d; }
+.customize:disabled, .dialog button:disabled { opacity: .45; cursor: default; }
+.customize:focus-visible, .dialog button:focus-visible, .dialog h3:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
+.dialog { margin: auto auto 0; padding: 0; width: 100%; max-width: 100%; max-height: 85dvh; border: 1px solid #405773; border-radius: 16px 16px 0 0; background: #0d1d32; color: #e2e8f0; overflow: auto; overscroll-behavior: contain; }
+.dialog::backdrop { background: rgb(2 8 20 / .7); }
+.dialogBody { padding: 20px 12px max(20px, env(safe-area-inset-bottom)); }
+.dialogHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dialogHeader h2 { font-size: 1.15rem; margin: 0; }
+.dialog p { font-size: .85rem; color: #b6c5d8; line-height: 1.5; margin: 12px 0; }
+.dialog h3 { font-size: .95rem; margin: 20px 0 8px; }
+.dialog h3 span { color: #a6bbd2; font-size: .8rem; margin-left: 8px; }
+.widgetList { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.widgetList li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #233950; }
+.widgetName { flex: 1; min-width: 0; font-size: .85rem; overflow-wrap: anywhere; }
+.widgetName small { display: block; color: #a6bbd2; margin-top: 4px; }
+.itemActions { display: flex; flex: none; gap: 2px; }
+.itemActions button { width: 44px; padding: 4px; }
+.dragHandle { display: none; width: 18px; flex: none; color: #a6bbd2; cursor: grab; }
+.reset { margin-top: 16px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (min-width: 768px) {
+  .row { --capacity: 3; --time-width: 72px; --icon-width: 44px; gap: 12px; padding: 12px 18px; }
+  .slot { font-size: .9rem; }
+  .slot[data-slot-index="3"] { display: block; justify-self: end; text-align: right; }
+  .slot[data-slot-index="3"] .value { justify-content: flex-end; }
+  .dialog { width: 420px; max-width: calc(100% - 32px); max-height: 85dvh; margin: auto; border-radius: 14px; }
+  .dialogBody { padding: 24px; }
+}
+@media (min-width: 1200px) {
+  .row { --capacity: 6; }
+  .slot[data-slot-index="4"], .slot[data-slot-index="5"], .slot[data-slot-index="6"] { display: block; }
+  .slot[data-slot-index="3"]:not(:last-child) { justify-self: stretch; text-align: center; }
+  .slot[data-slot-index="3"]:not(:last-child) .value { justify-content: center; }
+}
+@media (hover: hover) and (pointer: fine) { .dragHandle { display: flex; padding: 8px 0; } }
+/* Match the dashboard's compact weather-instrument hierarchy. */
+.header { flex-wrap: wrap; }
+.suffix { color: #a6bbd2; }
+.position { flex: none; color: #7dd3fc; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.customize { border-color: rgb(56 189 248 / .35); color: #bae6fd; background: rgb(14 55 91 / .6); }
+.dialogHeader { padding-bottom: 12px; border-bottom: 1px solid #233950; }
+.dialogHeader h2 { color: #bae6fd; letter-spacing: -.02em; }
+@media (max-width: 767px) {
+  .headerActions { width: 100%; justify-content: space-between; }
+  .slot[data-slot-index="2"] { justify-self: end; text-align: right; }
+  .slot[data-slot-index="2"] .value { justify-content: flex-end; }
+  .value > span:has(svg) { flex: 0 0 20px; width: 20px; height: 20px; }
+  .value > span svg { max-width: 20px; max-height: 20px; }
+}

@@ -1,0 +1,162 @@
+/* Keyboard shortcut sheet. Every value is a --so-* token; no raw colours or sizes in the rules. */
+.backdrop {
+    --so-backdrop: rgba(2, 6, 16, 0.6);
+    --so-sheet: rgba(10, 18, 36, 0.97);
+    --so-line: rgba(148, 163, 184, 0.22);
+    --so-line-soft: rgba(148, 163, 184, 0.12);
+    --so-ink: #e2e8f0;
+    --so-muted: #94a3b8;
+    --so-faint: #8a9bb0;
+    --so-accent: #22d3ee;
+    --so-key-bg: #18264a;
+    --so-radius: 0.75rem;
+    --so-radius-key: 0.25rem;
+    --so-hair: 0.0625rem;
+    --so-pad: 1.25rem;
+    --so-gap: 1rem;
+    --so-gap-row: 0.5rem;
+    --so-col-min: 14rem;
+    --so-sheet-max: 56rem;
+    --so-title-size: 1.0625rem;
+    --so-group-size: 0.75rem;
+    --so-text-size: 0.8125rem;
+    --so-key-size: 0.75rem;
+    --so-key-pad-x: 0.4375rem;
+    --so-key-pad-y: 0.125rem;
+    --so-weight: 600;
+    --so-focus: 0.125rem;
+    --so-close: 2rem;
+    --so-icon: 1rem;
+    --so-z: 600;
+}
+
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--so-z);
+    display: grid;
+    place-items: center;
+    padding: var(--so-pad);
+    background: var(--so-backdrop);
+}
+
+.sheet {
+    width: min(100%, var(--so-sheet-max));
+    max-height: 100%;
+    overflow: auto;
+    padding: var(--so-pad);
+    border: var(--so-hair) solid var(--so-line);
+    border-radius: var(--so-radius);
+    background: var(--so-sheet);
+    color: var(--so-ink);
+    font-size: var(--so-text-size);
+}
+
+.sheet:focus-visible,
+.close:focus-visible {
+    outline: var(--so-focus) solid var(--so-accent);
+    outline-offset: var(--so-focus);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--so-gap);
+    margin-bottom: var(--so-gap);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--so-title-size);
+    font-weight: var(--so-weight);
+}
+
+.close {
+    display: grid;
+    place-items: center;
+    width: var(--so-close);
+    height: var(--so-close);
+    padding: 0;
+    border: var(--so-hair) solid var(--so-line);
+    border-radius: var(--so-radius-key);
+    background: transparent;
+    color: var(--so-muted);
+    cursor: pointer;
+}
+
+.close svg {
+    width: var(--so-icon);
+    height: var(--so-icon);
+}
+
+.groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--so-col-min), 1fr));
+    gap: var(--so-gap);
+}
+
+.group {
+    min-width: 0;
+}
+
+.groupTitle {
+    margin: 0 0 var(--so-gap-row);
+    padding-bottom: var(--so-gap-row);
+    border-bottom: var(--so-hair) solid var(--so-line-soft);
+    color: var(--so-muted);
+    font-size: var(--so-group-size);
+    font-weight: var(--so-weight);
+}
+
+.rows {
+    display: grid;
+    gap: var(--so-gap-row);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--so-gap-row);
+}
+
+.label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--so-gap-row);
+    min-width: 0;
+}
+
+.reason {
+    color: var(--so-faint);
+    font-size: var(--so-group-size);
+}
+
+.row[data-unavailable='true'] .label {
+    color: var(--so-faint);
+}
+
+.keys {
+    display: inline-flex;
+    flex: none;
+    gap: var(--so-gap-row);
+}
+
+.key {
+    min-width: var(--so-close);
+    padding: var(--so-key-pad-y) var(--so-key-pad-x);
+    border: var(--so-hair) solid var(--so-line);
+    border-bottom-width: var(--so-hair);
+    border-radius: var(--so-radius-key);
+    background: var(--so-key-bg);
+    color: var(--so-ink);
+    font: inherit;
+    font-size: var(--so-key-size);
+    font-weight: var(--so-weight);
+    text-align: center;
+}
