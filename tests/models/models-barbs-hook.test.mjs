@@ -55,7 +55,7 @@ function harness() {
         getSource: id => sources.get(id) ?? (sources.set(id, { setData() {} }), sources.get(id)),
         getCanvas: () => ({ clientWidth: 0, clientHeight: 0 }), unproject: () => ({ lng: 0, lat: 0 }),
     };
-    const layer = { hasPendingFrame: false, shownFrame: 'f', readoutPending: false, sample: () => null };
+    const layer = { hasPendingFrame: false, shownFrame: 'f', readoutPending: false, sampler: () => () => null };
     const layerRef = { current: layer };
     return {
         timers, idle, layer,

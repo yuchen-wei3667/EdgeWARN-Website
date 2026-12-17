@@ -21,17 +21,33 @@ export const readsNearest = (def: ModelFieldDef): boolean => def.kind === 'categ
 export function sampleModelTiles(
     proj: GridProjection, tiles: readonly SampleableTile[], lng: number, lat: number, nearest: boolean, factors: readonly number[],
 ): number[] | null {
+    return modelTileSampler(proj, tiles, nearest, factors)(lng, lat);
+}
+
+/**
+ * `sampleModelTiles` for many points over one set of tiles: the tiles are ordered and viewed once, here, rather than
+ * at every point (wind barbs sample a few hundred).
+ */
+export function modelTileSampler(
+    proj: GridProjection, tiles: readonly SampleableTile[], nearest: boolean, factors: readonly number[],
+): (lng: number, lat: number) => number[] | null {
+    const ordered = tiles.filter((t) => t.data).sort((a, b) => a.key.level - b.key.level)
+        .map((tile) => ({ tile, data: new Uint16Array(tile.data!) }));
+    return (lng, lat) => sampleOrdered(proj, ordered, lng, lat, nearest, factors);
+}
+
+function sampleOrdered(
+    proj: GridProjection, ordered: ReadonlyArray<{ tile: SampleableTile; data: Uint16Array }>, lng: number, lat: number, nearest: boolean, factors: readonly number[],
+): number[] | null {
     const [i, j] = proj.forward(lat, lng);
     if (!(i >= -0.5 && j >= -0.5 && i <= proj.nx - 0.5 && j <= proj.ny - 0.5)) return null;
-    const ordered = [...tiles].filter((t) => t.data).sort((a, b) => a.key.level - b.key.level);
-    for (const tile of ordered) {
+    for (const { tile, data } of ordered) {
         const f = factors[tile.key.level];
         const cx = (i - (f - 1) / 2) / f - tile.key.tx * MODEL_TILE_SIZE;
         const cy = (j - (f - 1) / 2) / f - tile.key.ty * MODEL_TILE_SIZE;
         const w = tile.width - 2 * MODEL_TILE_HALO;
         const h = tile.height - 2 * MODEL_TILE_HALO;
         if (cx < -0.5 || cy < -0.5 || cx >= w - 0.5 || cy >= h - 0.5) continue;
-        const data = new Uint16Array(tile.data!);
         const at = (x: number, y: number, c: number) => {
             const xx = Math.min(Math.max(x + MODEL_TILE_HALO, 0), tile.width - 1);
             const yy = Math.min(Math.max(y + MODEL_TILE_HALO, 0), tile.height - 1);

@@ -11,12 +11,12 @@ import type { ModelGrid } from '@edgewarn/web-utils/grib2';
 import { projectionFor, type GridProjection } from '@edgewarn/web-utils/models';
 import { modelFrameId, type ModelTileKey } from '@/utils/models/protocol';
 import { levelLayout, tileTexels } from '@edgewarn/web-utils/models';
-import { chooseModelLevel, type ViewBounds } from '../layers/models/modelGeometry';
+import { chooseModelLevel, finerRectsByTile, type ViewBounds } from '../layers/models/modelGeometry';
 import { movingGridKey, planModelTiles } from '../layers/models/frameGrid';
 import { ModelGpuTileStore } from '../layers/models/ModelGpuTileStore';
 import type { ModelResolvedColormap } from '../layers/models/modelColormap';
 import { MODEL_COLORMAP_TEXTURE_SIZE } from '../layers/models/modelColormap';
-import { readsNearest, sampleModelTiles } from '../layers/models/modelSampling';
+import { modelTileSampler, readsNearest } from '../layers/models/modelSampling';
 import { lookAheadPriority, MODEL_PRIORITY } from '../layers/models/ModelTilePipeline';
 import type { ModelFrameRef, ModelPipelineTile, ModelSubscription, ModelTilePipeline } from '../layers/models/ModelTilePipeline';
 import {
@@ -232,7 +232,7 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
     /** The segmented colormap compiled into the program (its thresholds live in the shader), or null for the texture path. */
     private programColormap: Colormap | null = null;
     private coverSignature = '';
-    private finerByLevel: ReadonlyMap<number, Float32Array> = new Map();
+    private finerByTile: ReadonlyMap<string, Float32Array> = new Map();
 
     private readonly store = new ModelGpuTileStore<WebGLTexture>();
     /** Grid of the dataset being requested (the target frame's), for planning tiles... */
@@ -381,7 +381,7 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         // A flat map shows the world more than once when the view crosses the antimeridian: draw each copy in view.
         const shifts = p.projectionTransition > 0 ? [0] : this.worldCopiesInView();
         for (const { tile, texture } of records) {
-            const skip = finerRects.get(tile.key.level);
+            const skip = finerRects.get(tileId(tile.key));
             const quads = skip ? this.coverQuadsFor(gl, tile.key, drawCtx, skip) : this.quadsFor(gl, tile.key, drawCtx);
             if (!quads.length) continue;
             const layout = levelLayout(tile.key.level, grid.nx, grid.ny, factors);
@@ -503,11 +503,16 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
 
     /** Values (one per channel, stored units) under a lng/lat in the shown hour, from resident CPU copies. */
     sample(lng: number, lat: number): number[] | null {
+        return this.sampler()?.(lng, lat) ?? null;
+    }
+
+    /** `sample` for many points of the shown hour (wind barbs): the resident tiles are gathered once, not per point. */
+    sampler(): ((lng: number, lat: number) => number[] | null) | null {
         if (!this.shown || (this.options.strictFrames && this.shown !== this.targetFrame)) return null;
         const tiles = this.pipeline.tilesOf(this.shown);
         this.requestReadoutData(tiles);
         const { proj, factors } = frameContext(this.drawCtx, tiles[0]?.grid);
-        return sampleModelTiles(proj, tiles, lng, lat, readsNearest(this.drawField), factors);
+        return modelTileSampler(proj, tiles, readsNearest(this.drawField), factors);
     }
 
     /**
@@ -756,27 +761,16 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
     }
 
     /**
-     * For each level on screen, the whole-cell rectangles [i0, i1) x [j0, j1) of the resident tiles finer than it,
-     * flat for the shader. Worked out again only when the set of tiles or the grid changes.
+     * For each tile on screen (by `tileId`), the resident finer tiles over its own cells, flat for the shader
+     * (`finerRectsByTile`). Worked out again only when the set of tiles or the grid changes.
      */
-    private finerRects(keys: readonly ModelTileKey[]): ReadonlyMap<number, Float32Array> {
+    private finerRects(keys: readonly ModelTileKey[]): ReadonlyMap<string, Float32Array> {
         const { model, grid, factors } = this.drawCtx;
         const signature = `${model}#${keys.map(tileId).join('|')}`;
-        if (signature === this.coverSignature) return this.finerByLevel;
-        const rects = keys.map((key) => {
-            const layout = levelLayout(key.level, grid.nx, grid.ny, factors);
-            const { c0, r0, c1, r1 } = tileTexels(layout, key.tx, key.ty);
-            const f = layout.factor;
-            return { level: key.level, cells: [c0 * f, r0 * f, Math.min(grid.nx, c1 * f), Math.min(grid.ny, r1 * f)] };
-        });
-        const byLevel = new Map<number, Float32Array>();
-        for (const level of new Set(keys.map((key) => key.level))) {
-            const finer = rects.filter((rect) => rect.level < level).slice(0, MODEL_MAX_SKIP_RECTS);
-            if (finer.length > 0) byLevel.set(level, new Float32Array(finer.flatMap((rect) => rect.cells)));
-        }
+        if (signature === this.coverSignature) return this.finerByTile;
         this.coverSignature = signature;
-        this.finerByLevel = byLevel;
-        return byLevel;
+        this.finerByTile = finerRectsByTile(keys, grid, factors, MODEL_MAX_SKIP_RECTS);
+        return this.finerByTile;
     }
 
     private quadsFor(gl: WebGL2RenderingContext, key: ModelTileKey, ctx: GridContext): QuadMesh[] {
