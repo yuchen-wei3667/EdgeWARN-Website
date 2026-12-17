@@ -25,12 +25,27 @@ export function upstreamBase(name: keyof typeof DEFAULT_UPSTREAMS): string {
     return (process.env[name] ?? DEFAULT_UPSTREAMS[name]).replace(/\/$/, '');
 }
 
+/** Values of `EDGEWARN_API_UPSTREAM` that run the site without EdgeWARN Core. */
+const CORE_OFF_VALUES = new Set(['', 'off', 'none', 'disabled', 'false']);
+
+/**
+ * Where EdgeWARN Core is, as the operator set it up. `base` is null when they turned Core off. `configured` is
+ * false when they never set `EDGEWARN_API_UPSTREAM` (the default address is only a guess) or turned it off, so a
+ * failure there reads as "not configured" rather than "unreachable".
+ */
+export function coreUpstream(): { base: string | null; configured: boolean } {
+    const raw = process.env.EDGEWARN_API_UPSTREAM;
+    if (raw === undefined) return { base: upstreamBase('EDGEWARN_API_UPSTREAM'), configured: false };
+    if (CORE_OFF_VALUES.has(raw.trim().toLowerCase())) return { base: null, configured: false };
+    return { base: upstreamBase('EDGEWARN_API_UPSTREAM'), configured: true };
+}
+
 /**
  * Forward `request` to `upstream` + `path` (with the request's query) and return the upstream's answer. The caller's
  * headers go along as the old rewrite sent them: these upstreams are the operator's own, and Umami needs the
- * user agent and forwarded address. An unreachable upstream answers 502.
+ * user agent and forwarded address. An unreachable upstream answers 502, with `failureHeaders` if given.
  */
-export async function forwardTo(request: Request, upstream: string, path: string): Promise<Response> {
+export async function forwardTo(request: Request, upstream: string, path: string, failureHeaders?: HeadersInit): Promise<Response> {
     const target = `${upstream}${path}${new URL(request.url).search}`;
     const headers = new Headers(request.headers);
     for (const name of REQUEST_HEADERS_DROPPED) headers.delete(name);
@@ -47,7 +62,7 @@ export async function forwardTo(request: Request, upstream: string, path: string
             signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
         });
     } catch {
-        return new Response('Upstream unavailable', { status: 502 });
+        return new Response('Upstream unavailable', { status: 502, headers: failureHeaders });
     }
 
     const out = new Headers(response.headers);
