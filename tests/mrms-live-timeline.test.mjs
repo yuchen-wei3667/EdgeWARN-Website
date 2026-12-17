@@ -3,18 +3,20 @@ import assert from 'node:assert/strict';
 import { timestampToMs } from '@edgewarn/web-utils/time';
 import {
     MRMS_LIVE_CLOCK_PRODUCT,
-    MRMS_LIVE_WINDOW_MS,
-    fetchMrmsLiveFrames,
-    refreshMrmsLiveFrames,
-    trimToLiveWindow,
+    fetchMrmsLiveFrames as fetchProductLiveFrames,
+    refreshMrmsLiveFrames as refreshProductLiveFrames,
 } from '../src/components/Map/layers/mrms/mrmsLiveTimeline.ts';
+import { LIVE_WINDOW_MS as MRMS_LIVE_WINDOW_MS, trimToLiveWindow } from '../src/components/Map/layers/liveWindow.ts';
 import { fetchMrmsTimelineFor } from '../src/components/Map/layers/mrms/mrmsSource.ts';
 import { keyFor, makeS3, makeTimestamps } from './fixtures/mrms/s3-sim.mjs';
 
-// Without EdgeWARN Core the interactive map's live timeline is the last 6 hours of MRMS composite scans, the span
-// Core keeps its own frames for. These run the real listing code against a simulated NOAA bucket.
+// Without EdgeWARN Core the interactive map's live timeline is the last 6 hours of the shown product's scans (here
+// the default, MRMS composite reflectivity), the span Core keeps its own frames for. These run the real listing code
+// against a simulated NOAA bucket.
 
 const CLOCK = MRMS_LIVE_CLOCK_PRODUCT;
+const fetchMrmsLiveFrames = (now, opts, product = CLOCK) => fetchProductLiveFrames(product, now, opts);
+const refreshMrmsLiveFrames = (existing, now, opts, product = CLOCK) => refreshProductLiveFrames(product, existing, now, opts);
 const HOUR = 3_600_000;
 const span = (frames) => timestampToMs(frames.at(-1)) - timestampToMs(frames[0]);
 

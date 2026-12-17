@@ -37,8 +37,9 @@ npm run dev                  # http://localhost:3000
 
 The map, models, soundings and dashboard work without EdgeWARN Core; storm cells, StormProb and EdgeWARN alert
 snapshots need it. Run Core locally on port 5000, or point `EDGEWARN_API_UPSTREAM` at one. Without Core the
-interactive map builds its own live timeline from the last 6 hours of MRMS composite scans (the span Core keeps),
-shows NWS warnings from IEM's archive, and says whether Core is not configured or unreachable.
+interactive map builds its own live timeline from the last 6 hours of scans of the product it shows (the span Core
+keeps): the MRMS product, else the GOES product in its sector, else MRMS composite reflectivity. It shows NWS warnings
+from IEM's archive and says whether Core is not configured or unreachable.
 
 For production:
 

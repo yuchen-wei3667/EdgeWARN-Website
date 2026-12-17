@@ -1,5 +1,6 @@
 import type { ArchiveSpan } from '@/components/Map/archive/archiveModel';
 import type { CoreAvailability } from '@/utils/api/coreStatus';
+import type { LiveClock } from '@/components/Map/layers/liveClock';
 
 // Colormap types for weather product visualization
 export interface ColormapThreshold {
@@ -53,10 +54,15 @@ export interface UseMapConnectionReturn {
     error: string | null;
     /** Why the map runs without EdgeWARN Core, while it does (`standalone`); null otherwise. */
     coreAvailability: CoreAvailability | null;
-    /** The step of loading the live frames under way: asking Core, then listing MRMS scans if Core did not answer. */
-    liveLoading: 'core' | 'mrms' | null;
-    /** The newest live frames, from Core or, without it, from the latest MRMS scans. */
+    /**
+     * The step of loading the live frames under way: asking Core, then listing the NOAA scans of the product on the
+     * map if Core did not answer.
+     */
+    liveLoading: 'core' | 'noaa' | null;
+    /** The newest live frames, from Core or, without it, from the latest scans of the product on the map. */
     fetchLiveFrames: () => Promise<string[]>;
+    /** Without Core, whose scans are the frames: the MRMS or GOES product on the map (`liveClockFor`). */
+    setLiveClock: (clock: LiveClock) => void;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- importing the API class here would make a circular import.
     apiRef: React.MutableRefObject<any>;

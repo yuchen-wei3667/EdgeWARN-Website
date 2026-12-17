@@ -5,7 +5,6 @@ import type { LayerState } from '@/types';
 import type { AppSettings } from '@/hooks/useSettings';
 import { debugLog } from '@/utils/helpers/debug';
 import { parseTimestampUTC } from '@edgewarn/web-utils/time';
-import { fillTimelineGaps } from '@/utils/helpers/timelineGaps';
 import { fetchMrmsTimelineFor, isMrmsProduct, MRMS_UNAVAILABLE_REASON } from '../layers/mrms/mrmsSource';
 import { nextPlaybackIndex } from '../ui/mobile/timeline';
 import { fetchGoesBandTimelineFor, GOES_UNAVAILABLE_REASON, isGoesS3Product } from '../layers/goes/goesSource';
@@ -21,8 +20,8 @@ const PLAYBACK_SPEEDUP = 5;
 
 interface UseMapTimelineControlsProps {
     /**
-     * The newest live frames: EdgeWARN Core's list, or the latest MRMS scans when the map runs without Core.
-     * Asked every 30 s while live.
+     * The newest live frames, ready for the timeline: EdgeWARN Core's list with its gaps filled, or the latest scans
+     * of the product on the map when it runs without Core. Asked every 30 s while live.
      */
     fetchLiveFrames?: () => Promise<string[]>;
     isConnected: boolean;
@@ -156,8 +155,8 @@ export function useMapTimelineControls({
             try {
                 const latestTimestamps = await fetchLiveFrames();
                 if (latestTimestamps.length > 0) {
-                    // Gaps in the live cadence are filled so MRMS and GOES still play through them.
-                    const sortedLatest = fillTimelineGaps(latestTimestamps);
+                    // Already the timeline's frames: Core's with their gaps filled, or the shown product's own scans.
+                    const sortedLatest = [...latestTimestamps].sort();
                     const sortedPrev = [...edgewarnRef.current].sort();
 
                     const isNew = sortedLatest.length !== sortedPrev.length ||

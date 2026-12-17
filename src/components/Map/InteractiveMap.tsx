@@ -23,6 +23,7 @@ import type { MapUrlArchive } from './url/mapUrlState';
 import { archiveWindow, parseArchiveCenter, type ArchiveSpan } from './archive/archiveModel';
 import { archiveLayerView } from './archive/liveOnly';
 import { coreOffLayerView } from './layers/coreOnly';
+import { liveClockFor } from './layers/liveClock';
 import { activeStepList, runCycle } from '@edgewarn/web-utils/models';
 import { msToTimestamp, timestampToMs } from '@edgewarn/web-utils/time';
 import {
@@ -131,6 +132,7 @@ export default function InteractiveMap() {
         coreAvailability,
         liveLoading,
         fetchLiveFrames,
+        setLiveClock,
         apiRef,
         timestamps,
         setTimestamps,
@@ -151,8 +153,8 @@ export default function InteractiveMap() {
         exitArchive,
     } = useMapContext();
     const colormaps = useColorTableColormaps(bundledColormaps);
-    // Without EdgeWARN Core the map runs on the latest MRMS scans (`standalone`); in archive mode every archived
-    // source is read straight from NOAA and IEM. The bar plays in both.
+    // Without EdgeWARN Core the map runs on the latest scans of the product it shows (`standalone`); in archive mode
+    // every archived source is read straight from NOAA and IEM. The bar plays in both.
     const standalone = connectionStatus === 'standalone';
     const timelineOnline = isConnected || archive !== null || standalone;
     // EdgeWARN's own data (storm cells, its alert feed) is live only.
@@ -165,6 +167,9 @@ export default function InteractiveMap() {
         () => (archive ? archiveLayerView(layers) : standalone ? coreOffLayerView(layers) : layers),
         [archive, standalone, layers],
     );
+    // Without Core the frames are the scans of the MRMS or GOES product on the map, so it has a scan at every frame.
+    const liveClock = useMemo(() => liveClockFor(activeLayers, layers.goesSector), [activeLayers, layers.goesSector]);
+    useEffect(() => { setLiveClock(liveClock); }, [liveClock, setLiveClock]);
     // Radar mode: a NEXRAD station is open, MRMS radar is off, and the bar counts volumes instead of 2-minute slots.
     const radarMode = layers.radarSource === 'nexrad';
     const nexradBudget = useMemo(() => nexradBudgetsForDevice(), []);

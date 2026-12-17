@@ -15,12 +15,13 @@ import { debugLog } from '@/utils/helpers/debug';
 import { fetchMrmsTimelineNear, isMrmsProduct, MRMS_UNAVAILABLE_REASON, MRMS_UNSUPPORTED_REASON } from './mrms/mrmsSource';
 import { isMrmsPipelineSupported } from './mrms/mrmsPipelineSingleton';
 import { GOES_PRODUCTS, GOES_RGB_PRODUCTS, DEFAULT_GOES_SECTOR, goesFrameKey } from '@edgewarn/web-utils/goes';
-import { fetchGoesBandTimelineNear, isGoesS3Product } from './goes/goesSource';
+import { fetchGoesBandTimelineNear, GOES_UNAVAILABLE_REASON, isGoesS3Product } from './goes/goesSource';
 import { MRMS_PRODUCTS } from '@edgewarn/web-utils/mrms';
 import { parseTimestampUTC } from '@edgewarn/web-utils/time';
 import { fillTimelineGaps } from '@/utils/helpers/timelineGaps';
 import { archiveTimestamps, type ArchiveSpan } from '../archive/archiveModel';
-import { fetchMrmsLiveFrames, refreshMrmsLiveFrames } from './mrms/mrmsLiveTimeline';
+import { DEFAULT_LIVE_CLOCK, fetchLiveClockFrames, liveClockKey, refreshLiveClockFrames, type LiveClock } from './liveClock';
+import { nearestIndexByTime } from '../ui/timeline/timelineModel';
 import { CORE_AVAILABILITY_TEXT, probeCoreAvailability, withTimeout, type CoreAvailability } from '@/utils/api/coreStatus';
 
 const DEFAULT_UNIFIED_API_URL = DEFAULT_API_BASE_URL;
@@ -43,13 +44,13 @@ function routeUsesUnifiedApi(pathname: string): boolean {
     return pathname === '/' || pathname === '/interactive-map';
 }
 
-/** The interactive map draws the latest MRMS scans on its own when EdgeWARN Core cannot give it frames. */
+/** The interactive map draws the latest NOAA scans on its own when EdgeWARN Core cannot give it frames. */
 function routeRunsWithoutCore(pathname: string): boolean {
     return pathname === '/interactive-map';
 }
 
-/** Where the live timeline's frames come from. */
-type LiveSource = 'core' | 'mrms';
+/** Where the live timeline's frames come from: Core's list, or the scans of the product on the map (`liveClock.ts`). */
+type LiveSource = 'core' | 'noaa';
 
 
 export function useMapConnection(): UseMapConnectionReturn {
@@ -68,8 +69,10 @@ export function useMapConnection(): UseMapConnectionReturn {
     const [coreAvailability, setCoreAvailability] = useState<CoreAvailability | null>(null);
     const [liveLoading, setLiveLoading] = useState<UseMapConnectionReturn['liveLoading']>(null);
     const liveSourceRef = useRef<LiveSource | null>(null);
-    // The MRMS scans the timeline was last built from, so a refresh lists only newer ones.
-    const mrmsFramesRef = useRef<string[]>([]);
+    // Without Core: the product whose scans are the frames, and the scans the timeline was last built from, so a
+    // refresh lists only newer ones.
+    const liveClockRef = useRef<LiveClock>(DEFAULT_LIVE_CLOCK);
+    const liveFramesRef = useRef<string[]>([]);
 
     // API refs
     const apiRef = useRef<EdgeWARNAPI | null>(null);
@@ -83,6 +86,9 @@ export function useMapConnection(): UseMapConnectionReturn {
 
     // Current state
     const [currentIndex, setCurrentIndex] = useState(0);
+    // Read when the clock product changes, to keep the cursor's moment on the new frames.
+    const timelineRef = useRef({ timestamps, currentIndex });
+    useEffect(() => { timelineRef.current = { timestamps, currentIndex }; }, [timestamps, currentIndex]);
 
     // Flash state
     const [isFlashing, setIsFlashing] = useState(false);
@@ -135,27 +141,70 @@ export function useMapConnection(): UseMapConnectionReturn {
             .catch((e) => console.warn('Archive catalog failed', e));
     }, [loadCatalog]);
 
-    /** The newest live frames, from whichever source the map is running on. Polled every 30 s. */
+    /**
+     * The last 6 hours of the clock product's scans. If the product changes while they are listed, the new one is
+     * listed instead, so the frames returned are always the current clock's.
+     */
+    const loadClockFrames = useCallback(async (): Promise<string[]> => {
+        for (;;) {
+            const clock = liveClockRef.current;
+            const frames = await fetchLiveClockFrames(clock, new Date());
+            if (liveClockRef.current === clock) {
+                // `setLiveClock` swaps the clock only for one with other scans, so the same object is the same scans.
+                liveFramesRef.current = frames;
+                return frames;
+            }
+        }
+    }, []);
+
+    /**
+     * The newest live frames, from whichever source the map is running on. Polled every 30 s. Core's frames have
+     * their gaps filled so MRMS and GOES still play through them; without Core the frames are the product's own scans.
+     */
     const fetchLiveFrames = useCallback(async (): Promise<string[]> => {
-        if (liveSourceRef.current === 'mrms') {
-            const frames = await refreshMrmsLiveFrames(mrmsFramesRef.current, new Date());
-            mrmsFramesRef.current = frames;
+        if (liveSourceRef.current === 'noaa') {
+            const clock = liveClockRef.current;
+            const frames = await refreshLiveClockFrames(clock, liveFramesRef.current, new Date());
+            // The product changed during the refresh: its own frames are being listed, so these are dropped.
+            if (liveClockRef.current !== clock) return liveFramesRef.current;
+            liveFramesRef.current = frames;
             return frames;
         }
-        return apiRef.current ? apiRef.current.fetchTimestamps() : [];
+        return apiRef.current ? fillTimelineGaps(await apiRef.current.fetchTimestamps()) : [];
     }, []);
+
+    /**
+     * Without Core, the frames follow the product on the map: an MRMS product, else a GOES product in its sector
+     * (`liveClockFor`). A new product lists its own scans and the cursor keeps its moment, or stays on the newest frame.
+     */
+    const setLiveClock = useCallback((clock: LiveClock) => {
+        if (liveClockKey(clock) === liveClockKey(liveClockRef.current)) return;
+        liveClockRef.current = clock;
+        liveFramesRef.current = [];
+        // Before the map runs without Core, `runWithoutCore` lists the current clock itself.
+        if (liveSourceRef.current !== 'noaa' || archiveRef.current) return;
+        void loadClockFrames()
+            .then((frames) => {
+                if (liveSourceRef.current !== 'noaa' || archiveRef.current) return;
+                const { timestamps: shownFrames, currentIndex: shownIndex } = timelineRef.current;
+                const shown = shownIndex < shownFrames.length - 1 ? shownFrames[shownIndex] : null;
+                const kept = shown ? nearestIndexByTime(frames, shown) : -1;
+                setTimestamps(frames);
+                setCurrentIndex(kept >= 0 ? kept : frames.length - 1);
+            })
+            .catch((e) => console.warn('Scans of the product on the map are unavailable', e));
+    }, [loadClockFrames]);
 
     const exitArchive = useCallback(() => {
         archiveRef.current = null;
         setArchive(null);
-        if (liveSourceRef.current === 'mrms') {
+        if (liveSourceRef.current === 'noaa') {
             void fetchLiveFrames()
-                .catch(() => mrmsFramesRef.current)
+                .catch(() => liveFramesRef.current)
                 .then((frames) => {
                     if (archiveRef.current) return;
-                    const ts = fillTimelineGaps(frames);
-                    setTimestamps(ts);
-                    setCurrentIndex(Math.max(0, ts.length - 1));
+                    setTimestamps(frames);
+                    setCurrentIndex(Math.max(0, frames.length - 1));
                 });
             return;
         }
@@ -182,38 +231,38 @@ export function useMapConnection(): UseMapConnectionReturn {
     }, [fetchLiveFrames]);
 
     /**
-     * Run the map on the latest MRMS scans: Core could not give it frames. The layers, colormaps and picker need
-     * nothing from Core; storm cells, StormProb and Core's alert feed stay off until it connects.
+     * Run the map on the latest scans of the product it shows: Core could not give it frames. The layers, colormaps
+     * and picker need nothing from Core; storm cells, StormProb and Core's alert feed stay off until it connects.
      */
     const runWithoutCore = useCallback(async (availability: CoreAvailability) => {
         apiRef.current = null;
-        liveSourceRef.current = 'mrms';
+        liveSourceRef.current = null;
         setCoreAvailability(availability);
         setIsConnected(false);
-        setLiveLoading('mrms');
+        setLiveLoading('noaa');
         try {
             const warnings: string[] = [];
             if (!archiveRef.current) warnings.push(...(await loadCatalog()).warnings);
-            const frames = await fetchMrmsLiveFrames(new Date());
-            mrmsFramesRef.current = frames;
+            const frames = await loadClockFrames();
+            // From here a change of product lists its own scans (`setLiveClock`).
+            liveSourceRef.current = 'noaa';
             if (!archiveRef.current) {
-                const ts = fillTimelineGaps(frames);
-                setTimestamps(ts);
-                setCurrentIndex(ts.length - 1);
+                setTimestamps(frames);
+                setCurrentIndex(frames.length - 1);
                 setDegradedReasons(warnings);
             }
             setError(null);
             setConnectionStatus('standalone');
         } catch (e) {
-            console.warn('MRMS frames are unavailable without EdgeWARN Core', e);
-            liveSourceRef.current = null;
-            mrmsFramesRef.current = [];
-            setError(`${CORE_AVAILABILITY_TEXT[availability]}, and ${MRMS_UNAVAILABLE_REASON}.`);
+            console.warn('NOAA scans are unavailable without EdgeWARN Core', e);
+            liveFramesRef.current = [];
+            const reason = liveClockRef.current.kind === 'goes' ? GOES_UNAVAILABLE_REASON : MRMS_UNAVAILABLE_REASON;
+            setError(`${CORE_AVAILABILITY_TEXT[availability]}, and ${reason}.`);
             setConnectionStatus('offline');
         } finally {
             setLiveLoading(null);
         }
-    }, [loadCatalog]);
+    }, [loadCatalog, loadClockFrames]);
 
     // Connect handler
     const handleConnect = useCallback(async (overrideApiUrl?: string) => {
@@ -425,6 +474,7 @@ export function useMapConnection(): UseMapConnectionReturn {
         coreAvailability,
         liveLoading,
         fetchLiveFrames,
+        setLiveClock,
         apiRef,
         timestamps,
         setTimestamps,
