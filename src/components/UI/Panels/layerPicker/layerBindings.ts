@@ -3,6 +3,7 @@ import type { LayerStateManager } from '@/types/layers';
 import type { LayerFamily, LayerItem } from './buildLayerFamilies';
 import { STORMPROB_COMING_SOON } from '@/config/stormProb';
 import { LIVE_ONLY_FAMILIES, LIVE_ONLY_REASON, LIVE_ONLY_ROWS } from '../../../Map/archive/liveOnly';
+import { CORE_ONLY_REASON, CORE_ONLY_ROWS } from '../../../Map/layers/coreOnly';
 
 export interface OpacityBinding {
     value: number;
@@ -39,6 +40,8 @@ export interface LayerBindingInput {
     radarSource?: 'mrms' | 'nexrad';
     /** Archive mode: the live-only rows are disabled and say why. */
     archive?: boolean;
+    /** The map runs without EdgeWARN Core: the rows that need it are disabled and say why. */
+    coreOff?: boolean;
 }
 
 /** `radar:` rows other than GOES-backed ones are MRMS mosaics. */
@@ -135,6 +138,9 @@ export function toggleBinding(item: LayerItem, input: LayerBindingInput): Toggle
 
     if (input.archive && LIVE_ONLY_ROWS.has(item.id)) {
         return { on: false, toggle: () => {}, disabledReason: LIVE_ONLY_REASON };
+    }
+    if (input.coreOff && CORE_ONLY_ROWS.has(item.id)) {
+        return { on: false, toggle: () => {}, disabledReason: CORE_ONLY_REASON };
     }
     if (item.id.startsWith('radar:')) {
         const product = item.id.slice('radar:'.length);

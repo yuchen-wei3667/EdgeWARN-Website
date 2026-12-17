@@ -2,11 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Wifi, ChevronDown, ChevronRight, Trash2, RefreshCw, AlertTriangle } from 'lucide-react';
 import type { ConnectionStatus } from '@/types';
 import { getSavedEndpoints, removeEndpoint, SavedEndpoint } from '@/utils/api/endpoint-cache';
+import { CORE_AVAILABILITY_TEXT, CORE_FALLBACK_DETAIL, type CoreAvailability } from '@/utils/api/coreStatus';
 
 interface ConnectionSettingsPanelProps {
     currentApiUrl: string;
     isConnected: boolean;
     connectionStatus: ConnectionStatus;
+    /** Why the map runs without EdgeWARN Core (`standalone`), or null. */
+    coreAvailability?: CoreAvailability | null;
     degradedReasons: string[];
     onConnect: (apiUrl: string) => void;
     loading: boolean;
@@ -15,7 +18,7 @@ interface ConnectionSettingsPanelProps {
     bare?: boolean;
 }
 
-type DisplayState = 'connected' | 'degraded' | 'connecting' | 'disconnected';
+type DisplayState = 'connected' | 'degraded' | 'connecting' | 'disconnected' | 'standalone';
 
 function resolveDisplayState(
     connectionStatus: ConnectionStatus,
@@ -23,6 +26,7 @@ function resolveDisplayState(
     loading: boolean,
 ): DisplayState {
     if (loading || connectionStatus === 'connecting') return 'connecting';
+    if (connectionStatus === 'standalone') return 'standalone';
     if (connectionStatus === 'degraded') return 'degraded';
     if (connectionStatus === 'online' || isConnected) return 'connected';
     return 'disconnected';
@@ -53,12 +57,20 @@ const STATUS_META: Record<DisplayState, { label: string; sub: string; dot: strin
         dot: 'bg-slate-500',
         text: 'text-slate-200',
     },
+    // The label is the reason (not configured or unreachable), filled in below.
+    standalone: {
+        label: 'Running without EdgeWARN-Core',
+        sub: CORE_FALLBACK_DETAIL,
+        dot: 'bg-amber-500',
+        text: 'text-slate-200',
+    },
 };
 
 export default function ConnectionSettingsPanel({
     currentApiUrl,
     isConnected,
     connectionStatus,
+    coreAvailability = null,
     degradedReasons,
     onConnect,
     loading,
@@ -97,7 +109,9 @@ export default function ConnectionSettingsPanel({
     };
 
     const displayState = resolveDisplayState(connectionStatus, isConnected, loading);
-    const meta = STATUS_META[displayState];
+    const meta = displayState === 'standalone' && coreAvailability
+        ? { ...STATUS_META.standalone, label: CORE_AVAILABILITY_TEXT[coreAvailability] }
+        : STATUS_META[displayState];
     // Idle means no connection has been attempted yet — "Idle" is more
     // accurate than "Unreachable", which implies a failed probe.
     const subLabel = displayState === 'disconnected' && connectionStatus === 'idle' && !error

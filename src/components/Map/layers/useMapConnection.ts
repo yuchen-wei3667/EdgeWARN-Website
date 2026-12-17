@@ -20,9 +20,13 @@ import { MRMS_PRODUCTS } from '@edgewarn/web-utils/mrms';
 import { parseTimestampUTC } from '@edgewarn/web-utils/time';
 import { fillTimelineGaps } from '@/utils/helpers/timelineGaps';
 import { archiveTimestamps, type ArchiveSpan } from '../archive/archiveModel';
+import { fetchMrmsLiveFrames, refreshMrmsLiveFrames } from './mrms/mrmsLiveTimeline';
+import { CORE_AVAILABILITY_TEXT, probeCoreAvailability, withTimeout, type CoreAvailability } from '@/utils/api/coreStatus';
 
 const DEFAULT_UNIFIED_API_URL = DEFAULT_API_BASE_URL;
 const HEALTH_WARNING = 'The unified API health check is failing. Displayed data may be stale.';
+/** How long the first frame list from EdgeWARN Core may take before the map stops waiting and falls back to MRMS. */
+const CORE_CONNECT_TIMEOUT_MS = 12_000;
 
 function normalizeEndpoint(value: string): string {
     const endpoint = value.trim().replace(/\/$/, '');
@@ -39,6 +43,14 @@ function routeUsesUnifiedApi(pathname: string): boolean {
     return pathname === '/' || pathname === '/interactive-map';
 }
 
+/** The interactive map draws the latest MRMS scans on its own when EdgeWARN Core cannot give it frames. */
+function routeRunsWithoutCore(pathname: string): boolean {
+    return pathname === '/interactive-map';
+}
+
+/** Where the live timeline's frames come from. */
+type LiveSource = 'core' | 'mrms';
+
 
 export function useMapConnection(): UseMapConnectionReturn {
     // URLs - initialize with defaults, will be updated from cache in useEffect
@@ -52,6 +64,12 @@ export function useMapConnection(): UseMapConnectionReturn {
     const [degradedReasons, setDegradedReasons] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // Why the map runs without Core, and which step of loading the live frames is under way.
+    const [coreAvailability, setCoreAvailability] = useState<CoreAvailability | null>(null);
+    const [liveLoading, setLiveLoading] = useState<UseMapConnectionReturn['liveLoading']>(null);
+    const liveSourceRef = useRef<LiveSource | null>(null);
+    // The MRMS scans the timeline was last built from, so a refresh lists only newer ones.
+    const mrmsFramesRef = useRef<string[]>([]);
 
     // API refs
     const apiRef = useRef<EdgeWARNAPI | null>(null);
@@ -117,9 +135,30 @@ export function useMapConnection(): UseMapConnectionReturn {
             .catch((e) => console.warn('Archive catalog failed', e));
     }, [loadCatalog]);
 
+    /** The newest live frames, from whichever source the map is running on. Polled every 30 s. */
+    const fetchLiveFrames = useCallback(async (): Promise<string[]> => {
+        if (liveSourceRef.current === 'mrms') {
+            const frames = await refreshMrmsLiveFrames(mrmsFramesRef.current, new Date());
+            mrmsFramesRef.current = frames;
+            return frames;
+        }
+        return apiRef.current ? apiRef.current.fetchTimestamps() : [];
+    }, []);
+
     const exitArchive = useCallback(() => {
         archiveRef.current = null;
         setArchive(null);
+        if (liveSourceRef.current === 'mrms') {
+            void fetchLiveFrames()
+                .catch(() => mrmsFramesRef.current)
+                .then((frames) => {
+                    if (archiveRef.current) return;
+                    const ts = fillTimelineGaps(frames);
+                    setTimestamps(ts);
+                    setCurrentIndex(Math.max(0, ts.length - 1));
+                });
+            return;
+        }
         const api = apiRef.current;
         // Without EdgeWARN Core the bar is empty until it connects, as it is on a live page.
         if (!api) {
@@ -140,10 +179,41 @@ export function useMapConnection(): UseMapConnectionReturn {
                 setTimestamps([]);
                 setCurrentIndex(0);
             });
-    }, []);
+    }, [fetchLiveFrames]);
 
-
-
+    /**
+     * Run the map on the latest MRMS scans: Core could not give it frames. The layers, colormaps and picker need
+     * nothing from Core; storm cells, StormProb and Core's alert feed stay off until it connects.
+     */
+    const runWithoutCore = useCallback(async (availability: CoreAvailability) => {
+        apiRef.current = null;
+        liveSourceRef.current = 'mrms';
+        setCoreAvailability(availability);
+        setIsConnected(false);
+        setLiveLoading('mrms');
+        try {
+            const warnings: string[] = [];
+            if (!archiveRef.current) warnings.push(...(await loadCatalog()).warnings);
+            const frames = await fetchMrmsLiveFrames(new Date());
+            mrmsFramesRef.current = frames;
+            if (!archiveRef.current) {
+                const ts = fillTimelineGaps(frames);
+                setTimestamps(ts);
+                setCurrentIndex(ts.length - 1);
+                setDegradedReasons(warnings);
+            }
+            setError(null);
+            setConnectionStatus('standalone');
+        } catch (e) {
+            console.warn('MRMS frames are unavailable without EdgeWARN Core', e);
+            liveSourceRef.current = null;
+            mrmsFramesRef.current = [];
+            setError(`${CORE_AVAILABILITY_TEXT[availability]}, and ${MRMS_UNAVAILABLE_REASON}.`);
+            setConnectionStatus('offline');
+        } finally {
+            setLiveLoading(null);
+        }
+    }, [loadCatalog]);
 
     // Connect handler
     const handleConnect = useCallback(async (overrideApiUrl?: string) => {
@@ -162,6 +232,7 @@ export function useMapConnection(): UseMapConnectionReturn {
         setError(null);
         if (!archiveRef.current) setDegradedReasons([]);
         setConnectionStatus('connecting');
+        setLiveLoading('core');
 
         try {
             // Protocol validation
@@ -173,7 +244,9 @@ export function useMapConnection(): UseMapConnectionReturn {
 
             apiRef.current = createEdgeWARNClient(finalApiUrl);
 
-            const ts = fillTimelineGaps(await apiRef.current.fetchTimestamps());
+            const ts = fillTimelineGaps(await withTimeout(apiRef.current.fetchTimestamps(), CORE_CONNECT_TIMEOUT_MS, 'EdgeWARN Core did not answer in time'));
+            liveSourceRef.current = 'core';
+            setCoreAvailability(null);
             // In archive mode the timeline is the archive's; EdgeWARN's list waits until LIVE.
             if (!archiveRef.current) {
                 setTimestamps(ts);
@@ -255,13 +328,21 @@ export function useMapConnection(): UseMapConnectionReturn {
                     message = 'Network error. Please check if the API server is running and accessible.';
                 }
             }
-            setError(message);
             setIsConnected(false);
-            setConnectionStatus('offline');
+            // With the network down, NOAA is out of reach too; the offline listener below takes it from here.
+            if (routeRunsWithoutCore(pathname) && navigator.onLine !== false) {
+                setLiveLoading('core');
+                await runWithoutCore(await probeCoreAvailability(finalApiUrl));
+            } else {
+                liveSourceRef.current = null;
+                setError(message);
+                setConnectionStatus('offline');
+            }
         } finally {
             setLoading(false);
+            setLiveLoading(null);
         }
-    }, [apiUrl, loadCatalog]);
+    }, [apiUrl, loadCatalog, pathname, runWithoutCore]);
 
     // Only routes that consume Core/EWMRS data initialize the unified client.
     useEffect(() => {
@@ -327,7 +408,7 @@ export function useMapConnection(): UseMapConnectionReturn {
         setDegradedReasons(prev => {
             if (active === prev.includes(reason)) return prev;
             const next = active ? [...prev, reason] : prev.filter(r => r !== reason);
-            setConnectionStatus(status => (status === 'offline' || status === 'idle' || status === 'connecting')
+            setConnectionStatus(status => (status === 'offline' || status === 'idle' || status === 'connecting' || status === 'standalone')
                 ? status : (next.length > 0 ? 'degraded' : 'online'));
             return next;
         });
@@ -341,6 +422,9 @@ export function useMapConnection(): UseMapConnectionReturn {
         isAutoConnecting,
         loading,
         error,
+        coreAvailability,
+        liveLoading,
+        fetchLiveFrames,
         apiRef,
         timestamps,
         setTimestamps,

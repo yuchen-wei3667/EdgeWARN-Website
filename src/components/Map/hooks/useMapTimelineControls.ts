@@ -1,8 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { LayerState } from '@/types';
-import type { EdgeWARNAPI } from '@edgewarn/web-utils/net';
 import type { AppSettings } from '@/hooks/useSettings';
 import { debugLog } from '@/utils/helpers/debug';
 import { parseTimestampUTC } from '@edgewarn/web-utils/time';
@@ -21,7 +20,11 @@ const STEP_CHECK_MS = 50;
 const PLAYBACK_SPEEDUP = 5;
 
 interface UseMapTimelineControlsProps {
-    apiRef: MutableRefObject<EdgeWARNAPI | null>;
+    /**
+     * The newest live frames: EdgeWARN Core's list, or the latest MRMS scans when the map runs without Core.
+     * Asked every 30 s while live.
+     */
+    fetchLiveFrames?: () => Promise<string[]>;
     isConnected: boolean;
     /** Observed (EdgeWARN) frames. Forecast hours, when shown, follow them on the timeline. */
     timestamps: string[];
@@ -60,14 +63,14 @@ interface UseMapTimelineControlsProps {
     volumeMode?: boolean;
     /** Timeline frames playback passes over without a dwell (missing volumes). */
     skipIndices?: ReadonlySet<number>;
-    /** Ask EdgeWARN for new frames every 30 s. Off in archive mode, where the timeline is not EdgeWARN's. */
+    /** Ask for new live frames every 30 s. Off in archive mode, where the timeline is not the live one. */
     pollEdgewarn?: boolean;
     /** Archive mode: what N does instead of going to the newest frame (leave the archive). */
     backToLive?: () => void;
 }
 
 export function useMapTimelineControls({
-    apiRef,
+    fetchLiveFrames,
     isConnected,
     timestamps,
     playableCount: playableCountProp,
@@ -134,7 +137,7 @@ export function useMapTimelineControls({
     useEffect(() => { setServiceWarningRef.current = setServiceWarning; }, [setServiceWarning]);
 
     useEffect(() => {
-        if (!pollEdgewarn || !isConnected || !apiRef.current) return;
+        if (!pollEdgewarn || !isConnected || !fetchLiveFrames) return;
 
         const interval = setInterval(async () => {
             // Skip this tick if the previous refresh hasn't finished — otherwise
@@ -151,9 +154,9 @@ export function useMapTimelineControls({
             let hasGlobalUpdate = false;
 
             try {
-                const latestTimestamps = await apiRef.current?.fetchTimestamps();
-                if (latestTimestamps && latestTimestamps.length > 0) {
-                    // Gaps in EdgeWARN's cadence are filled so MRMS and GOES still play through them.
+                const latestTimestamps = await fetchLiveFrames();
+                if (latestTimestamps.length > 0) {
+                    // Gaps in the live cadence are filled so MRMS and GOES still play through them.
                     const sortedLatest = fillTimelineGaps(latestTimestamps);
                     const sortedPrev = [...edgewarnRef.current].sort();
 
@@ -161,7 +164,7 @@ export function useMapTimelineControls({
                         sortedLatest[sortedLatest.length - 1] !== sortedPrev[sortedPrev.length - 1];
 
                     if (isNew) {
-                        debugLog('Timeline', 'New EdgeWARN timestamps detected:', sortedLatest[sortedLatest.length - 1]);
+                        debugLog('Timeline', 'New live frames detected:', sortedLatest[sortedLatest.length - 1]);
                         // Keep the cursor on the same time when old frames drop off the front of the list.
                         const shownTs = timestampsRef.current[currentIndexRef.current];
                         const kept = shownTs && !volumeModeRef.current ? sortedLatest.indexOf(shownTs) : -1;
@@ -176,7 +179,7 @@ export function useMapTimelineControls({
             } catch (err) {
                 const errorMessage = (err as Error).message;
                 if (!errorMessage.includes('Failed to fetch') && !errorMessage.includes('Failed to connect')) {
-                    console.warn('Auto-refresh EdgeWARN failed:', errorMessage);
+                    console.warn('Auto-refresh of live frames failed:', errorMessage);
                 }
             }
 
@@ -193,7 +196,7 @@ export function useMapTimelineControls({
 
         return () => clearInterval(interval);
     }, [
-        apiRef,
+        fetchLiveFrames,
         isConnected,
         setCurrentIndex,
         setIsFlashing,

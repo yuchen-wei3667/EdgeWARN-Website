@@ -37,6 +37,7 @@ import AlertListPanel from '../UI/Panels/AlertListPanel';
 import ConnectionSettingsPanel from '../UI/Panels/ConnectionSettingsPanel';
 import { AlertTriangle, CloudSun, Layers, LoaderCircle, Wifi } from 'lucide-react';
 import { isMrmsProduct } from './layers/mrms/mrmsSource';
+import { CORE_AVAILABILITY_TEXT, type CoreAvailability } from '@/utils/api/coreStatus';
 import { MobileMapChrome } from './ui/mobile/MobileMapChrome';
 import { MapSheet, type SheetPanel } from './ui/mobile/MapSheet';
 import { PhoneLayerPicker } from './ui/mobile/PhoneLayerPicker';
@@ -111,6 +112,10 @@ interface MapLayoutProps {
     degradedReasons: string[];
     loading: boolean;
     error: string | null;
+    /** Why the map runs without EdgeWARN Core, or null while Core is connected or still being asked. */
+    coreAvailability: CoreAvailability | null;
+    /** The step of loading the live frames under way: asking Core, then listing MRMS scans if Core did not answer. */
+    liveLoading: 'core' | 'mrms' | null;
     /** A short note on the timeline bar, such as where a field switch moved the cursor. */
     cursorNotice?: string | null;
     handleConnect: (overrideApiUrl?: string) => Promise<void>;
@@ -220,6 +225,8 @@ export function MapLayout({
     degradedReasons,
     loading,
     error,
+    coreAvailability,
+    liveLoading,
     cursorNotice = null,
     handleConnect,
     products,
@@ -359,10 +366,18 @@ export function MapLayout({
     if (!radarDrawn && radarLamps.some((lamp) => lamp.ready)) setRadarDrawn(true);
     const radarLoading = isConnected && !radarDrawn && radarLamps.length > 0;
 
+    // Without EdgeWARN Core the map says so for as long as it runs on MRMS alone, and each step of getting the live
+    // frames has its own message until the first frames are in.
+    const coreNotice = connectionStatus === 'standalone' && coreAvailability ? CORE_AVAILABILITY_TEXT[coreAvailability] : null;
+    const liveLoadingText = liveLoading === 'core' ? 'Connecting to EdgeWARN-Core…'
+        : liveLoading === 'mrms' ? `${coreAvailability ? `${CORE_AVAILABILITY_TEXT[coreAvailability]}. ` : ''}Loading the latest MRMS scans…`
+            : null;
+
     // One status line on phones. Offline comes first, since it explains a still map; then loading,
     // then the run shown in a forecast hour, as a sentence in local time.
     const validMs = inForecast ? timestampToMs(timestamps[currentIndex] ?? '') : null;
-    const phoneStatus: StatusMessage | null = !isConnected && !loading
+    const phoneStatus: StatusMessage | null = liveLoadingText ? { text: liveLoadingText, busy: true }
+        : !isConnected && !loading
         ? {
             text: "Can't reach EdgeWARN. Radar and alerts are paused.",
             tone: 'error',
@@ -376,6 +391,7 @@ export function MapLayout({
                     : modelMessage ? { text: modelMessage, busy: modelStatus.phase === 'loading' }
                         : inForecast && modelFrame && validMs !== null
                             ? { text: `${modelDataset.shortLabel} ${String(runCycle(modelFrame.initMs)).padStart(2, '0')}z forecast, valid ${localValidTime(validMs)}` }
+                            : coreNotice ? { text: `${coreNotice}. Showing MRMS only.` }
                             : null;
 
     const modelsPanel = (layout: 'window' | 'phone') => (
@@ -422,6 +438,7 @@ export function MapLayout({
                     memory={layerMemory}
                     onOpenModels={() => windows.open('models')}
                     archive={archive !== null}
+                    coreOff={coreNotice !== null}
                 />
             ),
         },
@@ -483,6 +500,7 @@ export function MapLayout({
                     currentApiUrl={apiUrl}
                     isConnected={isConnected}
                     connectionStatus={connectionStatus}
+                    coreAvailability={coreAvailability}
                     degradedReasons={degradedReasons}
                     onConnect={handleConnect}
                     loading={loading}
@@ -570,7 +588,7 @@ export function MapLayout({
                     {!isPhone && (
                         <>
                         <div
-                            className={`absolute top-16 left-1/2 -translate-x-1/2 z-[500] pointer-events-none transition duration-200 ease-out motion-reduce:translate-y-0 ${anyAlertsLoading ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
+                            className={`absolute top-16 left-1/2 -translate-x-1/2 z-[500] pointer-events-none transition duration-200 ease-out motion-reduce:translate-y-0 ${anyAlertsLoading && !liveLoadingText ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
                                 }`}
                         >
                             <div className="ew-map-loading-pill">
@@ -582,7 +600,16 @@ export function MapLayout({
                             </div>
                         </div>
 
-                        {radarLoading && !anyAlertsLoading && (
+                        {liveLoadingText && (
+                            <div className="absolute top-16 left-1/2 -translate-x-1/2 z-[500] pointer-events-none" role="status">
+                                <div className="ew-map-loading-pill">
+                                    <LoaderCircle className="animate-spin motion-reduce:animate-none h-4 w-4 text-cyan-400" aria-hidden="true" />
+                                    <span className="ew-map-loading-pill__label">{liveLoadingText}</span>
+                                </div>
+                            </div>
+                        )}
+
+                        {radarLoading && !anyAlertsLoading && !liveLoadingText && (
                             <div className="absolute top-16 left-1/2 -translate-x-1/2 z-[500] pointer-events-none" role="status">
                                 <div className="ew-map-loading-pill">
                                     <LoaderCircle className="animate-spin motion-reduce:animate-none h-4 w-4 text-cyan-400" aria-hidden="true" />
@@ -635,6 +662,7 @@ export function MapLayout({
                             isConnected={isConnected}
                             isFlashing={isFlashing}
                             map={mapInstance}
+                            coreNotice={coreNotice}
                         />
                     )}
 
@@ -739,6 +767,7 @@ export function MapLayout({
                                             memory={layerMemory}
                                             onOpenModels={() => onMobilePanelChange('models')}
                                             archive={archive !== null}
+                                            coreOff={coreNotice !== null}
                                         />
                                     )}
                                     {mobilePanel === 'models' && modelsPanel('phone')}
@@ -797,7 +826,8 @@ export function MapLayout({
                                 connected: isConnected,
                                 modelLabel: modelDataset.shortLabel,
                                 stationId: nexradStation?.siteId ?? null,
-                                alertsSnapshot: alertHistoricalTimestamp,
+                                // Without Core every alert follows the frame (Warning Replay), so a snapshot note says nothing new.
+                                alertsSnapshot: coreNotice ? null : alertHistoricalTimestamp,
                                 archiveHours: archive?.hours ?? null,
                                 archiveLoading,
                             }}

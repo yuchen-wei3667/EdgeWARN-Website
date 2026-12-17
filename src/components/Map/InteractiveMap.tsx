@@ -22,6 +22,7 @@ import { useMapUrlSync } from './url/useMapUrlSync';
 import type { MapUrlArchive } from './url/mapUrlState';
 import { archiveWindow, parseArchiveCenter, type ArchiveSpan } from './archive/archiveModel';
 import { archiveLayerView } from './archive/liveOnly';
+import { coreOffLayerView } from './layers/coreOnly';
 import { activeStepList, runCycle } from '@edgewarn/web-utils/models';
 import { msToTimestamp, timestampToMs } from '@edgewarn/web-utils/time';
 import {
@@ -127,6 +128,9 @@ export default function InteractiveMap() {
         degradedReasons,
         loading,
         error,
+        coreAvailability,
+        liveLoading,
+        fetchLiveFrames,
         apiRef,
         timestamps,
         setTimestamps,
@@ -147,14 +151,20 @@ export default function InteractiveMap() {
         exitArchive,
     } = useMapContext();
     const colormaps = useColorTableColormaps(bundledColormaps);
-    // The bar plays without EdgeWARN Core in archive mode: every archived source is read straight from NOAA and IEM.
-    const timelineOnline = isConnected || archive !== null;
+    // Without EdgeWARN Core the map runs on the latest MRMS scans (`standalone`); in archive mode every archived
+    // source is read straight from NOAA and IEM. The bar plays in both.
+    const standalone = connectionStatus === 'standalone';
+    const timelineOnline = isConnected || archive !== null || standalone;
     // EdgeWARN's own data (storm cells, its alert feed) is live only.
     const edgewarnLive = isConnected && archive === null;
 
     const layers = useLayerState();
     // What the map draws: in archive mode the live-only layers are off and alerts come from the IEM archive (the picker keeps `layers`).
-    const mapLayers = useMemo(() => (archive ? archiveLayerView(layers) : layers), [archive, layers]);
+    // Without Core the layers that need it are off and alerts come from IEM too.
+    const mapLayers = useMemo(
+        () => (archive ? archiveLayerView(layers) : standalone ? coreOffLayerView(layers) : layers),
+        [archive, standalone, layers],
+    );
     // Radar mode: a NEXRAD station is open, MRMS radar is off, and the bar counts volumes instead of 2-minute slots.
     const radarMode = layers.radarSource === 'nexrad';
     const nexradBudget = useMemo(() => nexradBudgetsForDevice(), []);
@@ -281,7 +291,7 @@ export default function InteractiveMap() {
     // An archive frame is always behind it.
     const currentMs = currentTimestamp ? timestampToMs(currentTimestamp) : null;
     const alertHistoricalTimestamp = currentMs !== null && observedEndMs !== null
-        && (archive !== null || observedEndMs - currentMs > NWS_HISTORICAL_AFTER_MS) ? currentTimestamp : null;
+        && (archive !== null || standalone || observedEndMs - currentMs > NWS_HISTORICAL_AFTER_MS) ? currentTimestamp : null;
     const modelTimestamp = timelineTimestamps[currentIndex] || null;
     // Storm cells go with the nearest EdgeWARN frame; in radar mode a step with none nearby shows no cells (-1).
     const cellIndex = timelineMode === 'scans'
@@ -708,7 +718,7 @@ export default function InteractiveMap() {
     }, [clickContentRegistry, currentCells, mapLayers.showStormCells]);
 
     const { stepForward, stepQueued, listing: noaaListing } = useMapTimelineControls({
-        apiRef,
+        fetchLiveFrames,
         isConnected: timelineOnline,
         pollEdgewarn: archive === null,
         backToLive: archive ? goLive : undefined,
@@ -1124,6 +1134,8 @@ export default function InteractiveMap() {
             degradedReasons={degradedReasons}
             loading={loading}
             error={error}
+            coreAvailability={coreAvailability}
+            liveLoading={liveLoading}
             cursorNotice={cursorNotice}
             handleConnect={handleConnect}
             products={products}
