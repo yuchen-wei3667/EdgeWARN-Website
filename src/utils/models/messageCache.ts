@@ -91,7 +91,8 @@ export class ModelMessageCache {
             for (let job = this.pending.shift(); job; job = this.pending.shift()) {
                 if (job.signal?.aborted) continue;
                 try {
-                    if (await this.disk.put(entryUrl(job.key), new Response(job.bytes.slice() as Uint8Array<ArrayBuffer>), job.bytes.byteLength)) this.stats.puts++;
+                    // A Response copies the bytes it is built from, so no copy here.
+                    if (await this.disk.put(entryUrl(job.key), new Response(job.bytes as Uint8Array<ArrayBuffer>), job.bytes.byteLength)) this.stats.puts++;
                 } catch { /* a failed disk write only costs a later re-download */ }
             }
         } finally { this.draining = null; }

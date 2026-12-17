@@ -45,7 +45,9 @@ export interface ModelCancelRequest { type: 'cancel'; jobId: number }
 export interface ModelConfigRequest {
     type: 'config';
     idxEntries: number;
+    idxBytes: number;
     memoryCacheBytes: number;
+    levelCacheBytes: number;
     messageCacheBytes: number;
     messageCacheMaxAgeMs: number;
     fetchConcurrency: number;

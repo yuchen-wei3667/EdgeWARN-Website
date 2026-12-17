@@ -70,10 +70,18 @@ const MB = 1024 * 1024;
 export interface ModelBudgets {
     /** Parsed `.idx` inventories kept per worker. */
     idxEntries: number;
+    /** Characters of `.idx` inventory text kept per worker; one ECMWF ensemble inventory is about 2 MB. */
+    idxBytes: number;
     /** Compressed GRIB messages kept in the worker heap. */
     memoryCacheBytes: number;
-    /** Compressed messages kept on disk in Cache Storage. */
+    /**
+     * Finished levels (decoded, combined float16 grids) kept in the worker heap, so a pan, a readout, a level switch
+     * or a revisit cuts tiles instead of decoding again.
+     */
+    levelCacheBytes: number;
+    /** Compressed messages, inventories and finished L1/L2 levels kept on disk in Cache Storage. */
     messageCacheBytes: number;
+    /** The bytes at a published object's offsets never change; this bounds how stale a re-published one can be. */
     messageCacheMaxAgeMs: number;
     /** Decoded tile bytes resident on the GPU (non-pinned tiles are evicted LRU past this). */
     gpuTileBytes: number;
@@ -91,9 +99,11 @@ export interface ModelBudgets {
 
 export const MODEL_BUDGETS_DESKTOP: ModelBudgets = {
     idxEntries: 64,
+    idxBytes: 16 * MB,
     memoryCacheBytes: 48 * MB,
+    levelCacheBytes: 48 * MB,
     messageCacheBytes: 200 * MB,
-    messageCacheMaxAgeMs: 15 * 60_000,
+    messageCacheMaxAgeMs: 30 * 60_000,
     gpuTileBytes: 64 * MB,
     readoutTileBytes: 32 * MB,
     workerCount: 1,
@@ -103,9 +113,11 @@ export const MODEL_BUDGETS_DESKTOP: ModelBudgets = {
 
 const MODEL_BUDGETS_PHONE: ModelBudgets = {
     idxEntries: 24,
+    idxBytes: 4 * MB,
     memoryCacheBytes: 16 * MB,
+    levelCacheBytes: 12 * MB,
     messageCacheBytes: 60 * MB,
-    messageCacheMaxAgeMs: 15 * 60_000,
+    messageCacheMaxAgeMs: 30 * 60_000,
     gpuTileBytes: 24 * MB,
     readoutTileBytes: 8 * MB,
     workerCount: 1,

@@ -6,6 +6,7 @@ import type { ModelDecodeRequest, ModelRequest, ModelResponse } from './protocol
 import type { SourceContext } from './sources/types.ts';
 import type { ComparisonFrameInfo } from './compare/types.ts';
 import { runLevelTask } from './levelTasks.ts';
+import webUtilsPackage from '@edgewarn/web-utils/package.json' with { type: 'json' };
 
 /** The OM reader stays in the site (it is built on Open-Meteo's file reader) and loads in its own chunk, only for a model that needs it. */
 const loadOmGridAdapter = async () => (await import('./om/gridReader.ts')).omGridAdapter;
@@ -17,8 +18,15 @@ const NORMALIZATION_REFERENCE_RUNS = 30;
 const FULL_FRAME_ENTRIES = 4;
 /** Bytes of level grids decoded for a sibling job and not yet taken by it; past this the oldest go (that job then decodes them itself). */
 const SHARED_LEVEL_BYTES = 64 * 1024 * 1024;
-/** Fields kept for level tasks: one frame is asked again for every view of it, so it is decoded once. */
-const TASK_FIELD_ENTRIES = 2;
+/** Finished levels kept in memory when the page sends no budget (tests and tools). */
+const DEFAULT_LEVEL_CACHE_BYTES = 48 * 1024 * 1024;
+/**
+ * Disk key prefix of finished levels. They are written by this package's decoder and recipes, so its version is part
+ * of the key: an upgrade that changes a recipe never serves a level the old one made.
+ */
+const LEVEL_KEY_PREFIX = `level|${webUtilsPackage.version}|`;
+/** Coarsest-but-one level and coarser go to disk: L1/L2 are smaller than their GRIB2 messages, L0 is 2-8x larger. */
+const LEVEL_DISK_MIN = 1;
 
 /** The live decode jobs of one frame in this worker: how many want each level, and the messages each level was already served from. */
 interface FrameShare { levels: Map<number, number>; served: Set<string> }
@@ -30,6 +38,40 @@ const shareKeyOf = (req: ModelDecodeRequest) => [
 ].join('|');
 
 interface CombinedField { combined: { data: Uint16Array; channels: 1 | 2 }; grid: ModelGrid; proj: GridProjection; reads: ModelFieldRead[]; fetched: number }
+
+/** A frame's finished level: what a job needs to cut tiles, contour or run a task without reading or decoding again. */
+interface FinishedLevel {
+    combined: { data: Uint16Array; channels: 1 | 2 };
+    grid: ModelGrid;
+    reads: ModelFieldRead[];
+    ensemble?: ModelFieldFrame['ensemble'];
+    normalization?: ModelFieldFrame['normalization'];
+}
+
+/** Disk form of a finished level: a u32 header length, the JSON header, padding to an even offset, then the float16 cells. */
+function levelToBytes(level: FinishedLevel): Uint8Array {
+    const { combined, ...rest } = level;
+    const header = new TextEncoder().encode(JSON.stringify({ ...rest, channels: combined.channels, cells: combined.data.length }));
+    const offset = (4 + header.length + 1) & ~1;
+    const out = new Uint8Array(offset + combined.data.byteLength);
+    new DataView(out.buffer).setUint32(0, header.length, true);
+    out.set(header, 4);
+    out.set(new Uint8Array(combined.data.buffer, combined.data.byteOffset, combined.data.byteLength), offset);
+    return out;
+}
+
+function levelFromBytes(bytes: Uint8Array): FinishedLevel | null {
+    if (bytes.byteLength < 4) return null;
+    const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true);
+    const offset = (4 + length + 1) & ~1;
+    const head = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + length))) as Omit<FinishedLevel, 'combined'> & { channels: 1 | 2; cells: number };
+    if (bytes.byteLength !== offset + head.cells * 2) return null;
+    const start = bytes.byteOffset + offset;
+    // A view when aligned (a disk read starts at 0), else a copy.
+    const data = start % 2 === 0 ? new Uint16Array(bytes.buffer, start, head.cells) : new Uint16Array(bytes.slice(offset).buffer);
+    const { channels, cells: _cells, ...rest } = head;
+    return { ...rest, combined: { data, channels } };
+}
 
 class ModelGridMismatch extends Error {}
 
@@ -46,6 +88,8 @@ interface ModelJobRunnerOptions {
     cache: ModelMessageCache;
     fetch?: typeof fetch;
     idxEntries?: number;
+    idxBytes?: number;
+    levelCacheBytes?: number;
     fetchConcurrency?: number;
 }
 
@@ -55,7 +99,8 @@ interface ModelJobRunnerOptions {
  * (memory -> Cache Storage -> network, byte-adjacent ranges merged into one request) and decodes only the
  * requested level; this class then combines the inputs, cuts the requested tiles and transfers them.
  * The jobs of one frame's levels of detail run in one worker together, so a message is decoded once for every
- * level they want, and each takes its own (`decodeLevel`). Nothing else decoded outlives the job, except a
+ * level they want, and each takes its own (`decodeLevel`). A finished level is kept (`levels`, and on disk for L1/L2),
+ * so a pan, a readout, a level switch or a revisit cuts tiles from it instead of reading and decoding again; so is a
  * combine-before-decimation field's full-resolution grid, which the frame's other levels of detail reuse (see `fullFrames`).
  */
 export class ModelJobRunner {
@@ -75,12 +120,13 @@ export class ModelJobRunner {
     /** Level grids one job decoded for a sibling, by message key and level (`key#level`), oldest first; each is taken once. */
     private sharedLevels = new Map<string, SharedLevel>();
     private sharedBytes = 0;
-    /** Fields read for task jobs, by frame (`shareKeyOf`), oldest first. */
-    private taskFields = new Map<string, Awaited<ReturnType<ModelJobRunner['produceField']>>>();
+    /** Finished levels by frame and level (`shareKeyOf|level`), least recently used first. */
+    private levels = new Map<string, FinishedLevel>();
+    private levelBytes = 0;
 
     constructor(options: ModelJobRunnerOptions) {
         this.opts = options;
-        this.fetcher = new ModelFetcher({ cache: options.cache, fetch: options.fetch, textEntries: options.idxEntries, concurrency: options.fetchConcurrency });
+        this.fetcher = new ModelFetcher({ cache: options.cache, fetch: options.fetch, textEntries: options.idxEntries, textBytes: options.idxBytes, concurrency: options.fetchConcurrency });
     }
 
     get stats(): ModelFetcher['stats'] { return this.fetcher.stats; }
@@ -88,7 +134,10 @@ export class ModelJobRunner {
     async handle(req: ModelRequest): Promise<void> {
         if (req.type === 'config') {
             this.fetcher.opts.textEntries = req.idxEntries;
+            this.fetcher.opts.textBytes = req.idxBytes;
             this.fetcher.opts.concurrency = req.fetchConcurrency;
+            this.opts.levelCacheBytes = req.levelCacheBytes;
+            this.trimLevels();
             this.opts.cache.configure(req.memoryCacheBytes, req.messageCacheBytes, req.messageCacheMaxAgeMs);
             return;
         }
@@ -396,19 +445,55 @@ export class ModelJobRunner {
         return { combined, grid, proj, reads, fetched, ensemble, normalization, def, selectors, dataset, compare: undefined as ComparisonFrameInfo | undefined };
     }
 
-    /** The field of a task job: kept for the next task of the same frame, so a pan or a new area does not decode it again. */
-    private async taskField(req: ModelDecodeRequest, signal: AbortSignal, shareKey: string | null) {
+    /**
+     * The frame's level from memory, then (L1/L2) from disk, else produced and kept. A computed statistic that is
+     * missing members is not kept: they may still be published.
+     */
+    private async levelField(req: ModelDecodeRequest, signal: AbortSignal, shareKey: string | null) {
         const key = `${shareKeyOf(req)}|${req.level}`;
-        const kept = this.taskFields.get(key);
-        if (kept) {
-            this.taskFields.delete(key);
-            this.taskFields.set(key, kept);
-            return kept;
+        let held = this.levels.get(key);
+        if (held) {
+            this.levels.delete(key);
+            this.levels.set(key, held);
+        } else if (req.level >= LEVEL_DISK_MIN) {
+            const bytes = await this.opts.cache.get(LEVEL_KEY_PREFIX + key);
+            held = bytes ? levelFromBytes(bytes) ?? undefined : undefined;
+            if (held) this.keepLevel(key, held);
+        }
+        if (held) {
+            const def = getModelField(req.fieldId)!;
+            const dataset = getDataset(req.model);
+            return {
+                ...held, proj: this.projection(held.grid), fetched: 0, def, selectors: inputsFor(def, req.model), dataset,
+                compare: undefined as ComparisonFrameInfo | undefined,
+            };
         }
         const produced = await this.produceField(req, signal, shareKey);
-        this.taskFields.set(key, produced);
-        while (this.taskFields.size > TASK_FIELD_ENTRIES) this.taskFields.delete(this.taskFields.keys().next().value!);
+        const { combined, grid, reads, ensemble, normalization } = produced;
+        if (!ensemble || ensemble.membersUsed >= ensemble.membersExpected) {
+            const level: FinishedLevel = { combined, grid, reads, ensemble, normalization };
+            this.keepLevel(key, level);
+            if (req.level >= LEVEL_DISK_MIN) this.opts.cache.put(LEVEL_KEY_PREFIX + key, levelToBytes(level), undefined, req.priority ?? 0);
+        }
         return produced;
+    }
+
+    private keepLevel(key: string, level: FinishedLevel): void {
+        const old = this.levels.get(key);
+        if (old) this.levelBytes -= old.combined.data.byteLength;
+        this.levels.delete(key);
+        this.levels.set(key, level);
+        this.levelBytes += level.combined.data.byteLength;
+        this.trimLevels();
+    }
+
+    private trimLevels(): void {
+        const budget = this.opts.levelCacheBytes ?? DEFAULT_LEVEL_CACHE_BYTES;
+        for (const [key, level] of this.levels) {
+            if (this.levelBytes <= budget) break;
+            this.levels.delete(key);
+            this.levelBytes -= level.combined.data.byteLength;
+        }
     }
 
     private async decode(req: ModelDecodeRequest, shareKey: string | null): Promise<void> {
@@ -421,8 +506,7 @@ export class ModelJobRunner {
             if (req.storm) setHafsStorm(req.storm);
             const produced = req.compare
                 ? await runComparison(req, (operand) => this.produceField(operand, controller.signal), () => this.check(req.jobId))
-                : req.task ? await this.taskField(req, controller.signal, shareKey)
-                : await this.produceField(req, controller.signal, shareKey);
+                : await this.levelField(req, controller.signal, shareKey);
             const { combined, grid, proj, reads, fetched, ensemble, normalization, def, selectors, dataset } = produced;
             const layout = levelLayout(req.level, grid.nx, grid.ny, dataset.factors);
             if (req.contour) {

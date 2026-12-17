@@ -13,6 +13,8 @@ const runner = new ModelJobRunner({
     post: (message: ModelResponse, transfer?: Transferable[]) => (self as unknown as Worker).postMessage(message, transfer ?? []),
     cache,
     idxEntries: MODEL_BUDGETS_DESKTOP.idxEntries,
+    idxBytes: MODEL_BUDGETS_DESKTOP.idxBytes,
+    levelCacheBytes: MODEL_BUDGETS_DESKTOP.levelCacheBytes,
     fetchConcurrency: MODEL_BUDGETS_DESKTOP.fetchConcurrency,
 });
 
