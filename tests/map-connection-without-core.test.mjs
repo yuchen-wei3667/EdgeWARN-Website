@@ -7,6 +7,9 @@ import { parseTimestampUTC } from '@edgewarn/web-utils/time';
 import { fillTimelineGaps } from '../src/utils/helpers/timelineGaps.ts';
 import { CORE_AVAILABILITY_TEXT, probeCoreAvailability, withTimeout } from '../src/utils/api/coreStatus.ts';
 import { EDGEWARN_CORE_STATE_HEADER } from '../src/config/api.ts';
+import { nearestIndexByTime } from '../src/components/Map/ui/timeline/timelineModel.ts';
+
+const DEFAULT_LIVE_CLOCK = { kind: 'mrms', product: 'MergedReflectivityQCComposite_00.50' };
 
 const MRMS_FRAMES = ['20261011-114000', '20261011-115000', '20261011-120000'];
 const CORE_FRAMES = ['20261011-115800', '20261011-120000'];
@@ -26,6 +29,8 @@ function harness({ pathname = '/interactive-map', core, coreHealth = null, mrms 
         useEffect() { position++; },
     };
     const probeUrls = [];
+    // The products whose scans were listed for the frames.
+    const listed = [];
     const imports = {
         react,
         'next/navigation': { usePathname: () => pathname },
@@ -42,15 +47,17 @@ function harness({ pathname = '/interactive-map', core, coreHealth = null, mrms 
         },
         './mrms/mrmsPipelineSingleton': { isMrmsPipelineSupported: () => true },
         '@edgewarn/web-utils/goes': { GOES_PRODUCTS: ['ABI_C13'], GOES_RGB_PRODUCTS: [], DEFAULT_GOES_SECTOR: 'C', goesFrameKey: (p, s) => `${p}@${s}` },
-        './goes/goesSource': { fetchGoesBandTimelineNear: async () => [], isGoesS3Product: (id) => id.startsWith('ABI') },
+        './goes/goesSource': { fetchGoesBandTimelineNear: async () => [], isGoesS3Product: (id) => id.startsWith('ABI'), GOES_UNAVAILABLE_REASON: 'GOES satellite is unavailable' },
         '@edgewarn/web-utils/mrms': { MRMS_PRODUCTS: [{ id: 'MergedReflectivityQCComposite_00.50', available: true }, { id: 'PrecipFlag_00.00', available: true }] },
         '@edgewarn/web-utils/time': { parseTimestampUTC },
         '@/utils/helpers/timelineGaps': { fillTimelineGaps },
         '../archive/archiveModel': { archiveTimestamps: () => [] },
-        './mrms/mrmsLiveTimeline': {
-            fetchMrmsLiveFrames: () => mrms(),
-            refreshMrmsLiveFrames: async (existing) => [...existing, '20261011-121000'],
+        './liveClock': {
+            DEFAULT_LIVE_CLOCK, liveClockKey: (clock) => `${clock.kind}:${clock.product}`,
+            fetchLiveClockFrames: (clock) => { listed.push(clock.product); return mrms(clock); },
+            refreshLiveClockFrames: async (clock, existing) => [...existing, '20261011-121000'],
         },
+        '../ui/timeline/timelineModel': { nearestIndexByTime },
         '@/utils/api/coreStatus': {
             CORE_AVAILABILITY_TEXT, withTimeout,
             probeCoreAvailability: (url) => {
@@ -76,7 +83,7 @@ function harness({ pathname = '/interactive-map', core, coreHealth = null, mrms 
     });
     const render = () => { position = 0; return loaded.exports.useMapConnection(); };
     const first = render();
-    return { connect: (url) => first.handleConnect(url), read: render, probeUrls };
+    return { connect: (url) => first.handleConnect(url), read: render, probeUrls, listed, slots };
 }
 
 const unreachableCore = async () => { throw new Error('Failed to fetch'); };
@@ -91,7 +98,8 @@ test('on the interactive map an unreachable Core leaves the map on the latest MR
     assert.equal(state.error, null);
     assert.equal(state.liveLoading, null);
     assert.equal(state.loading, false);
-    assert.deepEqual(state.timestamps, fillTimelineGaps(MRMS_FRAMES));
+    assert.deepEqual(state.timestamps, MRMS_FRAMES, 'the product\'s own scans, with no frames added between them');
+    assert.deepEqual(h.listed, ['MergedReflectivityQCComposite_00.50']);
     assert.equal(state.currentIndex, state.timestamps.length - 1, 'the cursor opens on the newest scan');
     assert.ok(state.products.includes('MergedReflectivityQCComposite_00.50'), 'the layer catalog loads without Core');
     assert.deepEqual(h.probeUrls, ['/edgewarn-api']);
@@ -125,6 +133,62 @@ test('the live refresh lists newer MRMS scans without Core, and Core\'s own fram
     assert.equal(online.read().connectionStatus, 'online');
     assert.equal(online.read().coreAvailability, null);
     assert.deepEqual(await online.read().fetchLiveFrames(), CORE_FRAMES);
+});
+
+test('Core\'s frames have their gaps filled; without Core the frames are left as listed', async () => {
+    const gappy = ['20261011-114000', '20261011-115000'];
+    const online = harness({ core: async () => gappy });
+    await online.connect();
+    assert.deepEqual(await online.read().fetchLiveFrames(), fillTimelineGaps(gappy));
+    assert.ok((await online.read().fetchLiveFrames()).length > gappy.length);
+});
+
+const GOES_FRAMES = ['20261011-114118', '20261011-114618', '20261011-115118'];
+const byClock = async (clock) => (clock.kind === 'goes' ? GOES_FRAMES : MRMS_FRAMES);
+
+test('without Core, putting satellite on the map makes its scans the frames', async () => {
+    const h = harness({ core: unreachableCore, mrms: byClock });
+    await h.connect();
+    h.read().setLiveClock({ kind: 'goes', product: 'ABI_C13', sector: 'C' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const state = h.read();
+    assert.deepEqual(state.timestamps, GOES_FRAMES);
+    assert.equal(state.currentIndex, GOES_FRAMES.length - 1, 'on the newest scan, as it was');
+    assert.deepEqual(h.listed, ['MergedReflectivityQCComposite_00.50', 'ABI_C13']);
+    // The refresh follows the new product too.
+    assert.deepEqual(await state.fetchLiveFrames(), [...GOES_FRAMES, '20261011-121000']);
+    // The same clock again lists nothing.
+    state.setLiveClock({ kind: 'goes', product: 'ABI_C13', sector: 'C' });
+    assert.equal(h.listed.length, 2);
+});
+
+test('a product chosen while the first scans are listed is the one the map opens on', async () => {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    let first = true;
+    const h = harness({
+        core: unreachableCore,
+        mrms: async (clock) => {
+            if (first) { first = false; await gate; }
+            return byClock(clock);
+        },
+    });
+    const done = h.connect();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    h.read().setLiveClock({ kind: 'goes', product: 'ABI_C13', sector: 'C' });
+    release();
+    await done;
+    assert.deepEqual(h.read().timestamps, GOES_FRAMES);
+    assert.equal(h.read().connectionStatus, 'standalone');
+    assert.deepEqual(h.listed, ['MergedReflectivityQCComposite_00.50', 'ABI_C13'], 'listed again for the new product, once');
+});
+
+test('without Core, a GOES product with no scans says satellite is unavailable', async () => {
+    const h = harness({ core: unreachableCore, mrms: async () => { throw new Error('NOAA down'); } });
+    // The URL opened the map on satellite before Core was asked.
+    h.read().setLiveClock({ kind: 'goes', product: 'ABI_C13', sector: 'C' });
+    await h.connect();
+    assert.equal(h.read().error, 'EdgeWARN-Core is unreachable, and GOES satellite is unavailable.');
 });
 
 test('when MRMS is out of reach too the map says both, and goes offline', async () => {

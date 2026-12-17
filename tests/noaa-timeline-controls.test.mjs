@@ -4,7 +4,6 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { parseTimestampUTC } from '@edgewarn/web-utils/time';
-import { fillTimelineGaps } from '../src/utils/helpers/timelineGaps.ts';
 
 // Execute the actual hook with controlled effects and deferred NOAA listings. This exercises
 // timeline changes and cleanup without a map, worker, or live NOAA connection.
@@ -31,7 +30,6 @@ function harness() {
         react,
         '@/utils/helpers/debug': { debugLog() {} },
         '@edgewarn/web-utils/time': { parseTimestampUTC },
-        '@/utils/helpers/timelineGaps': { fillTimelineGaps },
         '../layers/mrms/mrmsSource': { isMrmsProduct: (id) => id === 'mrms', MRMS_UNAVAILABLE_REASON: 'MRMS unavailable', fetchMrmsTimelineFor: (id, times, opts) => list(id, null, times, opts) },
         '../layers/goes/goesSource': { isGoesS3Product: (id) => id === 'goes', GOES_UNAVAILABLE_REASON: 'GOES unavailable', fetchGoesBandTimelineFor: list },
         '@edgewarn/web-utils/goes': { DEFAULT_GOES_SECTOR: 'C', goesFrameKey: (id, sector) => `${id}@${sector}` },
@@ -128,7 +126,8 @@ test('the 30 s refresh takes the live frames from whichever source the map runs 
     const refresh = [...h.timers.values()].find((timer) => timer.delay === 30000);
     await refresh.run();
     assert.equal(calls, 1);
-    assert.deepEqual(set.timestamps.at(-1), ['20261011-120200', '20261011-120400']);
+    // Copied into this realm: the hook runs in a vm context, whose arrays are not this one's.
+    assert.deepEqual([...set.timestamps.at(-1)], ['20261011-120200', '20261011-120400']);
     assert.deepEqual(set.index, [0], 'the cursor stays on 12:02 now that it is the first frame');
     h.dispose();
 });

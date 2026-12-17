@@ -114,8 +114,8 @@ interface MapLayoutProps {
     error: string | null;
     /** Why the map runs without EdgeWARN Core, or null while Core is connected or still being asked. */
     coreAvailability: CoreAvailability | null;
-    /** The step of loading the live frames under way: asking Core, then listing MRMS scans if Core did not answer. */
-    liveLoading: 'core' | 'mrms' | null;
+    /** The step of loading the live frames under way: asking Core, then listing NOAA scans if Core did not answer. */
+    liveLoading: 'core' | 'noaa' | null;
     /** A short note on the timeline bar, such as where a field switch moved the cursor. */
     cursorNotice?: string | null;
     handleConnect: (overrideApiUrl?: string) => Promise<void>;
@@ -370,7 +370,7 @@ export function MapLayout({
     // frames has its own message until the first frames are in.
     const coreNotice = connectionStatus === 'standalone' && coreAvailability ? CORE_AVAILABILITY_TEXT[coreAvailability] : null;
     const liveLoadingText = liveLoading === 'core' ? 'Connecting to EdgeWARN-Core…'
-        : liveLoading === 'mrms' ? `${coreAvailability ? `${CORE_AVAILABILITY_TEXT[coreAvailability]}. ` : ''}Loading the latest MRMS scans…`
+        : liveLoading === 'noaa' ? `${coreAvailability ? `${CORE_AVAILABILITY_TEXT[coreAvailability]}. ` : ''}Loading the latest scans…`
             : null;
 
     // One status line on phones. Offline comes first, since it explains a still map; then loading,
@@ -391,7 +391,7 @@ export function MapLayout({
                     : modelMessage ? { text: modelMessage, busy: modelStatus.phase === 'loading' }
                         : inForecast && modelFrame && validMs !== null
                             ? { text: `${modelDataset.shortLabel} ${String(runCycle(modelFrame.initMs)).padStart(2, '0')}z forecast, valid ${localValidTime(validMs)}` }
-                            : coreNotice ? { text: `${coreNotice}. Showing MRMS only.` }
+                            : coreNotice ? { text: `${coreNotice}. Showing NOAA data only.` }
                             : null;
 
     const modelsPanel = (layout: 'window' | 'phone') => (
