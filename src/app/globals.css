@@ -3481,6 +3481,7 @@ body:has(.ew-map-shell) {
   --ew-rail-ink-dark: #04101c;
   --ew-rail-ink-light: #ffffff;
   --ew-rail-offline-bg: color-mix(in srgb, var(--ew-rail-tone-bad) 18%, transparent);
+  --ew-rail-core-off-bg: color-mix(in srgb, var(--ew-rail-tone-warn) 18%, transparent);
   --ew-rail-flyout-bg: rgba(10, 18, 36, 0.96);
   --ew-rail-flyout-line: rgba(148, 163, 184, 0.22);
   --ew-rail-flyout-shadow: 0 0.5rem 1.25rem rgba(2, 6, 23, 0.45);
@@ -3625,6 +3626,20 @@ body:has(.ew-map-shell) {
   border: var(--ew-rail-hair) solid var(--ew-rail-tone-bad);
   border-radius: var(--ew-rail-pill);
   background: var(--ew-rail-offline-bg);
+  color: var(--ew-text);
+  font-size: var(--ew-rail-detail-size);
+  font-weight: var(--ew-rail-weight);
+  line-height: var(--ew-rail-leading);
+  white-space: nowrap;
+}
+
+/* The map runs on MRMS alone: EdgeWARN Core is not configured or did not answer. */
+.ew-map-topbar__core-off {
+  align-self: center;
+  padding: var(--ew-rail-key-pad-y) var(--ew-rail-flyout-pad-x);
+  border: var(--ew-rail-hair) solid var(--ew-rail-tone-warn);
+  border-radius: var(--ew-rail-pill);
+  background: var(--ew-rail-core-off-bg);
   color: var(--ew-text);
   font-size: var(--ew-rail-detail-size);
   font-weight: var(--ew-rail-weight);

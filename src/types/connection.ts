@@ -1,4 +1,5 @@
 import type { ArchiveSpan } from '@/components/Map/archive/archiveModel';
+import type { CoreAvailability } from '@/utils/api/coreStatus';
 
 // Colormap types for weather product visualization
 export interface ColormapThreshold {
@@ -33,7 +34,11 @@ export interface LayerState {
     // Add other layer specific props if needed
 }
 
-export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'degraded' | 'offline';
+/**
+ * `standalone`: EdgeWARN Core is not configured or unreachable, and the interactive map runs on the latest MRMS
+ * scans by itself (`coreAvailability` says which).
+ */
+export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'degraded' | 'offline' | 'standalone';
 
 export interface UseMapConnectionReturn {
     // URLs
@@ -46,6 +51,12 @@ export interface UseMapConnectionReturn {
     isAutoConnecting: boolean;
     loading: boolean;
     error: string | null;
+    /** Why the map runs without EdgeWARN Core, while it does (`standalone`); null otherwise. */
+    coreAvailability: CoreAvailability | null;
+    /** The step of loading the live frames under way: asking Core, then listing MRMS scans if Core did not answer. */
+    liveLoading: 'core' | 'mrms' | null;
+    /** The newest live frames, from Core or, without it, from the latest MRMS scans. */
+    fetchLiveFrames: () => Promise<string[]>;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- importing the API class here would make a circular import.
     apiRef: React.MutableRefObject<any>;

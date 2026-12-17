@@ -29,7 +29,7 @@ export function toS3ProductList(products: readonly string[]): string[] {
 export const canonicalProductId = (id: string): string => resolveMrmsId(id) ?? id;
 
 /** S3 directory listed for a product (a derived product lists its reflectivity input). */
-const listingDir = (id: string): string => mrmsSourceDir(canonicalProductId(id));
+export const listingDir = (id: string): string => mrmsSourceDir(canonicalProductId(id));
 
 /** The newest `MRMS_TIMELINE_FRAMES` timestamps: list today, and yesterday only if today has too few. */
 export async function fetchMrmsTimeline(product: string, now = new Date(), fetcher?: typeof fetch): Promise<string[]> {

@@ -38,6 +38,7 @@ const CONNECTION_TONE: Record<ConnectionStatus, ConnectionTone | null> = {
     online: 'ok',
     degraded: 'warn',
     offline: 'bad',
+    standalone: 'warn',
 };
 
 const CONNECTION_TEXT: Record<ConnectionStatus, string> = {
@@ -46,6 +47,7 @@ const CONNECTION_TEXT: Record<ConnectionStatus, string> = {
     online: 'online',
     degraded: 'degraded',
     offline: 'offline',
+    standalone: 'MRMS only, no EdgeWARN-Core',
 };
 
 /** Highest-priority alert wins, using the same ordering as the Active alerts window. */

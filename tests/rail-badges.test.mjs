@@ -29,10 +29,11 @@ test('the connection dot follows the connection status', () => {
 test('every connection status in the type has a badge decision', () => {
     const union = read('src/types/connection.ts').match(/export type ConnectionStatus = ([^;]+);/)[1];
     const statuses = [...union.matchAll(/'(\w+)'/g)].map(match => match[1]);
-    assert.deepEqual(statuses.sort(), ['connecting', 'degraded', 'idle', 'offline', 'online']);
+    assert.deepEqual(statuses.sort(), ['connecting', 'degraded', 'idle', 'offline', 'online', 'standalone']);
     for (const connectionStatus of statuses) {
         assert.doesNotThrow(() => railBadgeFor('connection', state({ connectionStatus })));
-        assert.match(railAccessibleName('connection', 'Connection', state({ connectionStatus })), new RegExp(`^Connection, ${connectionStatus}$`));
+        const said = connectionStatus === 'standalone' ? 'MRMS only, no EdgeWARN-Core' : connectionStatus;
+        assert.equal(railAccessibleName('connection', 'Connection', state({ connectionStatus })), `Connection, ${said}`);
     }
 });
 
@@ -159,8 +160,9 @@ test('the rail has no native title tooltips and no raw colours', () => {
     assert.match(rail, /className="ew-map-side-rail__flyout"/);
 });
 
-test('the top bar stays mounted when disconnected and shows an Offline pill', () => {
+test('the top bar stays mounted when disconnected and shows an Offline pill, or why Core is missing', () => {
     const bar = read('src/components/Map/ui/TopBar.tsx');
     assert.doesNotMatch(bar, /if \(!isConnected\) return null/);
-    assert.match(bar, /\{!isConnected && <span className="ew-map-topbar__offline">Offline<\/span>\}/);
+    assert.match(bar, /: !isConnected && <span className="ew-map-topbar__offline">Offline<\/span>\}/);
+    assert.match(bar, /coreNotice\s*\n?\s*\? <span className="ew-map-topbar__core-off" role="status">\{coreNotice\}<\/span>/);
 });

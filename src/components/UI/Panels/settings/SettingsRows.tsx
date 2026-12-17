@@ -394,6 +394,7 @@ const STATUS_TEXT: Record<ConnectionStatus, string> = {
     connecting: 'Connecting',
     offline: 'Not connected',
     idle: 'Not connected yet',
+    standalone: 'Not connected, showing MRMS only',
 };
 
 function serverList(): Server[] {
