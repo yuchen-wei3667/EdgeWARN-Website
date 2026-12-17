@@ -174,7 +174,9 @@ export function useMapLibreMapInstance(mapRenderQuality: MapRenderQuality, { glo
             );
         };
 
-        let initTimer = window.setTimeout(tryInit, 100);
+        // First attempt at once: a container without a size yet retries above.
+        let initTimer: number | undefined;
+        tryInit();
 
         return () => {
             window.clearTimeout(initTimer);
