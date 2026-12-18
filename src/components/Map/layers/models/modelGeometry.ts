@@ -2,7 +2,8 @@ import { MODEL_LOD_HYSTERESIS, MODEL_LOD_MAX_TEXEL_PX, MODEL_VIEW_PADDING, type 
 import { MODEL_TILE_SIZE } from '@edgewarn/web-utils/models';
 import type { GridProjection } from '../../../../utils/models/projection/types.ts';
 import type { ModelTileKey } from '../../../../utils/models/protocol.ts';
-import { levelLayout } from '@edgewarn/web-utils/models';
+import { levelLayout, tileTexels } from '@edgewarn/web-utils/models';
+import { tileId } from '../../../../utils/helpers/tiles.ts';
 
 const EARTH_CIRCUMFERENCE_M = 40075016.686;
 /** MapLibre renders 512-pixel tiles: zoom z spans 512 * 2^z CSS pixels around the equator. */
@@ -76,4 +77,30 @@ export function visibleModelTiles(
     const out: ModelTileKey[] = [];
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) out.push({ level, tx, ty });
     return out.sort((a, b) => Math.hypot(a.tx + 0.5 - cx, a.ty + 0.5 - cy) - Math.hypot(b.tx + 0.5 - cx, b.ty + 0.5 - cy));
+}
+
+/**
+ * For each tile (by `tileId`), the whole-cell rectangles [i0, i1) x [j0, j1) of the finer tiles near it, flat, at
+ * most `maxRects` of them. Near is within the reach of the tile's mesh: its cells, one texel past each side and one
+ * more cell of slack (`gridMeshData`). A finer tile farther away can neither cut the mesh nor cover one of the tile's
+ * pixels. Tiles with no finer tile near them are absent.
+ */
+export function finerRectsByTile(
+    keys: readonly ModelTileKey[], grid: { nx: number; ny: number }, factors: readonly number[], maxRects: number,
+): Map<string, Float32Array> {
+    const rects = keys.map((key) => {
+        const layout = levelLayout(key.level, grid.nx, grid.ny, factors);
+        const { c0, r0, c1, r1 } = tileTexels(layout, key.tx, key.ty);
+        const f = layout.factor;
+        return { key, cells: [c0 * f, r0 * f, Math.min(grid.nx, c1 * f), Math.min(grid.ny, r1 * f)] };
+    });
+    const byTile = new Map<string, Float32Array>();
+    for (const own of rects) {
+        const reach = factors[own.key.level] + 2;
+        const [i0, j0, i1, j1] = own.cells.map((c, k) => (k < 2 ? c - reach : c + reach));
+        const finer = rects.filter(({ key, cells: [x0, y0, x1, y1] }) => key.level < own.key.level && x0 < i1 && x1 > i0 && y0 < j1 && y1 > j0)
+            .slice(0, maxRects);
+        if (finer.length > 0) byTile.set(tileId(own.key), new Float32Array(finer.flatMap((rect) => rect.cells)));
+    }
+    return byTile;
 }

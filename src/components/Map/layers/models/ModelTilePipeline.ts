@@ -223,6 +223,11 @@ export class ModelTilePipeline {
     get queueDepth(): number { return this.workers.queue.length + this.queuedPendings.size; }
     get runningJobs(): number { return this.workers.runningJobs; }
 
+    /** Start the first worker before any job, so its script loads while the page is still finding a run and making its map. */
+    warm(): void {
+        if (!this.disposed && this.workers.slots.length === 0 && this.workers.canSpawn) this.workers.spawn();
+    }
+
     onEvict(listener: (tile: ModelPipelineTile) => void): () => void {
         return this.cache.onEvict(listener);
     }

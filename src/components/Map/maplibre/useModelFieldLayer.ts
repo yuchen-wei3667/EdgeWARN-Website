@@ -172,20 +172,24 @@ export function useModelFieldLayer({
             });
         }
         const layer = layerRef.current;
+        // Added as soon as the style itself is parsed (`style.load`), not when `isStyleLoaded()` turns true: that waits
+        // for every basemap tile, glyph and sprite, and the field's own decode would queue behind the whole basemap.
         const add = () => {
-            if (!map.isStyleLoaded() || map.getLayer(layer.id)) return;
+            if (map.getLayer(layer.id)) return;
             try {
                 map.addLayer(layer, getBeforeId(map, LAYER_SLOT.rasterModel));
                 trackLayer(map, layer.id, LAYER_SLOT.rasterModel);
             } catch {
-                // The style is mid-swap; style recovery adds it again.
+                // The style is not parsed yet or is mid-swap; `style.load` or style recovery adds it again.
             }
         };
         add();
         const stop = subscribeStyleRecovery(map, add);
+        map.on('style.load', add);
         map.on('load', add);
         return () => {
             stop();
+            map.off('style.load', add);
             map.off('load', add);
         };
     // Field and colormap changes are pushed through setters below; the layer itself is per map.

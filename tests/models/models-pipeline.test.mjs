@@ -423,8 +423,20 @@ test('device budgets give the look-ahead cap its place counts', () => {
     assert.equal(MODEL_LOOKAHEAD_JOB_CAP, 4);
 });
 
-test('model messages expire after 15 minutes on every device class', () => {
+test('model messages expire after 30 minutes on every device class', () => {
     for (const env of [{ hardwareConcurrency: 12 }, { hardwareConcurrency: 4 }, { deviceMemory: 2 }]) {
-        assert.equal(getModelBudgets(env).messageCacheMaxAgeMs, 15 * 60_000, JSON.stringify(env));
+        assert.equal(getModelBudgets(env).messageCacheMaxAgeMs, 30 * 60_000, JSON.stringify(env));
     }
+});
+
+test('warm starts one configured worker before any job, and the first job runs on it', () => {
+    const { pipeline, workers, tick, sent } = setup({ workerCount: 2 });
+    pipeline.warm();
+    pipeline.warm();
+    assert.equal(workers.length, 1);
+    assert.equal(sent('config').length, 1);
+    pipeline.request({ frame: frame(), tiles: [k(0, 0, 0)], priority: MODEL_PRIORITY.visible });
+    tick();
+    assert.equal(workers.length, 1);
+    assert.equal(workers[0].sent.filter((m) => m.type === 'decode').length, 1);
 });

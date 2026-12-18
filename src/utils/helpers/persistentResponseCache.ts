@@ -34,6 +34,8 @@ export const CACHE_BUDGET_SWEEP_MS = 15 * 60 * 1000;
 const META_PREFIX = 'https://edgewarn-cache-metadata.invalid/';
 const STAGING_PREFIX = 'https://edgewarn-cache-staging.invalid/';
 const metaUrl = (url: string) => META_PREFIX + encodeURIComponent(url);
+/** When a payload was stored: set on every payload, and on what `get` returns. */
+const STORED_AT_HEADER = 'x-edgewarn-cache-stored-at';
 const queues = new Map<string, Promise<unknown>>();
 
 /** Serialize mutations in a realm, and across workers/tabs where Web Locks are available. */
@@ -85,7 +87,11 @@ export class PersistentResponseCache {
                     if (name.startsWith(this.options.prefix) && name !== this.options.name) await this.options.storage.delete(name);
                 }
                 this.cache = await this.options.storage.open(this.options.name);
-                await locked(this.options.name, () => this.reconcileLocked());
+                const reconciled = locked(this.options.name, () => this.reconcileLocked());
+                // Lazy reads check each entry's age themselves, so they need not wait for a scan of every entry
+                // (seconds for a full cache); writes queue behind it on the lock.
+                if (this.options.lazyAccounting) void reconciled.catch(() => {});
+                else await reconciled;
             } catch { this.disabled = true; }
         })();
     }
@@ -204,24 +210,32 @@ export class PersistentResponseCache {
         this.schedule();
     }
 
+    /** One `match` per hit: the payload carries its own `storedAt`. An entry written before it did falls back to its metadata. */
     private async getLazy(url: string): Promise<Response | null> {
         await this.init();
         if (!this.cache) return null;
         try {
-            let entry: Entry | null = null;
-            try { entry = await (await this.cache.match(metaUrl(url)))?.json() as Entry ?? null; } catch { /* corrupt */ }
-            const now = this.options.now();
-            if (!entry || entry.url !== url || !Number.isFinite(entry.storedAt) || entry.storedAt > now || now - entry.storedAt >= this.ttl) {
-                if (entry) { this.stale.add(url); this.options.onEvict?.('expired'); }
-                return null;
-            }
             const response = await this.cache.match(url);
             if (!response) return null;
+            let storedAt = Number(response.headers.get(STORED_AT_HEADER) ?? NaN);
+            if (!Number.isFinite(storedAt)) {
+                let entry: Entry | null = null;
+                try { entry = await (await this.cache.match(metaUrl(url)))?.json() as Entry ?? null; } catch { /* corrupt */ }
+                if (!entry || entry.url !== url || !Number.isFinite(entry.storedAt)) return null;
+                storedAt = entry.storedAt;
+            }
+            const now = this.options.now();
+            if (storedAt > now || now - storedAt >= this.ttl) {
+                this.stale.add(url);
+                this.options.onEvict?.('expired');
+                return null;
+            }
             this.touched.set(url, now);
             const held = this.entries.find(e => e.url === url);
             if (held) held.lastUsed = now;
+            if (response.headers.get(STORED_AT_HEADER) !== null) return response;
             const headers = new Headers(response.headers);
-            headers.set('x-edgewarn-cache-stored-at', String(entry.storedAt));
+            headers.set(STORED_AT_HEADER, String(storedAt));
             return new Response(response.body, { headers });
         } catch { return null; }
     }
@@ -246,7 +260,7 @@ export class PersistentResponseCache {
                 entry.lastUsed = this.options.now();
                 await this.cache!.put(metaUrl(url), Response.json(entry));
                 const headers = new Headers(response.headers);
-                headers.set('x-edgewarn-cache-stored-at', String(entry.storedAt));
+                headers.set(STORED_AT_HEADER, String(entry.storedAt));
                 return new Response(response.body, { headers });
             });
         } catch { return null; }
@@ -283,8 +297,10 @@ export class PersistentResponseCache {
                         return false;
                     }
                 }
-                await this.cache!.put(url, response);
                 const now = this.options.now();
+                const headers = new Headers(response.headers);
+                headers.set(STORED_AT_HEADER, String(now));
+                await this.cache!.put(url, new Response(response.body, { status: response.status, statusText: response.statusText, headers }));
                 const entry: Entry = { url, size: typeof size === 'number' ? size : size(), storedAt: now, lastUsed: now };
                 await this.cache!.put(metaUrl(url), Response.json(entry));
                 if (this.options.lazyAccounting && !replace) await this.account(entry);

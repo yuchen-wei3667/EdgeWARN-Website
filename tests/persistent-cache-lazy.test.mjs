@@ -40,7 +40,8 @@ test('lazy accounting: a put at 150 stored entries does not match every entry', 
     const seed = new PersistentResponseCache(options);
     for (let i = 0; i < 150; i++) await seed.put(`https://test/e${i}`, new Response(new Uint8Array(10)), 10);
     const cache = new PersistentResponseCache(options);
-    await cache.get('https://test/e0'); // open
+    await cache.get('https://test/e0'); // open; the scan of every entry runs behind it
+    await cache.sweep(); // wait for that scan, so only the put is counted
     await counting(storage, async counts => {
         counts.matches = 0;
         await cache.put('https://test/new', new Response(new Uint8Array(10)), 10);
@@ -90,6 +91,44 @@ test('lazy accounting: an expired entry reads as a miss and is deleted by the ne
     assert.ok(payloadUrls(storage).includes('https://test/old'), 'a read deletes nothing');
     await cache.put('https://test/new', new Response(new Uint8Array(10)), 10);
     assert.deepEqual(payloadUrls(storage), ['https://test/new']);
+});
+
+test('lazy accounting: a hit is one match, and the stored time comes back on the response', async () => {
+    const storage = new FakeCacheStorage();
+    let now = 1000;
+    const cache = new PersistentResponseCache(base(storage, { lazyAccounting: true, now: () => now }));
+    await cache.put('https://test/a', new Response(new Uint8Array(10)), 10);
+    now += 5;
+    await counting(storage, async counts => {
+        const hit = await cache.get('https://test/a');
+        assert.equal(counts.matches, 1);
+        assert.equal(hit.headers.get('x-edgewarn-cache-stored-at'), '1000');
+    });
+});
+
+test('lazy accounting: an entry stored before payloads carried their time is still read, from its metadata', async () => {
+    const storage = new FakeCacheStorage();
+    const cache = new PersistentResponseCache(base(storage, { lazyAccounting: true }));
+    await cache.put('https://test/old', new Response(new Uint8Array(10)), 10);
+    storage.caches.get('test-cache').headers.set('https://test/old', new Headers()); // as an older build wrote it
+    const hit = await cache.get('https://test/old');
+    assert.ok(hit);
+    assert.ok(Number(hit.headers.get('x-edgewarn-cache-stored-at')) > 0);
+});
+
+test('lazy accounting: the first read does not wait for the scan of every entry', async () => {
+    const storage = new FakeCacheStorage();
+    const seed = new PersistentResponseCache(base(storage, { lazyAccounting: true }));
+    await seed.put('https://test/a', new Response(new Uint8Array(10)), 10);
+    const store = storage.caches.get('test-cache');
+    let release;
+    const keys = store.keys.bind(store);
+    store.keys = async () => { await new Promise(r => { release = r; }); return keys(); };
+    const cache = new PersistentResponseCache(base(storage, { lazyAccounting: true }));
+    assert.ok(await cache.get('https://test/a'), 'served while the scan is still waiting on keys()');
+    store.keys = keys;
+    release?.();
+    await cache.sweep();
 });
 
 test('default accounting: a get takes one lock request and a put reconciles every entry', async () => {

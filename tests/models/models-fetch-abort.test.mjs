@@ -48,7 +48,8 @@ test('cancelling a running job aborts its fetch signal and nothing reaches the c
     release();
     await job;
     assert.deepEqual(posted, [], 'a cancelled job posts nothing');
-    assert.deepEqual(cache.puts, [], 'an aborted read is never written to the cache');
+    // The inventory was read in full before the cancel, so it is kept; the aborted message read is not.
+    assert.deepEqual(cache.puts.filter((p) => !p.key.endsWith('.idx@text')), [], 'an aborted read is never written to the cache');
 });
 
 test('a shared read continues for its other consumer when one consumer aborts', async () => {

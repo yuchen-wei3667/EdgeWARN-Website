@@ -144,10 +144,11 @@ export function useModelBarbs({ map, layerRef, enabled, shownFrame, readoutVersi
             const width = canvas.clientWidth;
             const height = canvas.clientHeight;
             const features: GeoJSON.Feature<GeoJSON.Point>[] = [];
-            for (let y = BARB_SPACING_PX / 2; y < height; y += BARB_SPACING_PX) {
+            const sample = layer.sampler();
+            for (let y = BARB_SPACING_PX / 2; sample && y < height; y += BARB_SPACING_PX) {
                 for (let x = BARB_SPACING_PX / 2; x < width; x += BARB_SPACING_PX) {
                     const ll = map.unproject([x, y]);
-                    const uv = layer.sample(ll.lng, ll.lat);
+                    const uv = sample(ll.lng, ll.lat);
                     if (!uv || uv.length < 2) continue;
                     const { speed, direction } = speedAndDirection(uv[0], uv[1]);
                     const kt = Math.min(BARB_MAX_KT, Math.round(convertMetersPerSecond(speed, 'kts') / BARB_STEP_KT) * BARB_STEP_KT);

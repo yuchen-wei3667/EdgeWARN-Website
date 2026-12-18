@@ -27,7 +27,9 @@ export function getModelPipeline(): ModelTilePipeline {
         readoutTileBytes: b.readoutTileBytes,
         config: {
             idxEntries: b.idxEntries,
+            idxBytes: b.idxBytes,
             memoryCacheBytes: b.memoryCacheBytes,
+            levelCacheBytes: b.levelCacheBytes,
             messageCacheBytes: b.messageCacheBytes,
             messageCacheMaxAgeMs: b.messageCacheMaxAgeMs,
             fetchConcurrency: b.fetchConcurrency,
