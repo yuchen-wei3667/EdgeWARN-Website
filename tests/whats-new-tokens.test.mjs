@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+// The "What's new" modal follows styling/STYLING.md: one token block per family on .root, nothing raw below it.
+
+const css = readFileSync(new URL('../src/components/WhatsNew/whatsNew.module.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+const tsx = readFileSync(new URL('../src/components/WhatsNew/WhatsNew.tsx', import.meta.url), 'utf8');
+const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim(), body: m[2] }));
+const isTokenRule = (rule) => rule.body.split(';').map((s) => s.trim()).filter(Boolean).some((d) => d.startsWith('--wn-'));
+
+test('no raw colours or sizes outside the token blocks', () => {
+    const offenders = [];
+    for (const rule of rules.filter((r) => !isTokenRule(r))) {
+        const body = rule.body.replace(/var\(--[\w-]+\)/g, '');
+        for (const found of body.matchAll(/#[0-9a-f]{3,8}\b|rgba?\(|(?<![\w.-])-?\d*\.?\d+(?:px|rem|em|ms|s|%|deg)(?![\w])/gi)) {
+            if (/^-?0*\.?0+(?:px|rem|em|ms|s|%|deg)$/.test(found[0]) || found[0] === '100%') continue;
+            offenders.push(`${rule.selector} { ${found[0]} }`);
+        }
+    }
+    assert.deepEqual(offenders, []);
+});
+
+test('no width breakpoints, only preference queries', () => {
+    const allowed = new Set([
+        '(prefers-reduced-motion: reduce)',
+        '(prefers-reduced-transparency: reduce)',
+        '(hover: hover) and (pointer: fine)',
+    ]);
+    const queries = [...css.matchAll(/@media\s*([^{]+)\{/g)].map((m) => m[1].trim());
+    assert.deepEqual(queries.filter((q) => !allowed.has(q)), []);
+});
+
+test('px only for hairlines, edges and focus rings', () => {
+    const px = [...css.matchAll(/(--wn-[\w-]+):\s*[^;]*\dpx/g)].map((m) => m[1]);
+    assert.deepEqual([...new Set(px)].sort(), ['--wn-focus', '--wn-hairline', '--wn-playhead-edge']);
+});
+
+test('the component writes only the selected version and the stagger index', () => {
+    assert.doesNotMatch(tsx, /#[0-9a-f]{3,8}\b/i);
+    const written = [...tsx.matchAll(/'(--[\w-]+)'\s*:/g)].map((m) => m[1]);
+    assert.deepEqual([...new Set(written)].sort(), ['--wn-i', '--wn-sel']);
+});

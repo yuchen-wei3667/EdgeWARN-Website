@@ -3,21 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FloatingWindowsApi } from '../floating';
 import { TOUR_STEPS, type TourStep, type TourTool } from './tourSteps';
+import { hasDeepLink, readTourSeen as readSeen, writeTourSeen as writeSeen } from './tourSeen';
 
-const SEEN_KEY = 'ew-map-tour-done';
 /** Let the map settle before the dimmer comes up. */
 const START_DELAY_MS = 1200;
 /** Opening a tool on its rail stop shows the window for a beat before the card moves on. */
 const ADVANCE_DELAY_MS = 450;
-
-const readSeen = (): boolean => {
-    try { return window.localStorage.getItem(SEEN_KEY) === '1'; } catch { return true; }
-};
-const writeSeen = () => {
-    try { window.localStorage.setItem(SEEN_KEY, '1'); } catch { /* storage unavailable */ }
-};
-/** A shared link (layers, a model, a station in the URL) opens as sent, with no tour over it. */
-const hasDeepLink = (): boolean => window.location.search !== '';
 
 interface Props {
     /** Desktop only, once the map is up. */
