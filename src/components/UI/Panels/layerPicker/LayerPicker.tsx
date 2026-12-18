@@ -38,6 +38,8 @@ interface LayerPickerProps {
     searchId?: string;
     /** Archive mode: live-only rows are disabled and say why. */
     archive?: boolean;
+    /** The map runs without EdgeWARN Core: the rows that need it are disabled and say why. */
+    coreOff?: boolean;
 }
 
 const RASTER_SOURCES = new Set(['mrms', 'goes']);
@@ -107,7 +109,7 @@ function useMouseScrollX(ref: { current: HTMLDivElement | null }, active: boolea
  */
 export default function LayerPicker({
     layerState, products, activeLayers, onLayerToggle, onOpacityChange, nwsAlertsLoading, memory, onOpenModels,
-    scope = 'all', unavailable, searchId = LAYER_SEARCH_ID, archive = false,
+    scope = 'all', unavailable, searchId = LAYER_SEARCH_ID, archive = false, coreOff = false,
 }: LayerPickerProps) {
     const [query, setQuery] = useState('');
     const [picked, setPicked] = useState<string | null>(null);
@@ -124,7 +126,7 @@ export default function LayerPicker({
             .map((section) => ({ ...section, families: section.families.filter((family) => RASTER_SOURCES.has(family.source)), singles: [] }))
             .filter((section) => section.families.length > 0);
     }, [products, scope]);
-    const input: LayerBindingInput = { layerState, activeLayers, onLayerToggle, onOpacityChange, radarSource: layerState.radarSource, archive };
+    const input: LayerBindingInput = { layerState, activeLayers, onLayerToggle, onOpacityChange, radarSource: layerState.radarSource, archive, coreOff };
 
     const searchIndex = useMemo(() => buildLayerSearchIndex(sections), [sections]);
     const shown = useMemo(

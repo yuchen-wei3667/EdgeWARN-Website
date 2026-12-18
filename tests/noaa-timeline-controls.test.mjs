@@ -4,7 +4,6 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { parseTimestampUTC } from '@edgewarn/web-utils/time';
-import { fillTimelineGaps } from '../src/utils/helpers/timelineGaps.ts';
 
 // Execute the actual hook with controlled effects and deferred NOAA listings. This exercises
 // timeline changes and cleanup without a map, worker, or live NOAA connection.
@@ -31,7 +30,6 @@ function harness() {
         react,
         '@/utils/helpers/debug': { debugLog() {} },
         '@edgewarn/web-utils/time': { parseTimestampUTC },
-        '@/utils/helpers/timelineGaps': { fillTimelineGaps },
         '../layers/mrms/mrmsSource': { isMrmsProduct: (id) => id === 'mrms', MRMS_UNAVAILABLE_REASON: 'MRMS unavailable', fetchMrmsTimelineFor: (id, times, opts) => list(id, null, times, opts) },
         '../layers/goes/goesSource': { isGoesS3Product: (id) => id === 'goes', GOES_UNAVAILABLE_REASON: 'GOES unavailable', fetchGoesBandTimelineFor: list },
         '@edgewarn/web-utils/goes': { DEFAULT_GOES_SECTOR: 'C', goesFrameKey: (id, sector) => `${id}@${sector}` },
@@ -52,7 +50,7 @@ function harness() {
         window: { addEventListener() {}, removeEventListener() {} },
     });
     const props = {
-        apiRef: { current: { fetchTimestamps: async () => props.timestamps } },
+        fetchLiveFrames: async () => props.timestamps,
         timestamps: ['20261011-110000', '20261011-120000'], currentIndex: 0, isConnected: true,
         activeLayers: { mrms: { visible: true, opacity: 1 }, goes: { visible: true, opacity: 1 } },
         goesSector: 'C',
@@ -112,4 +110,37 @@ test('sector changes and periodic refresh re-list the same timeline; opacity doe
     assert.ok(h.requests.slice(4).every((request) => iso(request).join() === '2026-10-11T11:00:00.000Z,2026-10-11T12:00:00.000Z'));
     h.dispose();
     assert.ok(h.requests.slice(4).every((request) => request.signal.aborted));
+});
+
+test('the 30 s refresh takes the live frames from whichever source the map runs on and keeps the cursor on the shown time', async () => {
+    const h = harness();
+    const set = { timestamps: [], index: [] };
+    h.props.setTimestamps = (next) => set.timestamps.push(next);
+    h.props.setCurrentIndex = (next) => set.index.push(next);
+    h.props.timestamps = ['20261011-120000', '20261011-120200'];
+    h.props.currentIndex = 1;
+    let calls = 0;
+    // A slid window: the oldest frame dropped off, a new one arrived, as the MRMS live listing does without Core.
+    h.props.fetchLiveFrames = async () => { calls += 1; return ['20261011-120200', '20261011-120400']; };
+    h.render();
+    const refresh = [...h.timers.values()].find((timer) => timer.delay === 30000);
+    await refresh.run();
+    assert.equal(calls, 1);
+    // Copied into this realm: the hook runs in a vm context, whose arrays are not this one's.
+    assert.deepEqual([...set.timestamps.at(-1)], ['20261011-120200', '20261011-120400']);
+    assert.deepEqual(set.index, [0], 'the cursor stays on 12:02 now that it is the first frame');
+    h.dispose();
+});
+
+test('no refresh timer runs while the map has no live source', () => {
+    const offline = harness();
+    offline.props.isConnected = false;
+    offline.render();
+    assert.ok(![...offline.timers.values()].some((timer) => timer.delay === 30000));
+    offline.dispose();
+    const sourceless = harness();
+    sourceless.props.fetchLiveFrames = undefined;
+    sourceless.render();
+    assert.ok(![...sourceless.timers.values()].some((timer) => timer.delay === 30000));
+    sourceless.dispose();
 });

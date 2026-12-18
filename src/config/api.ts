@@ -11,6 +11,13 @@ export const EDGEWARN_API_ROUTES = {
   health: '/health/ready',
 } as const;
 
+/**
+ * Header the site's `/edgewarn-api` proxy adds when it could not get an answer from EdgeWARN Core: `not-configured`
+ * when the operator never pointed it at a Core (or turned it off), `unreachable` when the Core it was given did not
+ * answer. Core's own responses never carry it.
+ */
+export const EDGEWARN_CORE_STATE_HEADER = 'x-edgewarn-core';
+
 export const EDGEWARN_ALERT_QUERY = { source: 'official' } as const;
 
 export const EDGEWARN_PAGE_SIZE = 1000;

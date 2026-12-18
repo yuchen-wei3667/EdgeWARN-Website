@@ -35,8 +35,12 @@ cp .env.example .env.local   # optional for local work; see Configuration
 npm run dev                  # http://localhost:3000
 ```
 
-The map, models, soundings and dashboard work without EdgeWARN Core; storm cells, EdgeWARN alert snapshots and the
-live frame list need it. Run Core locally on port 5000, or point `EDGEWARN_API_UPSTREAM` at one.
+The map, models, soundings and dashboard work without EdgeWARN Core; storm cells, StormProb and EdgeWARN alert
+snapshots need it. Run Core locally on port 5000, or point `EDGEWARN_API_UPSTREAM` at one. Without Core the
+interactive map builds its own live timeline from the last 6 hours of scans of the product it shows (the span Core
+keeps): the MRMS product, else the GOES product in its sector, else MRMS composite reflectivity. It does the same when
+Core answers with no frames yet. It shows NWS warnings from IEM's archive and says whether Core is not configured,
+unreachable or has no frames yet.
 
 For production:
 
@@ -62,7 +66,7 @@ docker compose --profile core up -d --build   # also EdgeWARN Core, as the `core
   read when the container starts, so one image can point at any EdgeWARN Core or Umami.
 - EdgeWARN Core has no published image yet. Build `edgewarn-core:3.2.0` in an EdgeWARN-Core checkout
   (`docker compose build` there) and set `EDGEWARN_CORE_DIR` to that checkout so the `core` service finds its
-  config. Without the profile, set `EDGEWARN_API_UPSTREAM` to your Core.
+  config. Without the profile, set `EDGEWARN_API_UPSTREAM` to your Core, or to `off` to run the website alone.
 - The daily card's post log is kept in the `daily-history` volume (`/app/data`), so it survives a redeploy.
 - Behind nginx, set `AUTOMATION_TRUSTED_PROXIES=1` so rate limits count each client, not the proxy.
 - `GET /api/health` answers 200 without calling any upstream; the image's `HEALTHCHECK` uses it.
@@ -78,7 +82,7 @@ The rest are read when the server **runs**.
 
 | Variable | Read at | Default | What it does |
 | --- | --- | --- | --- |
-| `EDGEWARN_API_UPSTREAM` | run | `http://127.0.0.1:5000` | EdgeWARN Core that the same-origin `/edgewarn-api` proxy forwards to. Never exposed to the browser. |
+| `EDGEWARN_API_UPSTREAM` | run | `http://127.0.0.1:5000` | EdgeWARN Core that the same-origin `/edgewarn-api` proxy forwards to. Never exposed to the browser. `off` runs without Core; the map then reads "EdgeWARN-Core is not configured", as it does when the variable is unset and nothing answers on the default address. A set address that does not answer reads "unreachable". |
 | `UMAMI_UPSTREAM` | run | `http://127.0.0.1:5555` | Umami server behind the first-party `/telemetry` proxy. |
 | `NEXT_PUBLIC_EDGEWARN_API_URL` | build | `/edgewarn-api` | Where the browser sends API calls: the same-origin proxy by default. |
 | `NEXT_PUBLIC_SITE_URL` | build | `http://localhost:3000` | Public address, used in the sitemap, `robots.txt` and social cards. |

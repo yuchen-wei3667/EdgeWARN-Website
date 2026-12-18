@@ -48,6 +48,55 @@ test('the Core proxy falls back to 127.0.0.1:5000 and answers 502 when Core is d
   assert.equal(response.status, 502);
 });
 
+test('without EDGEWARN_API_UPSTREAM a Core that does not answer reads "not configured"', async t => {
+  withEnv(t, { EDGEWARN_API_UPSTREAM: undefined });
+  stubFetch(() => {
+    throw new TypeError('fetch failed');
+  });
+  const response = await askCore(['health', 'ready']);
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get('x-edgewarn-core'), 'not-configured');
+});
+
+test('a Core set in EDGEWARN_API_UPSTREAM that does not answer reads "unreachable"', async t => {
+  withEnv(t, { EDGEWARN_API_UPSTREAM: 'http://core:5000' });
+  stubFetch(() => {
+    throw new TypeError('fetch failed');
+  });
+  const response = await askCore(['api', 'v3', 'storm-snapshots']);
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get('x-edgewarn-core'), 'unreachable');
+});
+
+test('EDGEWARN_API_UPSTREAM=off (or empty) answers 503 "not configured" without calling anything', async t => {
+  for (const value of ['off', 'OFF', ' none ', 'disabled', 'false', '']) {
+    withEnv(t, { EDGEWARN_API_UPSTREAM: value });
+    forbidFetch();
+    const response = await askCore(['api', 'v3', 'storm-snapshots']);
+    assert.equal(response.status, 503, `"${value}"`);
+    assert.equal(response.headers.get('x-edgewarn-core'), 'not-configured', `"${value}"`);
+  }
+});
+
+test('Core\'s own answers, errors included, never carry the Core state header', async t => {
+  withEnv(t, { EDGEWARN_API_UPSTREAM: 'http://core:5000' });
+  stubFetch(url => (url.includes('missing') ? new Response('nope', { status: 503 }) : json({ data: [] })));
+  assert.equal((await askCore(['api'])).headers.get('x-edgewarn-core'), null);
+  const failing = await askCore(['missing']);
+  assert.equal(failing.status, 503);
+  assert.equal(failing.headers.get('x-edgewarn-core'), null);
+});
+
+test('a telemetry upstream that does not answer is a plain 502, with no Core state', async t => {
+  withEnv(t, { UMAMI_UPSTREAM: 'http://umami:3000' });
+  stubFetch(() => {
+    throw new TypeError('fetch failed');
+  });
+  const response = await umamiScript(new Request(`${SITE}/telemetry/script.js`));
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get('x-edgewarn-core'), null);
+});
+
 test('the proxy drops hop-by-hop headers and the decoded encoding, and keeps the rest', async t => {
   withEnv(t, { EDGEWARN_API_UPSTREAM: 'http://core:5000' });
   const calls = stubFetch(() => new Response('{}', { headers: { 'content-encoding': 'gzip', 'content-type': 'application/json', 'x-core': '1' } }));

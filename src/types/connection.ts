@@ -1,4 +1,6 @@
 import type { ArchiveSpan } from '@/components/Map/archive/archiveModel';
+import type { CoreAvailability } from '@/utils/api/coreStatus';
+import type { LiveClock } from '@/components/Map/layers/liveClock';
 
 // Colormap types for weather product visualization
 export interface ColormapThreshold {
@@ -33,7 +35,11 @@ export interface LayerState {
     // Add other layer specific props if needed
 }
 
-export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'degraded' | 'offline';
+/**
+ * `standalone`: EdgeWARN Core is not configured, unreachable or has no frames yet, and the interactive map runs on
+ * the latest MRMS or GOES scans by itself (`coreAvailability` says which).
+ */
+export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'degraded' | 'offline' | 'standalone';
 
 export interface UseMapConnectionReturn {
     // URLs
@@ -46,6 +52,17 @@ export interface UseMapConnectionReturn {
     isAutoConnecting: boolean;
     loading: boolean;
     error: string | null;
+    /** Why the map runs without EdgeWARN Core, while it does (`standalone`); null otherwise. */
+    coreAvailability: CoreAvailability | null;
+    /**
+     * The step of loading the live frames under way: asking Core, then listing the NOAA scans of the product on the
+     * map if Core did not answer.
+     */
+    liveLoading: 'core' | 'noaa' | null;
+    /** The newest live frames, from Core or, without it, from the latest scans of the product on the map. */
+    fetchLiveFrames: () => Promise<string[]>;
+    /** Without Core, whose scans are the frames: the MRMS or GOES product on the map (`liveClockFor`). */
+    setLiveClock: (clock: LiveClock) => void;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- importing the API class here would make a circular import.
     apiRef: React.MutableRefObject<any>;
