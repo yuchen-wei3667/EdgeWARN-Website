@@ -105,6 +105,29 @@ test('on the interactive map an unreachable Core leaves the map on the latest MR
     assert.deepEqual(h.probeUrls, ['/edgewarn-api']);
 });
 
+test('a Core with no frames yet leaves the map on the latest MRMS scans', async () => {
+    const h = harness({ core: async () => [] });
+    await h.connect();
+    const state = h.read();
+    assert.equal(state.connectionStatus, 'standalone');
+    assert.equal(state.coreAvailability, 'no-frames');
+    assert.equal(state.isConnected, false);
+    assert.equal(state.error, null);
+    assert.equal(state.liveLoading, null);
+    assert.equal(state.loading, false);
+    assert.deepEqual(state.timestamps, MRMS_FRAMES);
+    assert.equal(state.currentIndex, MRMS_FRAMES.length - 1);
+    assert.deepEqual(h.probeUrls, [], 'Core answered, so it is not probed');
+    // The refresh lists newer scans, not Core's empty list.
+    assert.deepEqual(await state.fetchLiveFrames(), [...MRMS_FRAMES, '20261011-121000']);
+
+    // The homepage has no Core-less mode: it stays connected to Core with an empty timeline, as before.
+    const home = harness({ pathname: '/', core: async () => [] });
+    await home.connect();
+    assert.equal(home.read().connectionStatus, 'online');
+    assert.deepEqual(home.read().timestamps, []);
+});
+
 test('the proxy saying Core is not configured is shown as not configured', async () => {
     const h = harness({ core: unreachableCore, coreHealth: 'not-configured' });
     await h.connect();

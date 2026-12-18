@@ -294,6 +294,13 @@ export function useMapConnection(): UseMapConnectionReturn {
             apiRef.current = createEdgeWARNClient(finalApiUrl);
 
             const ts = fillTimelineGaps(await withTimeout(apiRef.current.fetchTimestamps(), CORE_CONNECT_TIMEOUT_MS, 'EdgeWARN Core did not answer in time'));
+            // A Core with no frames yet (before its first storm snapshot) gives the timeline nothing to draw MRMS or
+            // GOES at, so the interactive map runs on the product's own scans as it does when Core does not answer.
+            if (ts.length === 0 && routeRunsWithoutCore(pathname)) {
+                setIsConnected(false);
+                await runWithoutCore('no-frames');
+                return;
+            }
             liveSourceRef.current = 'core';
             setCoreAvailability(null);
             // In archive mode the timeline is the archive's; EdgeWARN's list waits until LIVE.

@@ -36,8 +36,8 @@ export interface LayerState {
 }
 
 /**
- * `standalone`: EdgeWARN Core is not configured or unreachable, and the interactive map runs on the latest MRMS
- * scans by itself (`coreAvailability` says which).
+ * `standalone`: EdgeWARN Core is not configured, unreachable or has no frames yet, and the interactive map runs on
+ * the latest MRMS or GOES scans by itself (`coreAvailability` says which).
  */
 export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'degraded' | 'offline' | 'standalone';
 

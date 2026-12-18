@@ -3,8 +3,9 @@ import { EDGEWARN_API_ROUTES, EDGEWARN_CORE_STATE_HEADER } from '@/config/api';
 /**
  * Why the map is running without EdgeWARN Core. `not-configured`: the site was never pointed at a Core (or it was
  * turned off). `unreachable`: a Core was set up, by the operator or in the connection panel, and did not answer.
+ * `no-frames`: Core answered with an empty frame list, as it does before its first storm snapshot is written.
  */
-export type CoreAvailability = 'not-configured' | 'unreachable';
+export type CoreAvailability = 'not-configured' | 'unreachable' | 'no-frames';
 
 /** How long the probe waits before calling Core unreachable. */
 const CORE_PROBE_TIMEOUT_MS = 8_000;
@@ -12,6 +13,7 @@ const CORE_PROBE_TIMEOUT_MS = 8_000;
 export const CORE_AVAILABILITY_TEXT: Record<CoreAvailability, string> = {
     'not-configured': 'EdgeWARN-Core is not configured',
     unreachable: 'EdgeWARN-Core is unreachable',
+    'no-frames': 'EdgeWARN-Core has no frames yet',
 };
 
 /** What the map does without Core, said once under the state. */

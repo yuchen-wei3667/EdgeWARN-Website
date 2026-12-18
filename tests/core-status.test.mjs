@@ -22,6 +22,7 @@ function fetcherAnswering(response) {
 test('the texts the map shows are the ones asked for', () => {
     assert.equal(CORE_AVAILABILITY_TEXT['not-configured'], 'EdgeWARN-Core is not configured');
     assert.equal(CORE_AVAILABILITY_TEXT.unreachable, 'EdgeWARN-Core is unreachable');
+    assert.equal(CORE_AVAILABILITY_TEXT['no-frames'], 'EdgeWARN-Core has no frames yet');
 });
 
 test('the proxy\'s "not configured" answer reads as not configured', async () => {
