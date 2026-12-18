@@ -17,7 +17,8 @@
     "lint": "eslint --max-warnings 0",
     "test": "node --test --import ./tests/setup.mjs \"tests/**/*.test.mjs\"",
     "lint:dead": "knip",
-    "lint:dupes": "jscpd"
+    "lint:dupes": "jscpd",
+    "release:next": "node ./scripts/release-next.mjs"
   },
   "dependencies": {
     "@edgewarn/web-utils": "^2026.12.7-alpha.1",

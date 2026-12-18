@@ -73,4 +73,18 @@ Read [`styling/STYLING.md`](styling/STYLING.md) before any CSS or visual change.
   frame`. Types in use: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `chore`.
 - Keep a pull request to one change. Say what a user would see before and after, and how you checked it.
 - Target the `dev` branch. `main` follows `dev` when a set of changes is ready.
-- Don't change the `version` field in `package.json`; the site is not versioned.
+- Don't change the `version` field in `package.json` by hand; a release changes it (below).
+
+## Release notes
+
+The map, models and dashboard show a "What's new" modal once after a release, listing the changes since the
+visitor last dismissed it on that page.
+
+- `CHANGELOG.md` holds the **current version only**. Every older version is kept as
+  `content/releases/<version>.md`, one file each, never edited once archived.
+- Each change is one line under `## New`, `## Improved` or `## Fixed`, tagged with the pages it affects:
+  `- [map, models] What changed, in plain words.` Pages are `map`, `models` and `dashboard`. Write for people using
+  the site, not for developers.
+- To start a release, run `npm run release:next 1.2.0`. It archives the current `CHANGELOG.md`, writes a fresh one
+  for 1.2.0 and sets `package.json` to 1.2.0. `npm test` fails until the new headline and at least one change are
+  written.

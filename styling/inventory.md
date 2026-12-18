@@ -27,6 +27,7 @@ Every stylesheet in `src/`, with its token prefix, family, the test that guards 
 | `Map/ui/GoesSectorControl.module.css` | unprefixed `--colour-`, `--space-` | `goes-sector-ui.test.mjs` | Tokened | Rename to a prefix |
 | `Map/ui/GoesLoadStatus.module.css` | unprefixed `--colour-`, `--space-` | `goes-sector-ui.test.mjs` | Tokened | Rename to a prefix |
 | `UI/Panels/AlertListPanel.module.css` | reads `--ew-*` | none | Legacy | Raw px padding |
+| `WhatsNew/whatsNew.module.css` | `--wn-` | `whats-new-tokens.test.mjs` | Standard | The "What's new" modal on the map, models and dashboard. Instrument by default; `[data-family='briefing']` swaps in the Briefing palette on the dashboard; phone sheet on `[data-phone]` |
 
 ## Briefing family (dashboard, phone map)
 
