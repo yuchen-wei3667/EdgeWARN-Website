@@ -100,6 +100,8 @@
     --wn-press: 100ms;
     --wn-hover-dur: 120ms;
     --wn-stagger: 40ms;
+    /* lines past this one arrive together, so a long release is never blank when scrolled */
+    --wn-stagger-max: 8;
     --wn-slide: 1.125rem;
     --wn-rise: 0.5rem;
     --wn-start-scale: 0.96;
@@ -322,6 +324,8 @@
     min-height: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    /* the row stops at max-height, so long notes scroll instead of running under the footer */
+    grid-template-rows: minmax(0, 1fr);
     max-height: var(--wn-body-h);
 }
 
@@ -509,7 +513,7 @@
 
 .release:not([data-dir='none']) .kind,
 .release:not([data-dir='none']) .change {
-    animation-delay: calc(var(--wn-stagger) * var(--wn-i));
+    animation-delay: calc(var(--wn-stagger) * min(var(--wn-i), var(--wn-stagger-max)));
 }
 
 @keyframes wn-slide-in {

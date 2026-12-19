@@ -9,6 +9,7 @@ import { setModalOpen } from '@/components/Map/keyboard/modalState';
 import { MAP_TOUR_DONE_EVENT, mapTourWillRun } from '@/components/Map/ui/tour/tourSeen';
 import { lookedAfterDismiss, unseenReleases, type ChangeKind, type ReleaseNote, type ReleaseRoute } from '@/utils/releases/releaseNotes';
 import { readVersionsLooked, writeVersionsLooked } from './versionsLooked';
+import { createWheelSteps } from './wheelSteps';
 import styles from './whatsNew.module.css';
 
 interface WhatsNewProps {
@@ -29,10 +30,7 @@ const OPEN_DELAY_MS: Record<ReleaseRoute, number> = { map: 1200, models: 600, da
 const KIND_LABEL: Record<ChangeKind, string> = { new: 'New', improved: 'Improved', fixed: 'Fixed' };
 /** Matches --wn-exit, so the dialog closes once its fade has run. */
 const EXIT_MS = 160;
-/** Wheel travel that steps one version, and the pause before the next step, so a flick moves a version or two. */
-const WHEEL_STEP_PX = 40;
-const WHEEL_LOCK_MS = 360;
-const WHEEL_IDLE_MS = 200;
+/** One line of a wheel that reports lines instead of pixels. */
 const LINE_PX = 16;
 /** A phone swipe on the version strip shorter than this is a tap. */
 const SWIPE_PX = 24;
@@ -142,24 +140,16 @@ export default function WhatsNew({ route, releases }: WhatsNewProps) {
   useEffect(() => {
     const win = windowRef.current;
     if (!win || count < 2) return;
-    let travel = 0;
-    let lockedUntil = 0;
-    let lastAt = 0;
+    const step = createWheelSteps();
     const onWheel = (event: WheelEvent) => {
       const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
       const delta = (horizontal ? event.deltaX : event.deltaY) * (event.deltaMode === 1 ? LINE_PX : 1);
       const notes = notesRef.current;
-      if (notes && notes.contains(event.target as Node) && canScroll(notes, delta, horizontal)) return;
+      const inNotes = !!notes?.contains(event.target as Node);
+      const move = step({ now: performance.now(), delta, inNotes, notesCanScroll: !!notes && canScroll(notes, delta, horizontal) });
+      if (move === 'scroll') return;
       event.preventDefault();
-      const now = performance.now();
-      if (now - lastAt > WHEEL_IDLE_MS) travel = 0;
-      lastAt = now;
-      if (now < lockedUntil) return;
-      travel += delta;
-      if (Math.abs(travel) < WHEEL_STEP_PX) return;
-      select(selectedRef.current + Math.sign(travel));
-      travel = 0;
-      lockedUntil = now + WHEEL_LOCK_MS;
+      if (move) select(selectedRef.current + move);
     };
     win.addEventListener('wheel', onWheel, { passive: false });
     return () => win.removeEventListener('wheel', onWheel);

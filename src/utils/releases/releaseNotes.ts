@@ -81,13 +81,16 @@ export function parseReleaseNote(source: string, name = 'release notes'): Releas
 
   const changes: ReleaseChange[] = [];
   let kind: ChangeKind | null = null;
-  const body = lines.slice(end + 1).join('\n').replace(/<!--[\s\S]*?-->/g, '');
+  // A comment takes whole lines. One that opens inside a change is refused below, since it could hide the next ones.
+  const body = lines.slice(end + 1).join('\n').replace(/^[ \t]*<!--(?:(?!-->|<!--)[\s\S])*-->[ \t]*$/gm, '');
   for (const line of body.split('\n')) {
     const trimmed = line.trim();
     if (!trimmed) continue;
+    if (trimmed.includes('<!--')) fail(`"${trimmed}" opens a comment that is not closed on lines of its own`);
     const heading = /^##\s+(.+)$/.exec(trimmed);
     if (heading) {
-      kind = HEADINGS[heading[1].trim().toLowerCase()] ?? fail(`unknown section "${heading[1]}" (use New, Improved or Fixed)`);
+      const name = heading[1].trim().toLowerCase();
+      kind = Object.hasOwn(HEADINGS, name) ? HEADINGS[name] : fail(`unknown section "${heading[1]}" (use New, Improved or Fixed)`);
       continue;
     }
     const item = /^-\s+\[([^\]]*)\]\s+(.+)$/.exec(trimmed);

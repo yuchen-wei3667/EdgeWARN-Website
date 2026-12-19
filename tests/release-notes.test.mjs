@@ -70,6 +70,22 @@ over lines -->
     assert.throws(() => parseReleaseNote(head.replace('1.0.0', 'v1')), /MAJOR.MINOR.PATCH/);
 });
 
+const HEAD = '---\nversion: 1.0.0\ndate: 2026-12-18\nheadline: H\n---\n';
+
+test('a section named like an Object.prototype member is unknown', () => {
+    for (const name of ['constructor', '__proto__']) {
+        assert.throws(() => parseReleaseNote(`${HEAD}## ${name}\n- [map] X.`), /unknown section/);
+    }
+});
+
+test('a comment never hides a change', () => {
+    const texts = (body) => parseReleaseNote(`${HEAD}## New\n${body}`).changes.map((change) => change.text);
+    assert.deepEqual(texts('<!-- one line -->\n- [map] A.\n  <!-- two\n- [map] hidden on purpose\nlines -->\n- [map] B.'), ['A.', 'B.']);
+    assert.throws(() => texts('- [map] Write <!-- here.\n- [map] Lost.\n- [map] Ends --> here.'), /opens a comment/);
+    assert.throws(() => texts('- [map] A. <!-- TODO -->'), /opens a comment/);
+    assert.throws(() => texts('<!-- never closed\n- [map] Lost.\n<!-- closed -->'), /opens a comment/);
+});
+
 test('versions order by number, not by text', () => {
     assert.ok(compareVersions('1.10.0', '1.9.0') > 0);
     assert.ok(compareVersions('1.0.2', '1.0.10') < 0);

@@ -37,6 +37,12 @@ test('px only for hairlines, edges and focus rings', () => {
     assert.deepEqual([...new Set(px)].sort(), ['--wn-focus', '--wn-hairline', '--wn-playhead-edge']);
 });
 
+test('long notes scroll inside the window and arrive without a long stagger', () => {
+    const body = rules.find((rule) => rule.selector === '.body').body;
+    assert.match(body, /grid-template-rows:\s*minmax\(0, 1fr\)/);
+    assert.match(css, /animation-delay:\s*calc\(var\(--wn-stagger\) \* min\(var\(--wn-i\), var\(--wn-stagger-max\)\)\)/);
+});
+
 test('the component writes only the selected version and the stagger index', () => {
     assert.doesNotMatch(tsx, /#[0-9a-f]{3,8}\b/i);
     const written = [...tsx.matchAll(/'(--[\w-]+)'\s*:/g)].map((m) => m[1]);
