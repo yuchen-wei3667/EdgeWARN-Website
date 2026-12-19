@@ -64,6 +64,13 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/**
+ * Characters that make a note read differently from its source: control characters, zero-width and other invisible
+ * ones, text direction controls, and more than four accents stacked on one letter. The zero-width joiners (U+200C,
+ * U+200D) stay allowed, since emoji and some scripts need them.
+ */
+const DECEPTIVE_RE = /\p{Cc}|[\u00AD\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]|\p{M}{5,}/u;
+
 /** Whether `value` is a `YYYY-MM-DD` day that exists; `Date` alone would roll 30 February over into March. */
 function isCalendarDate(value: string): boolean {
   if (!DATE_RE.test(value)) return false;
@@ -74,6 +81,12 @@ function isCalendarDate(value: string): boolean {
 /** Parses one release file. Throws with the file's name and the offending line when it breaks the format. */
 export function parseReleaseNote(source: string, name = 'release notes'): ReleaseNote {
   const fail = (why: string): never => { throw new Error(`${name}: ${why}`); };
+  const checkText = (what: string, text: string): void => {
+    const found = DECEPTIVE_RE.exec(text);
+    if (!found) return;
+    const code = found[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0');
+    fail(`${what} "${text}" has an invisible, direction or stacked character (U+${code} at position ${found.index + 1})`);
+  };
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   if (lines[0]?.trim() !== '---') fail('must start with a --- front matter block');
   const end = lines.indexOf('---', 1);
@@ -91,6 +104,7 @@ export function parseReleaseNote(source: string, name = 'release notes'): Releas
   if (!isVersion(version)) fail(`version "${version}" is not MAJOR.MINOR.PATCH`);
   if (!isCalendarDate(date)) fail(`date "${date}" is not a YYYY-MM-DD day`);
   if (!headline) fail('headline is missing');
+  checkText('headline', headline);
 
   const changes: ReleaseChange[] = [];
   let kind: ChangeKind | null = null;
@@ -114,7 +128,9 @@ export function parseReleaseNote(source: string, name = 'release notes'): Releas
     for (const route of routes) {
       if (!(RELEASE_ROUTES as readonly string[]).includes(route)) fail(`unknown page "${route}" (use ${RELEASE_ROUTES.join(', ')})`);
     }
-    changes.push({ kind: kind!, routes: routes as ReleaseRoute[], text: item![2].trim() });
+    const text = item![2].trim();
+    checkText('change', text);
+    changes.push({ kind: kind!, routes: routes as ReleaseRoute[], text });
   }
   return { version, date, headline, changes };
 }

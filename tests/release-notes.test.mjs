@@ -102,6 +102,21 @@ test('a quoted headline loses its quotes, and only those', () => {
     assert.throws(() => headline('""'), /headline is missing/);
 });
 
+test('invisible, direction and stacked characters are refused, real scripts and emoji are not', () => {
+    const change = (text) => parseReleaseNote(`${HEAD}## New\n- [map] ${text}`).changes[0].text;
+    const headline = (text) => parseReleaseNote(HEAD.replace('headline: H', `headline: ${text}`)).headline;
+    for (const bad of ['\u200B', 'Open \u202Egnp.exe', 'a\u2066b', 'a\0b', `Z${'\u0301'.repeat(5)}`]) {
+        assert.throws(() => change(bad), /invisible, direction or stacked character/, JSON.stringify(bad));
+        assert.throws(() => headline(bad), /invisible, direction or stacked character/, JSON.stringify(bad));
+    }
+    assert.throws(() => change('ab\u200B'), /U\+200B at position 3/);
+    const vietnamese = 'Đặng Thị Ngọc Hân';
+    for (const good of [vietnamese, vietnamese.normalize('NFD'), 'تعرض الخريطة أحدث صور الرادار', '地図は最新です', '👩🏽‍💻 ❤️ Emoji']) {
+        assert.equal(change(good), good);
+        assert.equal(headline(good), good);
+    }
+});
+
 test('changes group once per kind, with each line counted across the groups', () => {
     const change = (kind, text) => ({ kind, routes: ['map'], text });
     assert.deepEqual(groupByKind([change('new', 'A'), change('fixed', 'B'), change('new', 'C')]), [
