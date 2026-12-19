@@ -154,4 +154,5 @@ public issue. Everyone taking part is expected to follow the [Code of Conduct](C
 ## License
 
 MIT, see [LICENSE](LICENSE). Some dependencies and data carry their own licences, listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). In particular, the built JavaScript chunks that bundle the Open-Meteo
+file reader (the point-series and sounding workers, and the OM grid adapter) are distributed under GPL-2.0-only, not MIT.
