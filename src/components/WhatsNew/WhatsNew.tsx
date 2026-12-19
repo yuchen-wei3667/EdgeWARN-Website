@@ -7,8 +7,9 @@ import { MAP_COMPACT_QUERY, MAP_PHONE_QUERY } from '@/components/Map/breakpoints
 import { PHONE_QUERY } from '@/components/Dashboard/breakpoints';
 import { setModalOpen } from '@/components/Map/keyboard/modalState';
 import { MAP_TOUR_DONE_EVENT, mapTourWillRun } from '@/components/Map/ui/tour/tourSeen';
-import { lookedAfterDismiss, unseenReleases, type ChangeKind, type ReleaseNote, type ReleaseRoute } from '@/utils/releases/releaseNotes';
+import { ROUTE_RELEASE_LIMIT, groupByKind, lookedAfterDismiss, unseenReleases, type ChangeKind, type ReleaseNote, type ReleaseRoute } from '@/utils/releases/releaseNotes';
 import { readVersionsLooked, writeVersionsLooked } from './versionsLooked';
+import { createWheelSteps } from './wheelSteps';
 import styles from './whatsNew.module.css';
 
 interface WhatsNewProps {
@@ -29,27 +30,13 @@ const OPEN_DELAY_MS: Record<ReleaseRoute, number> = { map: 1200, models: 600, da
 const KIND_LABEL: Record<ChangeKind, string> = { new: 'New', improved: 'Improved', fixed: 'Fixed' };
 /** Matches --wn-exit, so the dialog closes once its fade has run. */
 const EXIT_MS = 160;
-/** Wheel travel that steps one version, and the pause before the next step, so a flick moves a version or two. */
-const WHEEL_STEP_PX = 40;
-const WHEEL_LOCK_MS = 360;
-const WHEEL_IDLE_MS = 200;
+/** One line of a wheel that reports lines instead of pixels. */
 const LINE_PX = 16;
 /** A phone swipe on the version strip shorter than this is a tap. */
 const SWIPE_PX = 24;
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const formatDate = (date: string) => dateLabel.format(new Date(`${date}T00:00:00Z`));
-
-/** One group per kind, in the order the notes list them; `start` is the group's first line among all of them. */
-const groupByKind = (changes: ReleaseNote['changes']) => {
-  const groups: Array<{ kind: ChangeKind; start: number; texts: string[] }> = [];
-  changes.forEach(({ kind, text }, index) => {
-    const last = groups.at(-1);
-    if (last?.kind === kind) last.texts.push(text);
-    else groups.push({ kind, start: index, texts: [text] });
-  });
-  return groups;
-};
 
 /** Whether `el` can still scroll by `delta` on the axis it scrolls. */
 const canScroll = (el: HTMLElement, delta: number, horizontal: boolean): boolean => {
@@ -142,24 +129,16 @@ export default function WhatsNew({ route, releases }: WhatsNewProps) {
   useEffect(() => {
     const win = windowRef.current;
     if (!win || count < 2) return;
-    let travel = 0;
-    let lockedUntil = 0;
-    let lastAt = 0;
+    const step = createWheelSteps();
     const onWheel = (event: WheelEvent) => {
       const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
       const delta = (horizontal ? event.deltaX : event.deltaY) * (event.deltaMode === 1 ? LINE_PX : 1);
       const notes = notesRef.current;
-      if (notes && notes.contains(event.target as Node) && canScroll(notes, delta, horizontal)) return;
+      const inNotes = !!notes?.contains(event.target as Node);
+      const move = step({ now: performance.now(), delta, inNotes, notesCanScroll: !!notes && canScroll(notes, delta, horizontal) });
+      if (move === 'scroll') return;
       event.preventDefault();
-      const now = performance.now();
-      if (now - lastAt > WHEEL_IDLE_MS) travel = 0;
-      lastAt = now;
-      if (now < lockedUntil) return;
-      travel += delta;
-      if (Math.abs(travel) < WHEEL_STEP_PX) return;
-      select(selectedRef.current + Math.sign(travel));
-      travel = 0;
-      lockedUntil = now + WHEEL_LOCK_MS;
+      if (move) select(selectedRef.current + move);
     };
     win.addEventListener('wheel', onWheel, { passive: false });
     return () => win.removeEventListener('wheel', onWheel);
@@ -222,7 +201,12 @@ export default function WhatsNew({ route, releases }: WhatsNewProps) {
         <header className={styles.header}>
           <div>
             <h2 id="whats-new-title" className={styles.title}>{TITLE[route]}</h2>
-            {many && <p className={styles.subtitle}>{count} updates since your last visit</p>}
+            {/* At the limit there may be older ones the page was never sent, so it does not claim a full count. */}
+            {many && (
+              <p className={styles.subtitle}>
+                {count < ROUTE_RELEASE_LIMIT ? `${count} updates since your last visit` : `The ${count} latest updates`}
+              </p>
+            )}
           </div>
           <button type="button" className={styles.close} onClick={dismiss} aria-label="Close">
             <X aria-hidden="true" />
