@@ -1,9 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseReleaseNote, releasesForRoute, type ReleaseNote, type ReleaseRoute } from '@/utils/releases/releaseNotes';
-
-/** The most releases one page is sent. Someone further behind sees these and never the older ones. */
-const ROUTE_RELEASE_LIMIT = 12;
+import { ROUTE_RELEASE_LIMIT, parseReleaseNote, releasesForRoute, type ReleaseNote, type ReleaseRoute } from '@/utils/releases/releaseNotes';
 
 /** CHANGELOG.md holds the current version only; every older one is archived as content/releases/<version>.md. */
 const CHANGELOG = 'CHANGELOG.md';
