@@ -43,6 +43,16 @@ test('long notes scroll inside the window and arrive without a long stagger', ()
     assert.match(css, /animation-delay:\s*calc\(var\(--wn-stagger\) \* min\(var\(--wn-i\), var\(--wn-stagger-max\)\)\)/);
 });
 
+test('unbroken text wraps, so the notes never scroll sideways', () => {
+    for (const selector of ['.headline', '.change']) {
+        assert.match(rules.find((rule) => rule.selector === selector).body, /overflow-wrap:\s*anywhere/, selector);
+    }
+});
+
+test('at the release limit the subtitle does not claim a full count', () => {
+    assert.match(tsx, /count < ROUTE_RELEASE_LIMIT \? `\$\{count\} updates since your last visit` : `The \$\{count\} latest updates`/);
+});
+
 test('the component writes only the selected version and the stagger index', () => {
     assert.doesNotMatch(tsx, /#[0-9a-f]{3,8}\b/i);
     const written = [...tsx.matchAll(/'(--[\w-]+)'\s*:/g)].map((m) => m[1]);

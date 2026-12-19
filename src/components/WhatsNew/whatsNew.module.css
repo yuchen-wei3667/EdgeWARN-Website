@@ -548,6 +548,7 @@
     font-weight: var(--wn-w-head);
     letter-spacing: var(--wn-track-headline);
     line-height: var(--wn-lead-tight);
+    overflow-wrap: anywhere;
     text-wrap: balance;
 }
 
@@ -576,6 +577,7 @@
     position: relative;
     padding-left: var(--wn-indent);
     color: var(--wn-body);
+    overflow-wrap: anywhere;
     text-wrap: pretty;
 }
 

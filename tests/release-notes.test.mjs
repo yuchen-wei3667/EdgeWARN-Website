@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
     RELEASE_HEADLINE_STUB,
     compareVersions,
+    groupByKind,
     lookedAfterDismiss,
     parseReleaseNote,
     releasesForRoute,
@@ -84,6 +85,29 @@ test('a comment never hides a change', () => {
     assert.throws(() => texts('- [map] Write <!-- here.\n- [map] Lost.\n- [map] Ends --> here.'), /opens a comment/);
     assert.throws(() => texts('- [map] A. <!-- TODO -->'), /opens a comment/);
     assert.throws(() => texts('<!-- never closed\n- [map] Lost.\n<!-- closed -->'), /opens a comment/);
+});
+
+test('a date must exist on the calendar', () => {
+    const on = (date) => parseReleaseNote(HEAD.replace('2026-12-18', date)).date;
+    assert.equal(on('2028-02-29'), '2028-02-29');
+    for (const date of ['2026-02-30', '2026-02-29', '2026-13-01']) assert.throws(() => on(date), /is not a YYYY-MM-DD day/);
+});
+
+test('a quoted headline loses its quotes, and only those', () => {
+    const headline = (text) => parseReleaseNote(HEAD.replace('headline: H', `headline: ${text}`)).headline;
+    assert.equal(headline('"Radar: now faster"'), 'Radar: now faster');
+    assert.equal(headline("'Radar'"), 'Radar');
+    assert.equal(headline('"Split" and "Compare"'), '"Split" and "Compare"');
+    assert.equal(headline("What's new"), "What's new");
+    assert.throws(() => headline('""'), /headline is missing/);
+});
+
+test('changes group once per kind, with each line counted across the groups', () => {
+    const change = (kind, text) => ({ kind, routes: ['map'], text });
+    assert.deepEqual(groupByKind([change('new', 'A'), change('fixed', 'B'), change('new', 'C')]), [
+        { kind: 'new', start: 0, texts: ['A', 'C'] },
+        { kind: 'fixed', start: 2, texts: ['B'] },
+    ]);
 });
 
 test('versions order by number, not by text', () => {

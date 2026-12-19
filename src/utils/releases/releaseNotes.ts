@@ -22,6 +22,9 @@
 /** The headline `npm run release:next` writes into a fresh CHANGELOG.md; the release test fails while it is still there. */
 export const RELEASE_HEADLINE_STUB = 'Write a one-line headline for this release';
 
+/** The most releases one page is sent. Someone further behind sees these and never the older ones. */
+export const ROUTE_RELEASE_LIMIT = 12;
+
 export const RELEASE_ROUTES =['map', 'models', 'dashboard'] as const;
 export type ReleaseRoute = (typeof RELEASE_ROUTES)[number];
 
@@ -45,6 +48,8 @@ export interface ReleaseNote {
 
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** A value wrapped in one pair of quotes, as YAML allows. */
+const QUOTED_RE = /^(["'])((?:(?!\1).)*)\1$/;
 const HEADINGS: Record<string, ChangeKind> = { new: 'new', improved: 'improved', fixed: 'fixed' };
 
 export const isVersion = (value: string): boolean => VERSION_RE.test(value);
@@ -57,6 +62,13 @@ export function compareVersions(a: string, b: string): number {
     if (pa[i] !== pb[i]) return pa[i] - pb[i];
   }
   return 0;
+}
+
+/** Whether `value` is a `YYYY-MM-DD` day that exists; `Date` alone would roll 30 February over into March. */
+function isCalendarDate(value: string): boolean {
+  if (!DATE_RE.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
 /** Parses one release file. Throws with the file's name and the offending line when it breaks the format. */
@@ -74,9 +86,10 @@ export function parseReleaseNote(source: string, name = 'release notes'): Releas
     if (!match) fail(`bad front matter line "${line}"`);
     meta[match![1]] = match![2].trim();
   }
-  const { version = '', date = '', headline = '' } = meta;
+  const { version = '', date = '' } = meta;
+  const headline = (meta.headline ?? '').replace(QUOTED_RE, '$2').trim();
   if (!isVersion(version)) fail(`version "${version}" is not MAJOR.MINOR.PATCH`);
-  if (!DATE_RE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) fail(`date "${date}" is not YYYY-MM-DD`);
+  if (!isCalendarDate(date)) fail(`date "${date}" is not a YYYY-MM-DD day`);
   if (!headline) fail('headline is missing');
 
   const changes: ReleaseChange[] = [];
@@ -104,6 +117,25 @@ export function parseReleaseNote(source: string, name = 'release notes'): Releas
     changes.push({ kind: kind!, routes: routes as ReleaseRoute[], text: item![2].trim() });
   }
   return { version, date, headline, changes };
+}
+
+/**
+ * One group per kind, in the order the notes first name them, so a repeated section joins the first one. `start` is
+ * the group's first line among all of them.
+ */
+export function groupByKind(changes: readonly ReleaseChange[]): Array<{ kind: ChangeKind; start: number; texts: string[] }> {
+  const byKind = new Map<ChangeKind, string[]>();
+  for (const { kind, text } of changes) {
+    const texts = byKind.get(kind);
+    if (texts) texts.push(text);
+    else byKind.set(kind, [text]);
+  }
+  let next = 0;
+  return [...byKind].map(([kind, texts]) => {
+    const start = next;
+    next += texts.length;
+    return { kind, start, texts };
+  });
 }
 
 /**

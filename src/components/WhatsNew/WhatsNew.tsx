@@ -7,7 +7,7 @@ import { MAP_COMPACT_QUERY, MAP_PHONE_QUERY } from '@/components/Map/breakpoints
 import { PHONE_QUERY } from '@/components/Dashboard/breakpoints';
 import { setModalOpen } from '@/components/Map/keyboard/modalState';
 import { MAP_TOUR_DONE_EVENT, mapTourWillRun } from '@/components/Map/ui/tour/tourSeen';
-import { lookedAfterDismiss, unseenReleases, type ChangeKind, type ReleaseNote, type ReleaseRoute } from '@/utils/releases/releaseNotes';
+import { ROUTE_RELEASE_LIMIT, groupByKind, lookedAfterDismiss, unseenReleases, type ChangeKind, type ReleaseNote, type ReleaseRoute } from '@/utils/releases/releaseNotes';
 import { readVersionsLooked, writeVersionsLooked } from './versionsLooked';
 import { createWheelSteps } from './wheelSteps';
 import styles from './whatsNew.module.css';
@@ -37,17 +37,6 @@ const SWIPE_PX = 24;
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const formatDate = (date: string) => dateLabel.format(new Date(`${date}T00:00:00Z`));
-
-/** One group per kind, in the order the notes list them; `start` is the group's first line among all of them. */
-const groupByKind = (changes: ReleaseNote['changes']) => {
-  const groups: Array<{ kind: ChangeKind; start: number; texts: string[] }> = [];
-  changes.forEach(({ kind, text }, index) => {
-    const last = groups.at(-1);
-    if (last?.kind === kind) last.texts.push(text);
-    else groups.push({ kind, start: index, texts: [text] });
-  });
-  return groups;
-};
 
 /** Whether `el` can still scroll by `delta` on the axis it scrolls. */
 const canScroll = (el: HTMLElement, delta: number, horizontal: boolean): boolean => {
@@ -212,7 +201,12 @@ export default function WhatsNew({ route, releases }: WhatsNewProps) {
         <header className={styles.header}>
           <div>
             <h2 id="whats-new-title" className={styles.title}>{TITLE[route]}</h2>
-            {many && <p className={styles.subtitle}>{count} updates since your last visit</p>}
+            {/* At the limit there may be older ones the page was never sent, so it does not claim a full count. */}
+            {many && (
+              <p className={styles.subtitle}>
+                {count < ROUTE_RELEASE_LIMIT ? `${count} updates since your last visit` : `The ${count} latest updates`}
+              </p>
+            )}
           </div>
           <button type="button" className={styles.close} onClick={dismiss} aria-label="Close">
             <X aria-hidden="true" />
