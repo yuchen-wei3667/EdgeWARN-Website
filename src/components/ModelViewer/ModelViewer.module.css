@@ -207,14 +207,13 @@
     --mv-raob-dot-chosen: 0.5625rem;
     --mv-raob-halo: 0.125rem;
     --mv-raob-pane-width: 50%;
-    /* cross section: a glass sheet docked above the step bar that rises from the bottom edge, where the tool sits */
-    --mv-section-height: 18rem;
-    --mv-section-inset: 1rem;
-    --mv-section-left: 4.5rem;
-    --mv-section-rise: 1.5rem;
+    /* cross section: a strip docked between the map and the step bar; the map shrinks to make room, so nothing is covered */
+    --mv-section-height: clamp(16rem, 38vh, 30rem);
+    --mv-section-grip-height: 0.75rem;
+    --mv-section-grip-width: 2.5rem;
+    --mv-section-grip-bar: 0.25rem;
     --mv-section-time: 320ms;
     --mv-section-loading-opacity: 0.55;
-    --mv-z-section: 520;
 
     display: contents;
 }
@@ -1015,8 +1014,13 @@
 .layerRow input:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: var(--mv-focus-width); }
 
 /* Cross section: the sheet, its header (field picker, status, close), the plot and the hover readout. */
-.section { position: absolute; left: var(--mv-section-left); right: var(--mv-section-inset); bottom: var(--mv-section-inset); z-index: var(--mv-z-section); height: var(--mv-section-height); display: flex; flex-direction: column; border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-lg); background: var(--mv-glass); backdrop-filter: var(--mv-blur); -webkit-backdrop-filter: var(--mv-blur); box-shadow: var(--mv-shadow); color: var(--mv-text); animation: section-rise var(--mv-section-time) var(--mv-sheet-ease); }
-@keyframes section-rise { from { transform: translateY(var(--mv-section-rise)); opacity: 0; } }
+.section { position: relative; flex: none; height: var(--mv-section-size, var(--mv-section-height)); display: flex; flex-direction: column; border-top: var(--mv-hairline) solid var(--mv-line); background: var(--mv-surface); color: var(--mv-text); animation: section-open var(--mv-section-time) var(--mv-sheet-ease); }
+@keyframes section-open { from { height: 0; } }
+.sectionGrip { flex: none; display: flex; align-items: center; justify-content: center; height: var(--mv-section-grip-height); cursor: row-resize; touch-action: none; }
+.sectionGrip::before { content: ''; width: var(--mv-section-grip-width); height: var(--mv-section-grip-bar); border-radius: var(--mv-section-grip-bar); background: var(--mv-line); transition: background var(--mv-fast); }
+.sectionGrip:hover::before, .sectionGrip[data-dragging='true']::before { background: var(--mv-muted); }
+.sectionGrip:focus-visible { outline: none; }
+.sectionGrip:focus-visible::before { background: var(--mv-accent); }
 .sectionHead { display: flex; align-items: center; gap: var(--mv-space-3); padding: var(--mv-space-1) var(--mv-space-1) 0 var(--mv-space-3); }
 .sectionTitle { margin: 0; font-size: var(--mv-text-sm); font-weight: var(--mv-weight-strong); white-space: nowrap; }
 .sectionEnds { margin-left: var(--mv-space-1); font-weight: var(--mv-weight-medium); color: var(--mv-faint); }
@@ -1034,8 +1038,8 @@
 .sectionReadout { position: absolute; top: var(--mv-space-2); left: var(--mv-center); transform: translateX(var(--mv-center-shift)); margin: 0; padding: var(--mv-space-1) var(--mv-space-2); border-radius: var(--mv-radius-md); background: var(--mv-glass); font-size: var(--mv-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
     .section { animation: none; }
-    .sectionPlot { transition: none; }
+    .sectionPlot, .sectionGrip::before { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-    .section, .sectionReadout { background: var(--mv-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .sectionReadout { background: var(--mv-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }

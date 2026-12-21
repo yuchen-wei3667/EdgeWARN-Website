@@ -1,7 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import { X } from 'lucide-react';
+import { rootFontSizePx } from '@/utils/helpers/dom';
+import { clampToRange } from '@/utils/helpers/math';
 import { findColormapByKey, type Colormap } from '@edgewarn/web-utils/colormap';
 import type { WindSpeedUnit } from '@edgewarn/web-utils/met';
 import { getSettings } from '@/hooks/useSettings';
@@ -12,8 +15,16 @@ import { useCrossSection } from './useCrossSection';
 import styles from '../ModelViewer.module.css';
 
 const MS_TO_KNOTS = 1.943844;
+/** The strip's shortest height, and the map height it always leaves above it, in rem. */
+const MIN_SECTION_REM = 10;
+const MIN_MAP_REM = 12;
+/** Arrow keys on the grip move the edge this far, in rem (Shift: four times). */
+const KEY_STEP_REM = 2;
+/** Room kept around the A to B line when the map is moved to show it, in rem. */
+const FIT_PADDING_REM = 3;
 
 interface Props {
+    map: MapLibreMap | null;
     line: SectionLine;
     model: string;
     initMs: number | null;
@@ -34,8 +45,18 @@ function formatter(field: SectionField, tempUnit: 'C' | 'F', windSpeedUnit: Wind
     }
 }
 
-/** The section under the map: field picker, the plot, and what the pointer is over. */
-export function CrossSectionPanel({ line, model, initMs, validMs, colormaps, tempUnit, windSpeedUnit, onClose }: Props) {
+/** Moves the map just enough to show both ends of the line, when the strip has pushed one out of view. */
+function keepLineInView(map: MapLibreMap | null, line: SectionLine) {
+    if (!map) return;
+    map.resize();
+    const bounds = map.getBounds();
+    if (bounds.contains([line.a.lng, line.a.lat]) && bounds.contains([line.b.lng, line.b.lat])) return;
+    map.fitBounds([[Math.min(line.a.lng, line.b.lng), Math.min(line.a.lat, line.b.lat)], [Math.max(line.a.lng, line.b.lng), Math.max(line.a.lat, line.b.lat)]],
+        { padding: FIT_PADDING_REM * rootFontSizePx(), maxZoom: map.getZoom(), duration: 0 });
+}
+
+/** The section docked under the map: a grip to resize it, field picker, the plot, and what the pointer is over. */
+export function CrossSectionPanel({ map, line, model, initMs, validMs, colormaps, tempUnit, windSpeedUnit, onClose }: Props) {
     const [fieldId, setFieldId] = useState<SectionFieldId>('temperature');
     const state = useCrossSection({ line, model, initMs, validMs, field: fieldId });
     const field = sectionField(fieldId);
@@ -46,6 +67,65 @@ export function CrossSectionPanel({ line, model, initMs, validMs, colormaps, tem
     const format = formatter(field, tempUnit, windSpeedUnit);
     const colormap = findColormapByKey(colormaps, field.colormap);
     const grid = state.kind === 'ready' ? state.grid : null;
+    const sectionRef = useRef<HTMLElement>(null);
+    const [height, setHeight] = useState<number | null>(null);
+    const [dragging, setDragging] = useState(false);
+
+    // A new line, or the strip finishing its opening, may leave an end under the strip: bring it back into view.
+    const showLine = useCallback(() => keepLineInView(map, line), [map, line]);
+    useEffect(() => {
+        const frame = requestAnimationFrame(showLine);
+        return () => cancelAnimationFrame(frame);
+    }, [showLine]);
+
+    // The step bar's legend card floats above the bar: lift it by the strip's height so it stays on the map.
+    useEffect(() => {
+        const section = sectionRef.current, column = section?.parentElement;
+        if (!section || !column) return;
+        const observer = new ResizeObserver(([entry]) => column.style.setProperty('--tl-legend-lift', `${entry.borderBoxSize[0].blockSize}px`));
+        observer.observe(section);
+        return () => { observer.disconnect(); column.style.removeProperty('--tl-legend-lift'); };
+    }, []);
+
+    const heightLimits = () => {
+        const rem = rootFontSizePx();
+        const column = sectionRef.current?.parentElement?.getBoundingClientRect().height ?? 0;
+        return { low: MIN_SECTION_REM * rem, high: column - MIN_MAP_REM * rem };
+    };
+    const resizeTo = (next: number) => {
+        const { low, high } = heightLimits();
+        setHeight(clampToRange(next, low, high));
+    };
+    const currentHeight = () => sectionRef.current?.getBoundingClientRect().height ?? 0;
+
+    const onGripDown = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const startY = event.clientY, startHeight = currentHeight();
+        setDragging(true);
+        const grip = event.currentTarget;
+        const move = (e: PointerEvent) => resizeTo(startHeight + startY - e.clientY);
+        const up = () => {
+            grip.removeEventListener('pointermove', move);
+            grip.removeEventListener('pointerup', up);
+            grip.removeEventListener('pointercancel', up);
+            setDragging(false);
+            showLine();
+        };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', up);
+        grip.addEventListener('pointercancel', up);
+    };
+    const onGripKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        const step = KEY_STEP_REM * rootFontSizePx() * (event.shiftKey ? 4 : 1);
+        const { low, high } = heightLimits();
+        const next = event.key === 'ArrowUp' ? currentHeight() + step : event.key === 'ArrowDown' ? currentHeight() - step
+            : event.key === 'Home' ? high : event.key === 'End' ? low : null;
+        if (next === null) return;
+        event.preventDefault();
+        resizeTo(next);
+        requestAnimationFrame(showLine);
+    };
 
     useEffect(() => {
         const element = plotRef.current;
@@ -64,7 +144,7 @@ export function CrossSectionPanel({ line, model, initMs, validMs, colormaps, tem
         canvas.height = Math.round(size.height * dpr);
         if (!grid) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
         const formatValue = formatter(sectionField(fieldId), tempUnit, windSpeedUnit);
-        drawSection(ctx, grid, { width: size.width, height: size.height, dpr, colormap, formatKm: km, formatPressure: (p) => String(p), formatValue });
+        drawSection(ctx, grid, { width: size.width, height: size.height, dpr, colormap, formatKm: km, formatPressure: (p) => `${p} hPa`, formatValue });
     }, [grid, size, colormap, fieldId, tempUnit, windSpeedUnit]);
 
     const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -87,7 +167,11 @@ export function CrossSectionPanel({ line, model, initMs, validMs, colormaps, tem
             : state.kind === 'error' || state.kind === 'unsupported' ? state.message : '';
 
     return (
-        <section className={styles.section} aria-label="Cross section">
+        <section ref={sectionRef} className={styles.section} aria-label="Cross section" onAnimationEnd={showLine}
+            style={height === null ? undefined : { '--mv-section-size': `${height}px` } as React.CSSProperties}>
+            <div className={styles.sectionGrip} role="separator" aria-orientation="horizontal" aria-label="Resize cross section" tabIndex={0}
+                aria-valuenow={height === null ? undefined : Math.round(height)} data-dragging={dragging}
+                onPointerDown={onGripDown} onKeyDown={onGripKey} />
             <div className={styles.sectionHead}>
                 <h2 className={styles.sectionTitle}>Cross section <span className={styles.sectionEnds}>A to B</span></h2>
                 <div className={styles.sectionFields} role="group" aria-label="Section field">

@@ -238,19 +238,6 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
                             </MapToolbar>
                         )}
 
-                        {!isPhone && !viewer.runSet && sectionLine && (
-                            <CrossSectionPanel
-                                line={sectionLine}
-                                model={model}
-                                initMs={viewer.selected?.initMs ?? null}
-                                validMs={viewer.validMs}
-                                colormaps={colormaps}
-                                tempUnit={tempUnit}
-                                windSpeedUnit={windSpeedUnit}
-                                onClose={() => setSectionLine(null)}
-                            />
-                        )}
-
                         {pageNotes.length > 0 && !dismissed && (
                             <div className={styles.notice}>
                                 <p className={styles.status}>
@@ -288,6 +275,21 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
                             </>
                         )}
                     </div>
+
+                    {/* Docked under the map, not over it: the map shrinks to make room and keeps the line in view. */}
+                    {!isPhone && !viewer.runSet && sectionLine && (
+                        <CrossSectionPanel
+                            map={viewer.map}
+                            line={sectionLine}
+                            model={model}
+                            initMs={viewer.selected?.initMs ?? null}
+                            validMs={viewer.validMs}
+                            colormaps={colormaps}
+                            tempUnit={tempUnit}
+                            windSpeedUnit={windSpeedUnit}
+                            onClose={() => setSectionLine(null)}
+                        />
+                    )}
 
                     <ForecastStepBar
                         cells={cells}

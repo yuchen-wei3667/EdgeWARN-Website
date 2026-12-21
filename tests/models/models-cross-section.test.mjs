@@ -4,7 +4,7 @@ import { OPEN_METEO_BUCKET } from '@edgewarn/web-utils/models';
 import {
     SECTION_MAX_SAMPLES, sectionField, sectionGrid, sectionRequest, sectionRunUrl, sectionSamples, sectionTarget, standardPressure,
 } from '../../src/utils/models/crossSection.ts';
-import { plotArea, pressureOfY, rowOfPressure, sampleOfX, valueAt, yOfPressure } from '../../src/components/ModelViewer/crossSection/sectionDraw.ts';
+import { drawSection, plotArea, pressureOfY, rowOfPressure, sampleOfX, valueAt, yOfPressure } from '../../src/components/ModelViewer/crossSection/sectionDraw.ts';
 import { sampleAlong } from '../../src/utils/models/om/pointRunner.ts';
 
 /**
@@ -124,4 +124,54 @@ test('plot geometry maps pressure on a log scale and samples by distance', () =>
     assert.equal(sampleOfX(area.x1, grid, area), 2);
     assert.equal(sampleOfX((area.x0 + area.x1) / 2, grid, area), 1);
     assert.equal(valueAt(grid.values, 3, 4, 0.5, 0.5), (1 + 2 + 4 + 5) / 4);
+});
+
+test('the canvas draws an opaque field, spaced axis labels, labelled isentropes and a marked colour bar', () => {
+    const n = 5, rows = 4;
+    const levels = [1000, 850, 500, 100];
+    const km = [0, 75, 150, 225, 300];
+    const values = Float32Array.from({ length: n * rows }, (_, i) => i);
+    const theta = Float32Array.from({ length: n * rows }, (_, i) => 280 + Math.floor(i / n) * 8 + (i % n) * 8);
+    const grid = { levels, km, values, theta, surfaceP: Float32Array.from({ length: n }, () => 1013) };
+    const calls = [];
+    const canvas = { width: 800, height: 500 };
+    const ctx = new Proxy({
+        canvas,
+        createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+        putImageData: (...args) => calls.push(['putImageData', ...args]),
+    }, {
+        get(target, prop) {
+            if (prop in target) return target[prop];
+            return (...args) => calls.push([prop, ...args]);
+        },
+        set(target, prop, value) {
+            calls.push(['set', prop, value]);
+            target[prop] = value;
+            return true;
+        },
+    });
+    const colormap = { name: 'test', description: '', type: 'test', units: 'u', interpolate: true, range: [0, 15], thresholds: [{ value: 0, rgb: [20, 40, 80] }, { value: 15, rgb: [240, 120, 40] }] };
+    drawSection(ctx, grid, {
+        width: canvas.width, height: canvas.height, dpr: 2, colormap,
+        formatKm: (value) => `${value} km`, formatPressure: (value) => `${value} hPa`, formatValue: (value) => `${Math.round(value)} u`,
+    });
+
+    // The plot ground is painted opaque before the field pixels are written.
+    const backgroundIndex = calls.findIndex((call) => call[0] === 'fillRect' && call[1] === 66 && call[2] === 16);
+    const imageIndex = calls.findIndex((call) => call[0] === 'putImageData');
+    assert.ok(backgroundIndex >= 0 && backgroundIndex < imageIndex, 'plot background is filled before the field');
+    assert.ok(calls.some((call) => call[0] === 'set' && call[1] === 'fillStyle' && call[2] === '#0a1224'));
+
+    // Pressure labels keep at least the configured gap; distance labels fit the width.
+    const pressureLabels = calls.filter((call) => call[0] === 'fillText' && / hPa$/.test(call[1]));
+    assert.ok(pressureLabels.length >= 4);
+    for (let i = 1; i < pressureLabels.length; i++) assert.ok(pressureLabels[i - 1][3] - pressureLabels[i][3] >= 22);
+    const distanceLabels = calls.filter((call) => call[0] === 'fillText' && / km$/.test(call[1]));
+    assert.ok(distanceLabels.length >= 3 && distanceLabels.length <= 7);
+
+    // Major isentropes are labelled, and the colour bar has five labels.
+    const thetaLabels = calls.filter((call) => call[0] === 'strokeText' && / K$/.test(call[1]));
+    assert.ok(thetaLabels.length > 0);
+    const barLabels = calls.filter((call) => call[0] === 'fillText' && / u$/.test(call[1]));
+    assert.equal(barLabels.length, 5);
 });

@@ -89,8 +89,14 @@ export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, op
     const { width, height, dpr } = opts;
     const area = plotArea(width, height);
     const n = grid.km.length, rows = grid.levels.length;
+    const plotW = area.x1 - area.x0, plotH = area.y1 - area.y0;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+    // An opaque ground under the field: the map behind the glass sheet must not show through gaps or under the ground.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = PLOT.background;
+    ctx.fillRect(area.x0, area.y0, plotW, plotH);
 
     // The field, one device pixel at a time inside the plot area.
     const px0 = Math.round(area.x0 * dpr), px1 = Math.round(area.x1 * dpr), py0 = Math.round(area.y0 * dpr), py1 = Math.round(area.y1 * dpr);
@@ -110,11 +116,12 @@ export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, op
                 image.data[o] = cr; image.data[o + 1] = cg; image.data[o + 2] = cb; image.data[o + 3] = 255;
             }
         }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.putImageData(image, px0, py0);
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const xOfKm = (km: number) => area.x0 + (km / (grid.km[n - 1] || 1)) * (area.x1 - area.x0);
+    const xOfKm = (km: number) => area.x0 + (km / (grid.km[n - 1] || 1)) * plotW;
     const xOfSample = (k: number) => {
         const k0 = Math.min(n - 2, Math.max(0, Math.floor(k)));
         return xOfKm(grid.km[k0] + (k - k0) * (grid.km[k0 + 1] - grid.km[k0]));
@@ -125,18 +132,53 @@ export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, op
         return yOfPressure(p, grid, area);
     };
 
-    // Isentropes.
+    // Pressure ticks that fit without their labels colliding, and a distance tick count that suits the plot width.
+    const pressureTicks: { p: number; y: number }[] = [];
+    for (const p of PLOT.pressureTicks) {
+        if (p > bottomOf(grid) || p < topOf(grid)) continue;
+        const y = yOfPressure(p, grid, area);
+        if (pressureTicks.length && pressureTicks[pressureTicks.length - 1].y - y < PLOT.pressureLabelGap) continue;
+        pressureTicks.push({ p, y });
+    }
+    const total = grid.km[n - 1] || 0;
+    const tickCount = Math.max(2, Math.min(6, Math.floor(plotW / 110)));
+    const distanceTicks = Array.from({ length: tickCount + 1 }, (_, t) => {
+        const km = (total * t) / tickCount;
+        return { km, x: xOfKm(km) };
+    });
+
+    // Grid lines and data stay inside the plot frame.
     ctx.save();
     ctx.beginPath();
-    ctx.rect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
+    ctx.rect(area.x0, area.y0, plotW, plotH);
     ctx.clip();
+
+    ctx.strokeStyle = PLOT.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const tick of pressureTicks) {
+        const y = Math.round(tick.y) + 0.5;
+        ctx.moveTo(area.x0, y);
+        ctx.lineTo(area.x1, y);
+    }
+    for (const tick of distanceTicks.slice(1, -1)) {
+        const x = Math.round(tick.x) + 0.5;
+        ctx.moveTo(x, area.y0);
+        ctx.lineTo(x, area.y1);
+    }
+    ctx.stroke();
+
+    // Isentropes, with their labels on the major lines.
     const lines = contourTexels({ nx: n, ny: rows, factor: 1, values: grid.theta }, PLOT.thetaInterval);
+    const labels: { x: number; y: number; angle: number; text: string }[] = [];
     for (const line of lines) {
         if (line.level > PLOT.thetaMax) continue;
         const major = Math.round(line.level / PLOT.thetaInterval) % PLOT.thetaMajorEvery === 0;
         const width = major ? PLOT.thetaMajorWidth : PLOT.thetaWidth;
+        const points = line.points.map(([c, r]) => [xOfSample(c), yOfRow(r)] as const);
+        if (points.length < 2) continue;
         ctx.beginPath();
-        line.points.forEach(([c, r], i) => (i ? ctx.lineTo(xOfSample(c), yOfRow(r)) : ctx.moveTo(xOfSample(c), yOfRow(r))));
+        points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
         // A dark halo under the light line keeps it readable over the pale ends of a colour scale.
         ctx.strokeStyle = PLOT.thetaHalo;
         ctx.lineWidth = width + PLOT.thetaHaloWidth;
@@ -144,6 +186,44 @@ export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, op
         ctx.strokeStyle = PLOT.theta;
         ctx.lineWidth = width;
         ctx.stroke();
+
+        if (!major) continue;
+        const lengths = [0];
+        for (let i = 1; i < points.length; i++) {
+            lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+        }
+        const length = lengths[lengths.length - 1];
+        if (length < PLOT.thetaLabelMargin * 1.5) continue;
+        const step = PLOT.thetaLabelSpacing;
+        for (let target = Math.min(length / 2, step * 0.5); target < length; target += step) {
+            let i = 1;
+            while (i < lengths.length - 1 && lengths[i] < target) i++;
+            const span = lengths[i] - lengths[i - 1] || 1;
+            const f = (target - lengths[i - 1]) / span;
+            const x = points[i - 1][0] + (points[i][0] - points[i - 1][0]) * f;
+            const y = points[i - 1][1] + (points[i][1] - points[i - 1][1]) * f;
+            if (x < area.x0 + PLOT.thetaLabelMargin || x > area.x1 - PLOT.thetaLabelMargin || y < area.y0 + 14 || y > area.y1 - 14) continue;
+            if (labels.some((other) => Math.hypot(other.x - x, other.y - y) < PLOT.thetaLabelClearance)) continue;
+            let angle = Math.atan2(points[i][1] - points[i - 1][1], points[i][0] - points[i - 1][0]);
+            if (angle > Math.PI / 2) angle -= Math.PI;
+            else if (angle < -Math.PI / 2) angle += Math.PI;
+            labels.push({ x, y, angle, text: `${Math.round(line.level)} K` });
+        }
+    }
+    ctx.font = PLOT.thetaLabelFont;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    for (const label of labels) {
+        ctx.save();
+        ctx.translate(label.x, label.y);
+        ctx.rotate(label.angle);
+        ctx.strokeStyle = PLOT.thetaLabelHalo;
+        ctx.lineWidth = 3;
+        ctx.strokeText(label.text, 0, 0);
+        ctx.fillStyle = PLOT.thetaLabel;
+        ctx.fillText(label.text, 0, 0);
+        ctx.restore();
     }
 
     // The ground, from the surface pressure down.
@@ -161,46 +241,46 @@ export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, op
     }
     ctx.restore();
 
+    // The plot frame separates the field from the chrome around it.
+    ctx.strokeStyle = PLOT.frame;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(area.x0, area.y0, plotW, plotH);
+
     // Axes: pressure on the left, distance below.
     ctx.font = PLOT.font;
     ctx.fillStyle = PLOT.text;
-    ctx.strokeStyle = PLOT.grid;
-    ctx.lineWidth = 1;
-    ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
-    for (const p of PLOT.pressureTicks) {
-        if (p > bottomOf(grid) || p < topOf(grid)) continue;
-        const y = yOfPressure(p, grid, area);
-        ctx.beginPath();
-        ctx.moveTo(area.x0, y);
-        ctx.lineTo(area.x1, y);
-        ctx.stroke();
-        ctx.fillText(opts.formatPressure(p), area.x0 - 6, y);
+    ctx.textBaseline = 'middle';
+    for (const tick of pressureTicks) {
+        ctx.fillText(opts.formatPressure(tick.p), area.x0 - 8, tick.y);
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const total = grid.km[n - 1] || 0;
-    const ticks = 5;
-    for (let t = 0; t <= ticks; t++) {
-        const km = (total * t) / ticks;
-        ctx.fillText(opts.formatKm(km), xOfKm(km), area.y1 + 6);
+    for (const tick of distanceTicks) {
+        ctx.fillText(opts.formatKm(tick.km), tick.x, area.y1 + 8);
     }
 
-    // Colour bar on the right.
+    // Colour bar on the right, with labels along its length.
     if (opts.colormap) {
         const [lo, hi] = opts.colormap.range;
         const bx = area.x1 + PLOT.colorBarGap;
-        const bh = area.y1 - area.y0;
+        const bh = plotH;
         for (let y = 0; y < bh; y++) {
             const [cr, cg, cb] = mapValueToRgba(hi - ((hi - lo) * y) / bh, opts.colormap, [lo, hi]);
             ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
             ctx.fillRect(bx, area.y0 + y, PLOT.colorBarWidth, 1);
         }
+        ctx.strokeStyle = PLOT.frame;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, area.y0, PLOT.colorBarWidth, bh);
         ctx.fillStyle = PLOT.text;
         ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillText(opts.formatValue(hi), bx + PLOT.colorBarWidth + 4, area.y0);
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(opts.formatValue(lo), bx + PLOT.colorBarWidth + 4, area.y1);
+        ctx.textBaseline = 'middle';
+        for (let t = 0; t <= PLOT.colorBarTicks; t++) {
+            const f = t / PLOT.colorBarTicks;
+            const y = area.y0 + f * bh;
+            ctx.fillRect(bx + PLOT.colorBarWidth, Math.round(y), 4, 1);
+            ctx.fillText(opts.formatValue(hi - (hi - lo) * f), bx + PLOT.colorBarWidth + 8, y);
+        }
     }
 }
