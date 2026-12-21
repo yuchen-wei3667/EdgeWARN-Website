@@ -8,13 +8,19 @@ import {
 } from '../../src/components/Map/layers/models/modelRelief.ts';
 import { MODEL_RELIEF_UNIFORMS, modelReliefFragmentShader, modelReliefVertexShader } from '../../src/components/Map/maplibre/modelsShader.ts';
 
-test('continuous fields stand as heights; categories and packed type-and-rate fields do not', () => {
-    assert.equal(supportsRelief(getModelField('HRRR_TMP_2M')), true);
-    assert.equal(supportsRelief(getModelField('HRRR_WIND_10M')), true, 'a wind stands by its speed');
+test('only geopotential height, snowfall, 1-h precipitation, precipitation rate and wind stand as heights', () => {
+    for (const id of ['HRRR_HGT_500MB', 'HRRR_WIND_10M', 'HRRR_WIND_500MB', 'HRRR_ASNOW_TOTAL', 'HRRR_SNOWFALL_WE_1H', 'HRRR_APCP_1H', 'HRRR_PRATE']) {
+        assert.equal(supportsRelief(getModelField(id)), true, id);
+    }
+    for (const id of ['HRRR_TMP_2M', 'HRRR_REFC', 'HRRR_SNOD', 'HRRR_PWAT', 'APCP_TOTAL', 'HRRR_SHEAR_06KM', 'HRRR_FRZLVL', 'REFS_PROB_ASNOW25', 'REFS_PROB_WIND10M31']) {
+        assert.equal(supportsRelief(getModelField(id)), false, id);
+    }
+    assert.equal(supportsRelief(getModelField('HRRR_PTYPE')), false);
+    assert.equal(supportsRelief(getModelField('PTYPE_PRATE')), false);
     assert.equal(supportsRelief(null), false);
     assert.equal(supportsRelief({ ...getModelField('HRRR_TMP_2M'), kind: 'categorical' }), false);
     const segmented = { name: 'x', range: [0, 100], thresholds: [], segments: [{ value: 0 }, { value: 50 }] };
-    assert.equal(supportsRelief(getModelField('HRRR_TMP_2M'), segmented), false, 'a scale of segments packs several ramps into one range');
+    assert.equal(supportsRelief(getModelField('HRRR_WIND_10M'), segmented), false, 'a scale of segments packs several ramps into one range');
 });
 
 test('the surface keeps the same share of the map high at any zoom, scaled by the slider', () => {

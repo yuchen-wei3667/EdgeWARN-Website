@@ -8,14 +8,14 @@ import styles from './ReliefControl.module.css';
 
 interface Props {
     view: ReliefView;
-    /** The field on screen can stand as heights; a category such as precipitation type cannot. */
+    /** The field on screen can stand as heights: only geopotential height, snowfall, 1-h precipitation, precipitation rate and wind can. */
     supported: boolean;
     onChange: (patch: Partial<ReliefView>) => void;
     /** `bar`: one line in a header row. `row`: a labelled row in a window or sheet. */
     layout?: 'bar' | 'row';
 }
 
-const UNSUPPORTED = 'This field is a category, so it has no heights to show';
+const UNSUPPORTED = '3D shows geopotential height, snowfall, 1-h precipitation, precipitation rate and wind';
 
 /**
  * Switches a model field between the bird's-eye map (2D) and the 3D height view, where the field stands as a surface
@@ -54,7 +54,7 @@ export function ReliefControl({ view, supported, onChange, layout = 'bar' }: Pro
                     <output htmlFor={sliderId} className={styles.value}>{reliefScaleLabel(view.scale)}</output>
                 </span>
             )}
-            {on && !supported && <span className={styles.note} role="status">This field shows flat: it is a category.</span>}
+            {on && !supported && <span className={styles.note} role="status">This field shows flat: 3D is not offered for it.</span>}
         </div>
     );
 }

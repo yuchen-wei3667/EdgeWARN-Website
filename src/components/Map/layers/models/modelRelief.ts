@@ -32,13 +32,23 @@ const RELIEF_MAX_CELLS = 255;
 export const clampReliefScale = (scale: number): number =>
     Number.isFinite(scale) ? clamp(Math.round(scale / RELIEF_SCALE_STEP) * RELIEF_SCALE_STEP, RELIEF_MIN_SCALE, RELIEF_MAX_SCALE) : RELIEF_DEFAULT_SCALE;
 
+/** The field families the 3D view is limited to, by label: geopotential height, snowfall, 1-h precipitation and precipitation rate, wind. */
+const GEOPOTENTIAL_HEIGHT = /^\d+ mb (Geopotential )?Height$/i;
+const SNOWFALL = /snowfall/i;
+const PRECIPITATION = /^1-h Precipitation|Precipitation Rate|^Rain Rate/i;
+const WIND = /\bwind\b/i;
+
 /**
- * Whether a field can stand as heights. Categories (precipitation type) and a type packed with its rate have no order to
- * rise by, and a colour scale made of segments packs several ramps into one range, so their heights would mean nothing.
+ * Whether a field can stand as heights. Only geopotential height, snowfall, 1-h precipitation and precipitation rate,
+ * and wind do. Within those, categories and a type packed with its rate have no order to rise by, and a colour scale
+ * made of segments packs several ramps into one range, so their heights would mean nothing.
  */
 export function supportsRelief(field: ModelFieldDef | null, colormap: Colormap | null = null): boolean {
     if (!field || field.kind === 'categorical' || isPackedTypeField(field)) return false;
-    return !(colormap?.segments?.length);
+    const label = field.label;
+    const inFamily = GEOPOTENTIAL_HEIGHT.test(label) || SNOWFALL.test(label) || PRECIPITATION.test(label)
+        || (field.quantity === 'speed' && WIND.test(label));
+    return inFamily && !/probability/i.test(label) && !(colormap?.segments?.length);
 }
 
 /** The height, in web-mercator units (a world is 1 wide), that the top of the colour scale reaches. */
