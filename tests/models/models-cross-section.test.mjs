@@ -75,6 +75,7 @@ test('sectionGrid builds the field level by level and masks levels under the gro
     const wind = sectionGrid({ families: [['wind_u_component', 'wind_v_component']], values, terrain }, levels, line, sectionField('wind_speed'));
     assert.deepEqual([...wind.values.subarray(0, 3)].map((v) => (Number.isNaN(v) ? 'NaN' : v)), [5, 5, 'NaN']);
     assert.deepEqual([...wind.values.subarray(3, 6)], [10, 10, 10]);
+    assert.deepEqual([wind.wind.u[3], wind.wind.v[3]], [6, 8]);
     assert.ok(wind.surfaceP[2] < 925 && wind.surfaceP[2] > 915);
 
     // A copy with a speed and a direction instead of components (RRFS).
@@ -85,6 +86,7 @@ test('sectionGrid builds the field level by level and masks levels under the gro
 
     const temperature = sectionGrid({ families: [['temperature']], values, terrain: null }, levels, line, sectionField('temperature'));
     assert.equal(temperature.values[0], 10);
+    assert.equal(temperature.wind, null);
 });
 
 test('every field lines its own round values in the person\'s units, freezing among the isotherms', () => {
@@ -160,7 +162,7 @@ test('lines sit on the edges however unevenly they are spaced', () => {
     assert.ok(Number.isNaN(bandPosition(Number.NaN, edges)));
     // Values rising 0 to 10 with height: one line for each edge inside, level across the section.
     const n = 4, levels = [1000, 900, 800, 700];
-    const grid = { levels, km: [0, 1, 2, 3], values: Float32Array.from({ length: n * 4 }, (_, k) => [0.5, 1.5, 3.5, 7.5][Math.floor(k / n)]), surfaceP: null };
+    const grid = { levels, km: [0, 1, 2, 3], values: Float32Array.from({ length: n * 4 }, (_, k) => [0.5, 1.5, 3.5, 7.5][Math.floor(k / n)]), wind: null, surfaceP: null };
     const scale = { unit: 'u', decimals: 0, toDisplay: (v) => v, edges, colors: ['#000001', '#000002', '#000003', '#000004', '#000005'], isLined: true, isMajor: () => true, isSmoothed: false };
     const { lines } = prepareSection(grid, scale);
     assert.deepEqual(prepareSection(grid, { ...scale, isLined: false }).lines, []);
@@ -202,7 +204,7 @@ const rising = (n, levels, at) => Float32Array.from({ length: n * levels.length 
 const PLAIN = { unit: 'u', decimals: 0, toDisplay: (v) => v, edges: [3, 6, 9, 12], colors: ['#000001', '#000002', '#000003', '#000004', '#000005'], isLined: true, isMajor: (edge) => edge % 6 === 0, isSmoothed: false };
 
 test('plot geometry maps pressure on a log scale and samples by distance, over the whole section or a part of it', () => {
-    const grid = { levels: LEVELS, km: [0, 50, 100], values: rising(3, LEVELS, (r, k) => r * 3 + k + 1), surfaceP: null };
+    const grid = { levels: LEVELS, km: [0, 50, 100], values: rising(3, LEVELS, (r, k) => r * 3 + k + 1), wind: null, surfaceP: null };
     const area = plotArea(600, 300), full = fullView(grid);
     assert.deepEqual(full, { km0: 0, km1: 100, p0: 1000, p1: 100 });
     assert.equal(yOfPressure(1000, full, area), area.y1);
@@ -250,7 +252,7 @@ test('smoothing runs along the line only, keeps gaps and leaves global grids and
     const smoothed = smoothAlong(Float32Array.from([0, 4, 0, Number.NaN, 8, 8, 8, 8]), 4, 1);
     assert.deepEqual([...smoothed].map((v) => (Number.isNaN(v) ? 'NaN' : v)), [1, 2, 1, 'NaN', 8, 8, 8, 8]);
     const values = rising(3, LEVELS, (r, k) => (k === 1 ? 9 : 3));
-    const at = (km, isSmoothed) => prepareSection({ levels: LEVELS, km, values, surfaceP: null }, { ...PLAIN, isSmoothed }).positions[1];
+    const at = (km, isSmoothed) => prepareSection({ levels: LEVELS, km, values, wind: null, surfaceP: null }, { ...PLAIN, isSmoothed }).positions[1];
     assert.equal(at([0, 3, 6], false), 2);
     assert.ok(at([0, 3, 6], true) < 2);
     assert.equal(at([0, 25, 50], true), 2);
@@ -274,7 +276,7 @@ test('every pixel of the field has the colour of the band its value is in', () =
     const n = 5;
     const values = rising(n, LEVELS, (r, k) => r * 4 + k * 0.7);
     values[0] = Number.NaN;
-    const grid = { levels: LEVELS, km: [0, 75, 150, 225, 300], values, surfaceP: null };
+    const grid = { levels: LEVELS, km: [0, 75, 150, 225, 300], values, wind: null, surfaceP: null };
     const canvas = { width: 400, height: 200 };
     const area = plotArea(canvas.width, canvas.height);
     const section = prepareSection(grid, PLAIN);
@@ -292,9 +294,31 @@ test('every pixel of the field has the colour of the band its value is in', () =
     }
 });
 
+test('a wind section carries barbs above the ground only, from the right side, with its lines thin and unlabelled', (t) => {
+    const paths = [];
+    globalThis.Path2D = class { constructor(d) { this.d = d; paths.push(this); } arc() { this.calm = true; } };
+    t.after(() => { delete globalThis.Path2D; });
+    const n = 5, km = [0, 75, 150, 225, 300];
+    // 25 m/s from the west aloft, calm at the bottom level; the ground reaches 850 hPa at the far end.
+    const u = rising(n, LEVELS, (r) => (r === 0 ? 0 : 25)), v = new Float32Array(n * 4);
+    const grid = { levels: LEVELS, km, values: u, wind: { u, v }, surfaceP: Float32Array.from([1013, 1013, 1013, 850, 850]) };
+    const canvas = { width: 500, height: 300 };
+    const { ctx, calls } = recorder(canvas);
+    drawSection(ctx, prepareSection(grid, PLAIN), { ...canvas, dpr: 1, view: fullView(grid), distance: { unit: 'km', perKm: 1 } });
+    const area = plotArea(canvas.width, canvas.height);
+    const starts = paths.filter((path) => path.d && !path.d.endsWith('Z')).map((path) => path.d.match(/^M([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)/).slice(1).map(Number));
+    assert.ok(starts.length > 20, `${starts.length} barbs`);
+    for (const [x0, y0, x1, y1] of starts) {
+        assert.ok(x0 - x1 > 20 && Math.abs(y0 - y1) < 0.2, 'a westerly wind has its staff to the west');
+        const p = pressureOfY(y0, fullView(grid), area);
+        assert.ok(x0 - 12 < area.x0 + 0.62 * (area.x1 - area.x0) || p < 850, `nothing under the ground at ${p}`);
+    }
+    assert.equal(calls.filter((call) => call[0] === 'strokeText').length, 0);
+});
+
 test('the plot labels its major lines, both axes once with their unit, the ends and the colour bar', () => {
     const n = 5;
-    const grid = { levels: LEVELS, km: [0, 75, 150, 225, 300], values: rising(n, LEVELS, (r, k) => r * n + k), surfaceP: Float32Array.from({ length: n }, () => 1013) };
+    const grid = { levels: LEVELS, km: [0, 75, 150, 225, 300], values: rising(n, LEVELS, (r, k) => r * n + k), wind: null, surfaceP: Float32Array.from({ length: n }, () => 1013) };
     const canvas = { width: 800, height: 500 };
     const { ctx, calls } = recorder(canvas);
     drawSection(ctx, prepareSection(grid, PLAIN), { ...canvas, dpr: 2, view: fullView(grid), distance: { unit: 'km', perKm: 1 } });

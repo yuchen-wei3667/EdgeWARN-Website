@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { ChevronDown, X } from 'lucide-react';
 import { rootFontSizePx } from '@/utils/helpers/dom';
+import { compassPoint } from '@/utils/helpers/geo';
 import { clampToRange } from '@/utils/helpers/math';
-import type { WindSpeedUnit } from '@edgewarn/web-utils/met';
+import { windFromComponents, type WindSpeedUnit } from '@edgewarn/web-utils/met';
 import { getSettings } from '@/hooks/useSettings';
 import { convertMeters, formatDistanceMeters, formatHeightFeet } from '@/utils/units/displayUnits';
 import { standardHeight, type SectionLine } from '@/utils/models/crossSection';
@@ -38,6 +39,9 @@ interface Props {
     onClose: () => void;
 }
 
+/** How to read the glyphs, beside the field's name. */
+const OVERLAY_KEYS = { barbs: 'Barbs in knots, north up' } as const;
+
 const formatKm = (value: number) => formatDistanceMeters(value * 1000, getSettings(), 0);
 
 /** What the crosshair is over: the field's value, then where that is. */
@@ -46,8 +50,11 @@ function readingAt(section: PreparedSection, field: SectionField, view: SectionV
     const area = plotArea(size.width, size.height);
     const k = sampleOfX(at.x, grid, view, area), p = pressureOfY(at.y, view, area);
     const value = scale.toDisplay(valueAt(grid.values, grid.km.length, grid.levels.length, k, rowOfPressure(p, grid.levels)));
+    // The barbs give the whole wind's direction, so the plain speed says it too; the parts have their own two ways.
+    const windAt = (part: Float32Array) => valueAt(part, grid.km.length, grid.levels.length, k, rowOfPressure(p, grid.levels));
+    const from = grid.wind && !field.ways ? ` from ${compassPoint(windFromComponents(windAt(grid.wind.u), windAt(grid.wind.v)).dirDeg)}` : '';
     return {
-        value: belowGround(grid, k, p) ? 'Below ground' : Number.isFinite(value) ? formatReading(value, scale, field.ways) : 'No data',
+        value: belowGround(grid, k, p) ? 'Below ground' : Number.isFinite(value) ? formatReading(value, scale, field.ways) + from : 'No data',
         place: `${Math.round(p)} hPa, about ${formatHeightFeet(standardHeight(p) * FEET_PER_METER, getSettings())} · ${formatKm(grid.km[Math.round(k)])} from A`,
     };
 }
@@ -199,6 +206,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
                     </select>
                     <ChevronDown className={styles.sectionChevron} aria-hidden="true" />
                 </span>
+                {field.overlay && <p className={styles.sectionKey}>{OVERLAY_KEYS[field.overlay]}</p>}
                 <p className={styles.sectionStatus} data-kind={state.kind} role="status">{status}</p>
                 <button type="button" className={styles.close} aria-label="Close cross section" onClick={onClose}><X aria-hidden="true" /></button>
             </div>

@@ -105,6 +105,8 @@ export interface SectionGrid {
     km: readonly number[];
     /** Row-major [level][sample], in the field's units; NaN under the ground or where the copy lacks the level. */
     values: Float32Array;
+    /** Wind toward east and north, m/s, same layout, for a field drawn with barbs; null otherwise. */
+    wind: { u: Float32Array; v: Float32Array } | null;
     /** Approximate surface pressure at each sample, hPa, or null without terrain. */
     surfaceP: Float32Array | null;
 }
@@ -123,6 +125,7 @@ export function sectionGrid(done: Pick<PointSectionDone, 'families' | 'values' |
     const { km, toward, rotation } = samples;
     const n = km.length;
     const values = new Float32Array(levels.length * n).fill(Number.NaN);
+    const drawn = field.overlay === 'barbs' ? { u: values.slice(), v: values.slice() } : null;
     const surfaceP = done.terrain ? Float32Array.from(done.terrain, (z) => (Number.isFinite(z) ? standardPressure(Math.max(0, z)) : Number.NaN)) : null;
     const familiesOf = (input: SectionField['inputs'][number]) => done.families[field.inputs.indexOf(input)] ?? [];
     const read = (family: string | undefined, p: number, k: number) => (family ? done.values[`${family}_${p}hPa`]?.[k] ?? Number.NaN : Number.NaN);
@@ -139,7 +142,8 @@ export function sectionGrid(done: Pick<PointSectionDone, 'families' | 'values' |
             const [east, north] = toward[k];
             const air: SectionAir = { p, t: read(temperature, p, k), rh: read(humidity, p, k), u, v, along: u * east + v * north, across: v * east - u * north, w: read(vertical, p, k) };
             values[r * n + k] = field.value(air);
+            if (drawn) { drawn.u[r * n + k] = u; drawn.v[r * n + k] = v; }
         }
     });
-    return { levels, km, values, surfaceP };
+    return { levels, km, values, wind: drawn, surfaceP };
 }

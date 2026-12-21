@@ -1,8 +1,11 @@
+import { windFromComponents } from '@edgewarn/web-utils/met';
+import { barbSymbol } from '@edgewarn/web-utils/met/plot';
 import { contourTexels } from '@edgewarn/web-utils/models';
 import { CROSS_SECTION_PLOT as PLOT } from '@/config/crossSection';
 import type { SectionGrid } from '@/utils/models/crossSection';
 import { bandPosition, type SectionScale } from '@/utils/models/sectionFields';
 import { relativeLuminance } from '../../Map/ui/railBadges';
+import { barbGeometry } from '../../Sounding/soundingDraw';
 import { niceStep } from '../layers/panelLayers';
 
 /**
@@ -263,7 +266,8 @@ function drawLines(ctx: CanvasRenderingContext2D, section: PreparedSection, view
     const weight = (edge: number) => (edge === scale.strong ? 2 : scale.isMajor(edge) ? 1 : 0);
     for (const line of [...section.lines].sort((a, b) => weight(a.edge) - weight(b.edge))) {
         const points = line.points.map(place);
-        if (weight(line.edge) === 0) {
+        // Under glyphs every line stays thin and unlabelled: the glyphs come first, and the colour bar has the same edges.
+        if (weight(line.edge) === 0 || grid.wind) {
             const at = scale.edges.indexOf(line.edge);
             const brighter = Math.max(relativeLuminance(scale.colors[at]), relativeLuminance(scale.colors[at + 1]));
             stroke(points, brighter >= PLOT.lineBrightLuminance ? PLOT.lineOnBright : PLOT.lineOnDark, PLOT.lineWidth);
@@ -288,6 +292,46 @@ function drawLines(ctx: CanvasRenderingContext2D, section: PreparedSection, view
         ctx.fillText(label.text, 0, 0);
         ctx.restore();
     }
+}
+
+/** Calls `draw` at every point of the glyph grid that is above ground, with its fractional sample and row. */
+function eachGlyph(grid: SectionGrid, view: SectionView, area: PlotArea, draw: (x: number, y: number, k: number, r: number) => void): void {
+    const { x: dx, y: dy } = PLOT.glyphPitch;
+    for (let y = area.y0 + dy / 2; y < area.y1; y += dy) {
+        const p = pressureOfY(y, view, area), r = rowOfPressure(p, grid.levels);
+        for (let x = area.x0 + dx / 2; x < area.x1; x += dx) {
+            const k = sampleOfX(x, grid, view, area);
+            if (!belowGround(grid, k, p)) draw(x, y, k, r);
+        }
+    }
+}
+
+/** Strokes (and fills) a glyph in white over a dark halo, so it shows on every band. */
+function strokeGlyph(ctx: CanvasRenderingContext2D, path: Path2D, fill?: Path2D): void {
+    for (const [color, width] of [[PLOT.halo, PLOT.glyphWidth + PLOT.glyphHaloWidth], [PLOT.ink, PLOT.glyphWidth]] as const) {
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke(path);
+        if (fill) { ctx.stroke(fill); ctx.fill(fill); }
+    }
+}
+
+/** Wind barbs, north up and in knots as on the map: the staff points to where the wind comes from, its middle on the point it is for. */
+function drawBarbs(ctx: CanvasRenderingContext2D, grid: SectionGrid, view: SectionView, area: PlotArea): void {
+    const { wind } = grid;
+    if (!wind) return;
+    const n = grid.km.length, rows = grid.levels.length;
+    ctx.lineCap = 'round';
+    eachGlyph(grid, view, area, (x, y, k, r) => {
+        const { speedMs, dirDeg } = windFromComponents(valueAt(wind.u, n, rows, k, r), valueAt(wind.v, n, rows, k, r));
+        if (!Number.isFinite(speedMs)) return;
+        const angle = (dirDeg * Math.PI) / 180, half = PLOT.barb.staff / 2;
+        const { lines, pennants, calm } = barbGeometry(x - Math.sin(angle) * half, y + Math.cos(angle) * half, dirDeg, barbSymbol(speedMs), PLOT.barb);
+        const path = new Path2D(lines);
+        if (calm) path.arc(x, y, PLOT.barb.calmRadius, 0, Math.PI * 2);
+        strokeGlyph(ctx, path, pennants ? new Path2D(pennants) : undefined);
+    });
 }
 
 /** The ground from the surface pressure down, hatched. */
@@ -418,6 +462,7 @@ export function drawSection(ctx: CanvasRenderingContext2D, section: PreparedSect
     ctx.rect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
     ctx.clip();
     drawLines(ctx, section, view, area);
+    drawBarbs(ctx, section.grid, view, area);
     drawGround(ctx, section.grid, view, area);
     ctx.restore();
 

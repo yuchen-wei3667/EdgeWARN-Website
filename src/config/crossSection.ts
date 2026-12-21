@@ -45,6 +45,11 @@ export const CROSS_SECTION_PLOT = {
     lineLabelSpacing: 200,
     lineLabelMargin: 28,
     lineLabelClearance: 38,
+    /** Glyphs on a grid this far apart, CSS px, whatever the zoom; the barb's staff, marks and calm circle. */
+    glyphPitch: { x: 48, y: 36 },
+    glyphWidth: 1.5,
+    glyphHaloWidth: 1.75,
+    barb: { staff: 24, barb: 9, gap: 4, calmRadius: 2.5 },
 } as const;
 
 /**

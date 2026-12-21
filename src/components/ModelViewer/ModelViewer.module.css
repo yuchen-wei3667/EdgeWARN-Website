@@ -1052,6 +1052,7 @@
 @media (pointer: coarse) {
     .sectionSelect { min-height: var(--mv-section-touch); }
 }
+.sectionKey { flex: none; margin: 0; font-size: var(--mv-text-xs); color: var(--mv-faint); white-space: nowrap; }
 .sectionStatus { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: var(--mv-text-xs); font-variant-numeric: tabular-nums; color: var(--mv-faint); }
 .sectionStatus[data-kind='loading'] { color: var(--mv-warn); }
 .sectionStatus[data-kind='error'], .sectionStatus[data-kind='unsupported'] { color: var(--mv-bad); }

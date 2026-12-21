@@ -66,6 +66,8 @@ export interface SectionField {
     inputs: readonly SectionInput[];
     value: (air: SectionAir) => number;
     scale: (units: SectionUnits) => SectionScale;
+    /** Glyphs over the bands: which way the wind blows. */
+    overlay?: 'barbs';
     /** What a positive and a negative value mean, for the readout to say in place of a sign. */
     ways?: readonly [positive: string, negative: string];
 }
@@ -139,14 +141,14 @@ export const SECTION_FIELDS: readonly SectionField[] = [
         }),
     },
     {
-        id: 'wind_speed', group: 'Motion', label: 'Wind', inputs: ['wind'], value: ({ u, v }) => Math.hypot(u, v),
+        id: 'wind_speed', group: 'Motion', label: 'Wind', inputs: ['wind'], overlay: 'barbs', value: ({ u, v }) => Math.hypot(u, v),
         scale: (units) => ({
             ...inWindUnit(units), edges: WIND_EDGES[units.windSpeedUnit], colors: SECTION_PALETTES.wind,
             isLined: true, isMajor: multipleOf(units.windSpeedUnit === 'km/h' ? 40 : 20), isSmoothed: true,
         }),
     },
-    { id: 'wind_along', group: 'Motion', label: 'Wind along the line', inputs: ['wind'], value: ({ along }) => along, scale: windPartScale, ways: ['toward B', 'toward A'] },
-    { id: 'wind_across', group: 'Motion', label: 'Wind across the line', inputs: ['wind'], value: ({ across }) => across, scale: windPartScale, ways: ['into the page', 'out of the page'] },
+    { id: 'wind_along', group: 'Motion', label: 'Wind along the line', inputs: ['wind'], overlay: 'barbs', value: ({ along }) => along, scale: windPartScale, ways: ['toward B', 'toward A'] },
+    { id: 'wind_across', group: 'Motion', label: 'Wind across the line', inputs: ['wind'], overlay: 'barbs', value: ({ across }) => across, scale: windPartScale, ways: ['into the page', 'out of the page'] },
     {
         id: 'vertical_velocity', group: 'Motion', label: 'Vertical motion', inputs: ['vertical'], value: ({ w }) => w, ways: ['up', 'down'],
         scale: () => ({
