@@ -24,5 +24,8 @@ const storeFor = (name: string, prefix: string, o: SourceStoreOptions, lazyAccou
  * drawing, so accounting is lazy. The `goes-` prefix clears every older GOES cache, raw bytes included.
  */
 export const goesTileStore = (o: SourceStoreOptions) => storeFor(GOES_TILE_CACHE_VERSION, 'goes-', o, true);
-/** The Cache Storage behind the MRMS file cache (`GzCache` in `@edgewarn/web-utils/mrms`). */
-export const mrmsGzStore = (o: SourceStoreOptions) => storeFor(MRMS_GZ_CACHE_VERSION, 'mrms-gz-', o);
+/**
+ * The Cache Storage behind the MRMS file cache (`GzCache` in `@edgewarn/web-utils/mrms`). Every download looks here
+ * first, and playback stores hundreds of files, so accounting is lazy: a lookup never waits for a write's scan.
+ */
+export const mrmsGzStore = (o: SourceStoreOptions) => storeFor(MRMS_GZ_CACHE_VERSION, 'mrms-gz-', o, true);
