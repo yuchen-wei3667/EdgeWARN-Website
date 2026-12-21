@@ -266,7 +266,7 @@ export function useModelFieldLayer({
     // Barbs are drawn from the shown frame's readout data a moment after the frame is shown; an export waits for them.
     const barbsDrawn = !barbsOn || (shownFrame !== null && barbsFrame === shownFrame);
 
-    // Whether this field can stand as heights in the 3D view, so the switch can say so before it is pressed.
+    // Whether this field stands as heights in the 3D view (else it draws flat on the tilted map), so the height slider shows only for it.
     const reliefSupported = supportsRelief(field, colormap?.stored ?? null);
 
     return { field, reliefSupported, status: modelLoadingStatus(status, loadingMessage), loadingMessage, members, membersUsed, failed, displayColormap: retainPreviousFrame && shownFrame ? shownColormap : colormap?.display ?? null, shownFrame, drawable, barbsDrawn, getValueAt };

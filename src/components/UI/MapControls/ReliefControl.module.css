@@ -11,7 +11,6 @@
   --rl-accent: var(--ew-float-accent, #22d3ee);
   --rl-accent-ink: var(--ew-float-accent-ink, #04101c);
   --rl-accent-soft: var(--ew-float-accent-soft, rgba(34, 211, 238, 0.12));
-  --rl-disabled-opacity: var(--ew-float-disabled-opacity, 0.5);
 
   /* type */
   --rl-font: var(--font-sora), system-ui, sans-serif;
@@ -108,13 +107,8 @@
   color: var(--rl-accent-ink);
 }
 
-.option:active:not(:disabled) {
+.option:active {
   transform: scale(var(--rl-press));
-}
-
-.option:disabled {
-  cursor: not-allowed;
-  opacity: var(--rl-disabled-opacity);
 }
 
 .option:focus-visible {
@@ -123,7 +117,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .option:hover:not(:disabled):not([aria-pressed='true']) {
+  .option:hover:not([aria-pressed='true']) {
     color: var(--rl-text);
     background: var(--rl-surface-3);
   }
