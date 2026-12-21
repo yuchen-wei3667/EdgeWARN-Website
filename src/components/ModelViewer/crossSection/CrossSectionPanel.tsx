@@ -11,7 +11,7 @@ import { getSettings } from '@/hooks/useSettings';
 import { formatDistanceMeters, formatTempC, formatWindKnots } from '@/utils/units/displayUnits';
 import { SECTION_FIELDS, sectionField, type SectionField, type SectionFieldId, type SectionLine } from '@/utils/models/crossSection';
 import { belowGround, drawSection, plotArea, pressureOfY, rowOfPressure, sampleOfX, valueAt } from './sectionDraw';
-import { useCrossSection } from './useCrossSection';
+import { useCrossSection, type SectionLoadStep } from './useCrossSection';
 import styles from '../ModelViewer.module.css';
 
 const MS_TO_KNOTS = 1.943844;
@@ -42,6 +42,17 @@ function formatter(field: SectionField, tempUnit: 'C' | 'F', windSpeedUnit: Wind
         case 'K': return (v) => formatTempC(v - 273.15, { tempUnit });
         case '%': return (v) => `${Math.round(v)}%`;
         default: return field.id === 'wind_speed' ? (v) => formatWindKnots(v * MS_TO_KNOTS, { windSpeedUnit }) : (v) => `${v.toFixed(2)} m/s`;
+    }
+}
+
+/** What the read is doing, in words: which stage, how far through the level grids, and how much has come down. */
+export function loadingText(model: string, field: SectionField, step: SectionLoadStep): string {
+    switch (step.stage) {
+        case 'waiting': return `Waiting for a ${model} run to be picked`;
+        case 'starting': return `Starting the ${model} section reader`;
+        case 'run': return `Checking the ${model} run on Open-Meteo`;
+        case 'levels': return `Reading ${field.label.toLowerCase()} on pressure levels: ${step.done} of ${step.total} grids · ${Math.round(step.bytes / 1024)} KB`;
+        case 'terrain': return `Reading terrain along the line · ${Math.round(step.bytes / 1024)} KB`;
     }
 }
 
@@ -162,7 +173,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, colormaps
     };
 
     const total = grid ? km(grid.km[grid.km.length - 1]) : null;
-    const status = state.kind === 'loading' ? 'Loading'
+    const status = state.kind === 'loading' ? loadingText(state.model, field, state.step)
         : state.kind === 'ready' ? `${total} · ${state.kb} KB`
             : state.kind === 'error' || state.kind === 'unsupported' ? state.message : '';
 

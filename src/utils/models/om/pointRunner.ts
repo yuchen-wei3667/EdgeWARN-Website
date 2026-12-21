@@ -1,6 +1,6 @@
 import { OmDataType, OmFileReader } from '@openmeteo/file-reader';
 import { ExpiringMap } from '../../helpers/expiringMap.ts';
-import type { PointSectionDone, PointSectionRequest, PointSeriesDone, PointSeriesMessage, PointSeriesRequest, PointSeriesVariable, PointStaticRequest, PointWorkerResponse } from '../pointSeriesProtocol.ts';
+import type { PointSectionDone, PointSectionRequest, PointSeriesDone, PointSeriesMessage, PointSeriesRequest, PointSeriesVariable, PointStaticRequest, PointWorkerResponse, SectionStage } from '../pointSeriesProtocol.ts';
 import { ModelHttpError, ModelMissing, RangeSource, type RangeReadStats } from '@edgewarn/web-utils/models';
 import { OmSpatialChildren, pool } from './spatialChildren.ts';
 
@@ -164,6 +164,10 @@ export class OmPointRunner {
      * quantity can fall back to another family (a wind speed where the copy has no u and v) without a failed read.
      */
     private async readSection(req: PointSectionRequest, stats: RangeReadStats, signal: AbortSignal): Promise<Pick<PointSectionDone, 'families' | 'values' | 'terrain'>> {
+        const report = (stage: SectionStage, done: number, total: number) => {
+            if (!signal.aborted) this.post({ type: 'section-progress', id: req.id, stage, done, total, bytes: stats.bytesFetched });
+        };
+        report('run', 0, 1);
         const meta = await this.describeRun(req.spatialUrl, stats);
         if (!meta.validTimes.includes(req.validMs)) throw new ModelMissing(`Open-Meteo has no ${new Date(req.validMs).toISOString().slice(0, 16)}Z step in this run yet`);
         const name = (family: string, p: number) => `${family}_${p}hPa`;
@@ -175,17 +179,22 @@ export class OmPointRunner {
         const values: Record<string, Float32Array> = {};
         const url = `${req.spatialUrl}/${spatialFileName(req.validMs)}`;
         const reader = await OmFileReader.create(this.source.backend(url, 'listed', stats, signal, SPATIAL_TAIL_BYTES));
+        let read = 0;
+        report('levels', read, names.length);
         try {
             await pool(names, SECTION_VARIABLE_CONCURRENCY, async (variable) => {
                 const child = await this.children.find(reader, req.model, variable);
-                if (!child) return;
-                try { values[variable] = await sampleAlong(child, req.i, req.j, signal); } finally { child.dispose(); }
+                if (child) {
+                    try { values[variable] = await sampleAlong(child, req.i, req.j, signal); } finally { child.dispose(); }
+                }
+                report('levels', ++read, names.length);
             });
         } finally {
             reader.dispose();
         }
         let terrain: Float32Array | null = null;
         if (req.terrainUrl) {
+            report('terrain', 0, 1);
             const terrainReader = await OmFileReader.create(this.source.backend(req.terrainUrl, 'static', stats, signal, SPATIAL_TAIL_BYTES));
             try { terrain = await sampleAlong(terrainReader, req.i, req.j, signal); } finally { terrainReader.dispose(); }
         }

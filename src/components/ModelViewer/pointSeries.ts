@@ -1,5 +1,5 @@
 import { verticalOf, getModelField, inputsFor, getDataset, projectionFor } from '@edgewarn/web-utils/models';
-import type { PointSectionDone, PointSectionRequest, PointSeriesDone, PointSeriesMessage, PointSeriesRequest, PointSeriesResponse } from '../../utils/models/pointSeriesProtocol.ts';
+import type { PointSectionDone, PointSectionProgress, PointSectionRequest, PointSeriesDone, PointSeriesMessage, PointSeriesRequest, PointSeriesResponse } from '../../utils/models/pointSeriesProtocol.ts';
 import type { ModelFrameRef } from '../Map/layers/models/ModelTilePipeline.ts';
 import type { AnalysisPoint, PointResult } from './pointAnalysis.ts';
 
@@ -11,7 +11,7 @@ import type { AnalysisPoint, PointResult } from './pointAnalysis.ts';
 
 interface PointSeriesWorkerLike {
     postMessage(message: PointSeriesMessage): void;
-    onmessage: ((event: MessageEvent<PointSeriesResponse>) => void) | null;
+    onmessage: ((event: MessageEvent<PointSeriesResponse | PointSectionProgress>) => void) | null;
     onerror: ((event: unknown) => void) | null;
 }
 
@@ -28,7 +28,7 @@ export class PointSeriesClient {
     private worker: PointSeriesWorkerLike | null = null;
     private broken = false;
     private nextId = 1;
-    private pending = new Map<number, { resolve: (done: PointSeriesDone | PointSectionDone) => void; reject: (error: Error) => void }>();
+    private pending = new Map<number, { resolve: (done: PointSeriesDone | PointSectionDone) => void; reject: (error: Error) => void; progress?: (progress: PointSectionProgress) => void }>();
     private readonly createWorker: () => PointSeriesWorkerLike;
     constructor(createWorker: () => PointSeriesWorkerLike) { this.createWorker = createWorker; }
 
@@ -36,12 +36,12 @@ export class PointSeriesClient {
         return this.send({ type: 'series', ...request }, signal) as Promise<PointSeriesDone>;
     }
 
-    /** A vertical cross section along a line (see `utils/models/crossSection.ts`). */
-    section(request: Omit<PointSectionRequest, 'type' | 'id'>, signal: AbortSignal): Promise<PointSectionDone> {
-        return this.send({ type: 'section', ...request }, signal) as Promise<PointSectionDone>;
+    /** A vertical cross section along a line (see `utils/models/crossSection.ts`); `onProgress` hears each stage of the read. */
+    section(request: Omit<PointSectionRequest, 'type' | 'id'>, signal: AbortSignal, onProgress?: (progress: PointSectionProgress) => void): Promise<PointSectionDone> {
+        return this.send({ type: 'section', ...request }, signal, onProgress) as Promise<PointSectionDone>;
     }
 
-    private send(request: Omit<PointSeriesRequest, 'id'> | Omit<PointSectionRequest, 'id'>, signal: AbortSignal): Promise<PointSeriesDone | PointSectionDone> {
+    private send(request: Omit<PointSeriesRequest, 'id'> | Omit<PointSectionRequest, 'id'>, signal: AbortSignal, progress?: (progress: PointSectionProgress) => void): Promise<PointSeriesDone | PointSectionDone> {
         signal.throwIfAborted();
         if (this.broken) return Promise.reject(new PointSeriesFailed('The point worker did not start', false));
         const worker = this.worker ??= this.start();
@@ -54,7 +54,7 @@ export class PointSeriesClient {
             };
             signal.addEventListener('abort', abort, { once: true });
             const settle = () => signal.removeEventListener('abort', abort);
-            this.pending.set(id, { resolve: (done) => { settle(); resolve(done); }, reject: (error) => { settle(); reject(error); } });
+            this.pending.set(id, { resolve: (done) => { settle(); resolve(done); }, reject: (error) => { settle(); reject(error); }, progress });
             worker.postMessage({ ...request, id } as PointSeriesMessage);
         });
     }
@@ -65,6 +65,7 @@ export class PointSeriesClient {
             const message = event.data;
             const waiting = this.pending.get(message.id);
             if (!waiting) return;
+            if (message.type === 'section-progress') { waiting.progress?.(message); return; }
             this.pending.delete(message.id);
             if (message.type === 'error') waiting.reject(new PointSeriesFailed(message.message, message.missing));
             else waiting.resolve(message);

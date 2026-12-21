@@ -109,7 +109,14 @@ export interface PointSectionDone {
 }
 export type PointSeriesResponse = PointSeriesDone | PointSectionDone | PointSeriesError;
 
+/**
+ * Where a cross section's read has got to, posted as it goes: checking the run's `meta.json`, reading the level grids
+ * (`done` of `total` variables), then the terrain. `bytes` is what has come down so far.
+ */
+export type SectionStage = 'run' | 'levels' | 'terrain';
+export interface PointSectionProgress { type: 'section-progress'; id: number; stage: SectionStage; done: number; total: number; bytes: number }
+
 // Worker -> main, for the callers that ask for them (the sounding source); the meteogram's client takes only `PointSeriesResponse`.
 export interface PointStaticDone { type: 'static'; id: number; value: number; bytesFetched: number; requests: number }
 export interface PointProgress { type: 'progress'; id: number; done: number; total: number }
-export type PointWorkerResponse = PointSeriesResponse | PointStaticDone | PointProgress;
+export type PointWorkerResponse = PointSeriesResponse | PointStaticDone | PointProgress | PointSectionProgress;
