@@ -3,7 +3,7 @@ import { barbSymbol } from '@edgewarn/web-utils/met/plot';
 import { contourTexels } from '@edgewarn/web-utils/models';
 import { CROSS_SECTION_PLOT as PLOT } from '@/config/crossSection';
 import type { SectionGrid } from '@/utils/models/crossSection';
-import { bandPosition, type SectionScale } from '@/utils/models/sectionFields';
+import { bandPosition, type SectionField, type SectionScale } from '@/utils/models/sectionFields';
 import { relativeLuminance } from '../../Map/ui/railBadges';
 import { barbGeometry } from '../../Sounding/soundingDraw';
 import { niceStep } from '../layers/panelLayers';
@@ -127,9 +127,10 @@ export interface PreparedSection {
     positions: Float32Array;
     /** Lines on the edges, in fractional [sample, row]. */
     lines: { edge: number; points: [number, number][] }[];
+    overlay: SectionField['overlay'];
 }
 
-export function prepareSection(grid: SectionGrid, scale: SectionScale): PreparedSection {
+export function prepareSection(grid: SectionGrid, scale: SectionScale, overlay?: SectionField['overlay']): PreparedSection {
     const n = grid.km.length;
     const display = Float32Array.from(grid.values, scale.toDisplay);
     const isFine = (grid.km[n - 1] || 0) / (n - 1) < SMOOTH_BELOW_KM;
@@ -137,7 +138,7 @@ export function prepareSection(grid: SectionGrid, scale: SectionScale): Prepared
     const lines = !scale.isLined ? [] : contourTexels({ nx: n, ny: grid.levels.length, factor: 1, values: positions }, 1)
         .filter((line) => line.level >= 0 && line.level < scale.edges.length)
         .map((line) => ({ edge: scale.edges[line.level], points: line.points }));
-    return { grid, scale, positions, lines };
+    return { grid, scale, positions, lines, overlay };
 }
 
 /** Pressure labels that fit a view: the standard levels claim room first, then finer ones, down to every 10 hPa when zoomed in. */
@@ -267,7 +268,7 @@ function drawLines(ctx: CanvasRenderingContext2D, section: PreparedSection, view
     for (const line of [...section.lines].sort((a, b) => weight(a.edge) - weight(b.edge))) {
         const points = line.points.map(place);
         // Under glyphs every line stays thin and unlabelled: the glyphs come first, and the colour bar has the same edges.
-        if (weight(line.edge) === 0 || grid.wind) {
+        if (weight(line.edge) === 0 || section.overlay) {
             const at = scale.edges.indexOf(line.edge);
             const brighter = Math.max(relativeLuminance(scale.colors[at]), relativeLuminance(scale.colors[at + 1]));
             stroke(points, brighter >= PLOT.lineBrightLuminance ? PLOT.lineOnBright : PLOT.lineOnDark, PLOT.lineWidth);
@@ -331,6 +332,23 @@ function drawBarbs(ctx: CanvasRenderingContext2D, grid: SectionGrid, view: Secti
         const path = new Path2D(lines);
         if (calm) path.arc(x, y, PLOT.barb.calmRadius, 0, Math.PI * 2);
         strokeGlyph(ctx, path, pennants ? new Path2D(pennants) : undefined);
+    });
+}
+
+/**
+ * Arrows straight up where air rises and down where it sinks, longer band by band; none in the calm middle band. Not
+ * slanted with the wind: drawn to scale that would be all but level, and exaggerated it would show slopes that are not there.
+ */
+function drawArrows(ctx: CanvasRenderingContext2D, { grid, scale }: PreparedSection, view: SectionView, area: PlotArea): void {
+    const { length, perBand, head } = PLOT.arrow;
+    ctx.lineCap = 'round';
+    eachGlyph(grid, view, area, (x, y, k, r) => {
+        const value = scale.toDisplay(valueAt(grid.values, grid.km.length, grid.levels.length, k, r));
+        const bands = scale.edges.filter((edge) => edge > 0 && Math.abs(value) >= edge).length;
+        if (!bands) return;
+        const way = value > 0 ? -1 : 1;
+        const half = ((length + perBand * (bands - 1)) / 2) * way;
+        strokeGlyph(ctx, new Path2D(`M${x} ${y - half}L${x} ${y + half}M${x - head} ${y + half - head * way}L${x} ${y + half}L${x + head} ${y + half - head * way}`));
     });
 }
 
@@ -462,7 +480,8 @@ export function drawSection(ctx: CanvasRenderingContext2D, section: PreparedSect
     ctx.rect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
     ctx.clip();
     drawLines(ctx, section, view, area);
-    drawBarbs(ctx, section.grid, view, area);
+    if (section.overlay === 'barbs') drawBarbs(ctx, section.grid, view, area);
+    if (section.overlay === 'arrows') drawArrows(ctx, section, view, area);
     drawGround(ctx, section.grid, view, area);
     ctx.restore();
 

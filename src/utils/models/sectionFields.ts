@@ -66,8 +66,8 @@ export interface SectionField {
     inputs: readonly SectionInput[];
     value: (air: SectionAir) => number;
     scale: (units: SectionUnits) => SectionScale;
-    /** Glyphs over the bands: which way the wind blows. */
-    overlay?: 'barbs';
+    /** Glyphs over the bands: which way the wind blows, or whether the air rises or sinks. */
+    overlay?: 'barbs' | 'arrows';
     /** What a positive and a negative value mean, for the readout to say in place of a sign. */
     ways?: readonly [positive: string, negative: string];
 }
@@ -150,7 +150,7 @@ export const SECTION_FIELDS: readonly SectionField[] = [
     { id: 'wind_along', group: 'Motion', label: 'Wind along the line', inputs: ['wind'], overlay: 'barbs', value: ({ along }) => along, scale: windPartScale, ways: ['toward B', 'toward A'] },
     { id: 'wind_across', group: 'Motion', label: 'Wind across the line', inputs: ['wind'], overlay: 'barbs', value: ({ across }) => across, scale: windPartScale, ways: ['into the page', 'out of the page'] },
     {
-        id: 'vertical_velocity', group: 'Motion', label: 'Vertical motion', inputs: ['vertical'], value: ({ w }) => w, ways: ['up', 'down'],
+        id: 'vertical_velocity', group: 'Motion', label: 'Vertical motion', inputs: ['vertical'], overlay: 'arrows', value: ({ w }) => w, ways: ['up', 'down'],
         scale: () => ({
             // Uneven on purpose: a global model's broad ascent is a few cm/s, a storm in a 3 km model passes 5 m/s.
             unit: 'm/s', decimals: 2, toDisplay: (v) => v, edges: mirrored([0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5]), colors: SECTION_PALETTES.vertical,

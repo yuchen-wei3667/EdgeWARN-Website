@@ -304,7 +304,7 @@ test('a wind section carries barbs above the ground only, from the right side, w
     const grid = { levels: LEVELS, km, values: u, wind: { u, v }, surfaceP: Float32Array.from([1013, 1013, 1013, 850, 850]) };
     const canvas = { width: 500, height: 300 };
     const { ctx, calls } = recorder(canvas);
-    drawSection(ctx, prepareSection(grid, PLAIN), { ...canvas, dpr: 1, view: fullView(grid), distance: { unit: 'km', perKm: 1 } });
+    drawSection(ctx, prepareSection(grid, PLAIN, 'barbs'), { ...canvas, dpr: 1, view: fullView(grid), distance: { unit: 'km', perKm: 1 } });
     const area = plotArea(canvas.width, canvas.height);
     const starts = paths.filter((path) => path.d && !path.d.endsWith('Z')).map((path) => path.d.match(/^M([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)/).slice(1).map(Number));
     assert.ok(starts.length > 20, `${starts.length} barbs`);
@@ -314,6 +314,29 @@ test('a wind section carries barbs above the ground only, from the right side, w
         assert.ok(x0 - 12 < area.x0 + 0.62 * (area.x1 - area.x0) || p < 850, `nothing under the ground at ${p}`);
     }
     assert.equal(calls.filter((call) => call[0] === 'strokeText').length, 0);
+});
+
+test('vertical motion carries arrows up where air rises and down where it sinks, longer when faster, none when calm', (t) => {
+    const paths = [];
+    globalThis.Path2D = class { constructor(d) { paths.push(d); } };
+    t.after(() => { delete globalThis.Path2D; });
+    const n = 5;
+    const field = sectionField('vertical_velocity'), scale = field.scale({ tempUnit: 'C', windSpeedUnit: 'kts' });
+    const canvas = { width: 500, height: 300 };
+    const arrows = (w) => {
+        paths.length = 0;
+        const grid = { levels: LEVELS, km: [0, 75, 150, 225, 300], values: new Float32Array(n * 4).fill(w), wind: null, surfaceP: null };
+        drawSection(recorder(canvas).ctx, prepareSection(grid, scale, field.overlay), { ...canvas, dpr: 1, view: fullView(grid), distance: { unit: 'km', perKm: 1 } });
+        // Tail to tip, positive downward on screen.
+        return paths.map((d) => d.match(/^M\S+ (\S+)L\S+ ([^M]+)M/).slice(1).map(Number)).map(([tail, tip]) => tip - tail);
+    };
+    assert.equal(arrows(0.01).length, 0);
+    const [up] = arrows(0.03), [fastUp] = arrows(3), [down] = arrows(-0.3);
+    assert.equal(up, -10);
+    assert.equal(fastUp, -22);
+    assert.equal(down, 16);
+    // The tallest arrow still fits between two rows.
+    assert.ok(Math.abs(arrows(50)[0]) < 36);
 });
 
 test('the plot labels its major lines, both axes once with their unit, the ends and the colour bar', () => {

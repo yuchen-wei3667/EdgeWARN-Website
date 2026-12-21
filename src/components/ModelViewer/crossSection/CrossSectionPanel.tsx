@@ -40,7 +40,7 @@ interface Props {
 }
 
 /** How to read the glyphs, beside the field's name. */
-const OVERLAY_KEYS = { barbs: 'Barbs in knots, north up' } as const;
+const OVERLAY_KEYS = { barbs: 'Barbs in knots, north up', arrows: 'Longer arrows, faster air' } as const;
 
 const formatKm = (value: number) => formatDistanceMeters(value * 1000, getSettings(), 0);
 
@@ -92,7 +92,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
     const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
     const scale = useMemo(() => field.scale({ tempUnit, windSpeedUnit }), [field, tempUnit, windSpeedUnit]);
     const grid = state.kind === 'ready' || state.kind === 'loading' ? state.grid : null;
-    const section = useMemo(() => grid && prepareSection(grid, scale), [grid, scale]);
+    const section = useMemo(() => grid && prepareSection(grid, scale, field.overlay), [grid, scale, field]);
     const view = useMemo(() => grid && fullView(grid), [grid]);
     const { distanceUnit } = getSettings();
     const sectionRef = useRef<HTMLElement>(null);

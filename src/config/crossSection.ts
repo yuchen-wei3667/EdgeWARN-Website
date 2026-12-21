@@ -49,6 +49,8 @@ export const CROSS_SECTION_PLOT = {
     glyphPitch: { x: 48, y: 36 },
     glyphWidth: 1.5,
     glyphHaloWidth: 1.75,
+    /** An up or down arrow's length in the weakest band that has one, what each stronger band adds, and its head. */
+    arrow: { length: 10, perBand: 2, head: 4 },
     barb: { staff: 24, barb: 9, gap: 4, calmRadius: 2.5 },
 } as const;
 
