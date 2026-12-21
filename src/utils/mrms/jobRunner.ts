@@ -79,25 +79,31 @@ export class MrmsJobRunner {
         const abort = new AbortController();
         const fused = request.precipFlagUrls !== undefined;
         let flag: FlagTiles | null = null;
+        /** Reflectivity tiles decoded before the flag file was. */
+        const held: EncodedTile[] = [];
         const sink: TileSink = new TileSink({
             tiles: request.tiles,
             pool: request.pool,
             sentinels: request.sentinels,
-            onTile: (decoded) => {
-                const tile = fused ? fusePrecipTypeTile(decoded, sink.currentGrid, flag?.tiles.get(tileId(decoded.key)), flag?.grid ?? null) : decoded;
-                const grid = fused ? { ...toWire(sink.currentGrid), ...PRECIP_TYPE_PACKING, nbits: 16 } : toWire(sink.currentGrid);
-                this.deps.post({
-                    type: 'tile', jobId: request.jobId, key: tile.key, grid,
-                    width: tile.width, height: tile.height, codeBits: tile.codeBits, base: tile.base, data: tile.data,
-                }, [tile.data]);
-            },
+            onTile: (decoded) => { if (fused && !flag) held.push(decoded); else post(decoded); },
         });
-        // A fused job decoded its flag tiles up front, so it cannot take extra tiles mid-pass.
+        const post = (decoded: EncodedTile): void => {
+            const tile = fused ? fusePrecipTypeTile(decoded, sink.currentGrid, flag?.tiles.get(tileId(decoded.key)), flag?.grid ?? null) : decoded;
+            const grid = fused ? { ...toWire(sink.currentGrid), ...PRECIP_TYPE_PACKING, nbits: 16 } : toWire(sink.currentGrid);
+            this.deps.post({
+                type: 'tile', jobId: request.jobId, key: tile.key, grid,
+                width: tile.width, height: tile.height, codeBits: tile.codeBits, base: tile.base, data: tile.data,
+            }, [tile.data]);
+        };
+        // A fused job's flag tiles are fixed when it starts, so it cannot take extra tiles mid-pass.
         this.jobs.set(request.jobId, { abort, sink: fused ? null : sink });
         try {
-            if (request.precipFlagUrls) flag = await this.decodeFlag(request.precipFlagUrls, request, abort.signal);
-            const source = await this.deps.open(request.url, { signal: abort.signal });
-            const result = await decodeGrib2(source.body, { mode: 'mrms', sink, signal: abort.signal });
+            // Both files of a fused job download at once; whichever finishes last posts the tiles.
+            const flagRead = request.precipFlagUrls && this.decodeFlag(request.precipFlagUrls, request, abort.signal).then((tiles) => {
+                flag = tiles;
+                for (const decoded of held.splice(0)) post(decoded);
+            });
+            const [{ source, result }] = await Promise.all([this.decode(request.url, sink, abort.signal), flagRead]);
             this.deps.post({
                 type: 'done', jobId: request.jobId, rowsRead: result.rowsRead, bytesRead: result.bytesRead,
                 ms: now() - started, fromCache: source.fromCache,
@@ -105,6 +111,7 @@ export class MrmsJobRunner {
         } catch (error) {
             // A cancelled job is already forgotten by the main thread, so it gets no reply.
             if (abort.signal.aborted) return;
+            abort.abort(); // one input of a fused job failed: stop reading the other
             this.deps.post({
                 type: 'error', jobId: request.jobId,
                 message: error instanceof Error ? error.message : String(error),
@@ -113,6 +120,11 @@ export class MrmsJobRunner {
         } finally {
             this.jobs.delete(request.jobId);
         }
+    }
+
+    private async decode(url: string, sink: TileSink, signal: AbortSignal) {
+        const source = await this.deps.open(url, { signal });
+        return { source, result: await decodeGrib2(source.body, { mode: 'mrms', sink, signal }) };
     }
 
     /** Decodes the first PrecipFlag file that exists, nearest-sampled for the job's tiles. */
