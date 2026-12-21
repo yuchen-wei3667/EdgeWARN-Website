@@ -145,6 +145,7 @@ export class GoesTilePipeline {
             onLost: (job, message) => this.failPendings([...job.pendings.values()], message, false),
             pump: () => this.pump(),
             disposed: () => this.disposed,
+            urgentAlone: true,
             setTimeout: options.setTimeout,
             clearTimeout: options.clearTimeout,
             maxRetries: options.maxRetries,
