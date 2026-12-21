@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { rootFontSizePx } from '@/utils/helpers/dom';
 import { clampToRange } from '@/utils/helpers/math';
 import { findColormapByKey, type Colormap } from '@edgewarn/web-utils/colormap';
@@ -187,11 +187,12 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
                 onPointerDown={onGripDown} onKeyDown={onGripKey} />
             <div className={styles.sectionHead}>
                 <h2 className={styles.sectionTitle}>Cross section <span className={styles.sectionEnds}>A to B</span></h2>
-                <div className={styles.sectionFields} role="group" aria-label="Section field">
-                    {SECTION_FIELDS.map((f) => (
-                        <button key={f.id} type="button" className={styles.sectionField} aria-pressed={f.id === fieldId} onClick={() => setFieldId(f.id)}>{f.label}</button>
-                    ))}
-                </div>
+                <span className={styles.sectionPicker}>
+                    <select className={styles.sectionSelect} aria-label="Section field" value={fieldId} onChange={(event) => setFieldId(event.target.value as SectionFieldId)}>
+                        {SECTION_FIELDS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                    </select>
+                    <ChevronDown className={styles.sectionChevron} aria-hidden="true" />
+                </span>
                 <p className={styles.sectionStatus} data-kind={state.kind} role="status">{status}</p>
                 <button type="button" className={styles.close} aria-label="Close cross section" onClick={onClose}><X aria-hidden="true" /></button>
             </div>

@@ -212,6 +212,11 @@
     --mv-section-grip-height: 0.75rem;
     --mv-section-grip-width: 2.5rem;
     --mv-section-grip-bar: 0.25rem;
+    /* the field menu: the pad keeps the longest name clear of the chevron; touch gets the full target */
+    --mv-section-select-height: 2rem;
+    --mv-section-select-pad: 2rem;
+    --mv-section-chevron: 0.875rem;
+    --mv-section-touch: 2.75rem;
     --mv-section-time: 320ms;
     --mv-section-loading-opacity: 0.55;
 
@@ -1024,11 +1029,18 @@
 .sectionHead { display: flex; align-items: center; gap: var(--mv-space-3); padding: var(--mv-space-1) var(--mv-space-1) 0 var(--mv-space-3); }
 .sectionTitle { margin: 0; font-size: var(--mv-text-sm); font-weight: var(--mv-weight-strong); white-space: nowrap; }
 .sectionEnds { margin-left: var(--mv-space-1); font-weight: var(--mv-weight-medium); color: var(--mv-faint); }
-.sectionFields { display: flex; gap: var(--mv-space-1); padding: var(--mv-space-1); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); }
-.sectionField { padding: var(--mv-space-1) var(--mv-space-2); border: 0; border-radius: var(--mv-radius-sm); background: transparent; color: var(--mv-muted); font: inherit; font-size: var(--mv-text-xs); cursor: pointer; }
-.sectionField:active { color: var(--mv-text); }
-.sectionField[aria-pressed='true'] { background: var(--mv-accent-soft); color: var(--mv-accent); }
-.sectionField:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: var(--mv-hairline); }
+.sectionPicker { position: relative; display: flex; flex: none; }
+.sectionSelect { appearance: none; min-height: var(--mv-section-select-height); padding: 0 var(--mv-section-select-pad) 0 var(--mv-space-3); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); color: var(--mv-text); font: inherit; font-size: var(--mv-text-sm); font-weight: var(--mv-weight-medium); cursor: pointer; transition: border-color var(--mv-fast); }
+.sectionSelect option, .sectionSelect optgroup { background: var(--mv-surface-2); color: var(--mv-text); }
+.sectionSelect:active { border-color: var(--mv-accent); }
+.sectionSelect:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: var(--mv-focus-width); }
+.sectionChevron { position: absolute; top: var(--mv-center); right: var(--mv-space-2); width: var(--mv-section-chevron); height: var(--mv-section-chevron); transform: translateY(var(--mv-center-shift)); color: var(--mv-muted); pointer-events: none; }
+@media (hover: hover) and (pointer: fine) {
+    .sectionSelect:hover { border-color: var(--mv-accent); }
+}
+@media (pointer: coarse) {
+    .sectionSelect { min-height: var(--mv-section-touch); }
+}
 .sectionStatus { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: var(--mv-text-xs); font-variant-numeric: tabular-nums; color: var(--mv-faint); }
 .sectionStatus[data-kind='loading'] { color: var(--mv-warn); }
 .sectionStatus[data-kind='error'], .sectionStatus[data-kind='unsupported'] { color: var(--mv-bad); }
@@ -1038,7 +1050,7 @@
 .sectionReadout { position: absolute; top: var(--mv-space-2); left: var(--mv-center); transform: translateX(var(--mv-center-shift)); margin: 0; padding: var(--mv-space-1) var(--mv-space-2); border-radius: var(--mv-radius-md); background: var(--mv-glass); font-size: var(--mv-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
     .section { animation: none; }
-    .sectionPlot, .sectionGrip::before { transition: none; }
+    .sectionPlot, .sectionSelect, .sectionGrip::before { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
     .sectionReadout { background: var(--mv-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
