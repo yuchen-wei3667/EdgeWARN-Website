@@ -16,6 +16,7 @@ import { subscribeStyleRecovery } from './styleRecovery';
 import { ModelMapLibreLayer, type ModelLayerStatus } from './ModelMapLibreLayer';
 import { useModelBarbs } from './useModelBarbs';
 import { useModelContours } from './useModelContours';
+import { supportsRelief } from '../layers/models/modelRelief';
 
 /** A value under the cursor, for the map tooltip. */
 export interface ModelSample {
@@ -75,6 +76,8 @@ interface Props {
     bands?: number | null;
     /** Add the field's automatic height contours (off for a field drawn over another). */
     autoHeightContours?: boolean;
+    /** Draw the field as a 3D surface with this height scale; null or absent draws it flat. */
+    relief?: number | null;
 }
 
 /**
@@ -84,7 +87,7 @@ interface Props {
  */
 export function useModelFieldLayer({
     map, model, fieldId, frame, preloadFrames, isobars, opacity, colormaps, tempUnit, windSpeedUnit, showBarbs, isPlaying, backgroundPreload = false, strictFrames = false, retainPreviousFrame = false,
-    layerId, bands = null, autoHeightContours = true,
+    layerId, bands = null, autoHeightContours = true, relief = null,
 }: Props) {
     const dataset = getDataset(model);
     const field = useMemo(() => getModelField(fieldId), [fieldId]);
@@ -237,6 +240,7 @@ export function useModelFieldLayer({
     useEffect(() => { layerRef.current?.setOpacity(opacity); }, [opacity]);
     // The setters below also re-run when the layer is rebuilt (map, field or colormap), so a new layer gets the current state.
     useEffect(() => { layerRef.current?.setBands(bands); }, [bands, map, field !== null, colormap !== null]); // eslint-disable-line react-hooks/exhaustive-deps -- see above.
+    useEffect(() => { layerRef.current?.setRelief(relief); }, [relief, map, field !== null, colormap !== null]); // eslint-disable-line react-hooks/exhaustive-deps -- see above.
     useEffect(() => { layerRef.current?.setPlaying(isPlaying); }, [isPlaying]);
     useEffect(() => { layerRef.current?.setFrame(frame); }, [frameKey, map, field, colormap]); // eslint-disable-line react-hooks/exhaustive-deps -- `frame` is identified by `frameKey`.
 
@@ -262,7 +266,10 @@ export function useModelFieldLayer({
     // Barbs are drawn from the shown frame's readout data a moment after the frame is shown; an export waits for them.
     const barbsDrawn = !barbsOn || (shownFrame !== null && barbsFrame === shownFrame);
 
-    return { field, status: modelLoadingStatus(status, loadingMessage), loadingMessage, members, membersUsed, failed, displayColormap: retainPreviousFrame && shownFrame ? shownColormap : colormap?.display ?? null, shownFrame, drawable, barbsDrawn, getValueAt };
+    // Whether this field can stand as heights in the 3D view, so the switch can say so before it is pressed.
+    const reliefSupported = supportsRelief(field, colormap?.stored ?? null);
+
+    return { field, reliefSupported, status: modelLoadingStatus(status, loadingMessage), loadingMessage, members, membersUsed, failed, displayColormap: retainPreviousFrame && shownFrame ? shownColormap : colormap?.display ?? null, shownFrame, drawable, barbsDrawn, getValueAt };
 }
 
 function toSample(

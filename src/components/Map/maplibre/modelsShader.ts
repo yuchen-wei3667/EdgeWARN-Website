@@ -173,3 +173,125 @@ ${sample}
 `;
 
 export const MODEL_UNIFORMS = ['u_tex', 'u_cmap', 'u_range', 'u_opacity', 'u_globe', 'u_level', 'u_tile', 'u_gridSize', 'u_vector', 'u_cut', 'u_feather', 'u_band', 'u_bandOffset', 'u_projKind', 'u_projA', 'u_projB', 'u_skip', 'u_skipCount', 'u_worldShift'] as const;
+
+/** No data (float16 NaN), tested on the bits: some drivers fold isnan() away. */
+const RELIEF_COMMON = `
+float reliefMissing(float v) { return (floatBitsToUint(v) & 0x7fffffffu) > 0x7f800000u ? 1.0 : 0.0; }
+/** The field at a grid position, read from this tile's texture (stored units; |uv| for a vector). */
+float reliefValue(vec2 ij) {
+    vec2 texel = (ij - (u_level.x - 1.0) * 0.5) / u_level.x - u_tile.xy;
+    vec2 uv = (texel + u_level.y + 0.5) / u_tile.zw;
+    vec4 s = textureLod(u_tex, uv, 0.0);
+    return u_vector > 0.5 ? length(s.rg) : s.r;
+}
+/** How far up the colour scale a value stands, 0 to 1: banded like its colour when drawn as filled contours, 0 for no data. */
+float reliefLift(float v) {
+    if (reliefMissing(v) > 0.5 || v < u_cut) return 0.0;
+    if (u_band > 0.0) v = (floor((v + u_bandOffset) / u_band) + 0.5) * u_band - u_bandOffset;
+    return clamp((v - u_range.x) / max(u_range.y - u_range.x, 1e-6), 0.0, 1.0);
+}`;
+
+const RELIEF_TILE_UNIFORMS = `
+uniform sampler2D u_tex;
+uniform vec2 u_range;
+/** factor (cells per texel), halo, interior width, interior height */
+uniform vec4 u_level;
+/** tile's first interior texel column/row, texture width/height */
+uniform vec4 u_tile;
+uniform float u_vector;
+uniform float u_cut;
+uniform float u_band;
+uniform float u_bandOffset;
+/** Height of the top of the colour scale, in web-mercator units. */
+uniform float u_height;`;
+
+/**
+ * The 3D height view. Each vertex sits on the model grid (its i, j ride along with its mercator position) and rises by
+ * the field's place on its colour scale times `u_height`. On the globe the same height is laid along the radius, in the
+ * sphere's units, so the relief matches the flat map's as the projection blends from one to the other.
+ */
+export const modelReliefVertexShader = ({ vertexShaderPrelude, define }: ModelProjectionShader) => `#version 300 es
+${vertexShaderPrelude}
+${define}
+in vec3 a_merc;
+in vec2 a_ij;
+${RELIEF_TILE_UNIFORMS}
+uniform float u_worldShift;
+out vec2 v_merc;
+out vec2 v_ij;
+${RELIEF_COMMON}
+void main() {
+    float lift = reliefLift(reliefValue(a_ij)) * u_height;
+    v_merc = a_merc.xy;
+    v_ij = a_ij;
+#ifdef GLOBE
+    float lon = radians(a_merc.x * 360.0 - 180.0);
+    float lat = radians(a_merc.z);
+    float radius = abs(a_merc.z) >= 90.0 ? 0.0 : cos(lat);
+    vec3 sphere = vec3(sin(lon) * radius, sin(lat), cos(lon) * radius);
+    // A world (1 in mercator) is 2 pi cos(lat) round the unit sphere at this latitude.
+    vec4 globe = u_projection_matrix * vec4(sphere * (1.0 + lift * 2.0 * PI * radius), 1.0);
+    if (u_projection_transition > 0.999) gl_Position = globe;
+    else gl_Position = mix(u_projection_fallback_matrix * vec4(a_merc.xy, lift, 1.0), globe, u_projection_transition);
+#else
+    gl_Position = u_projection_matrix * vec4(a_merc.xy + vec2(u_worldShift, 0.0), lift, 1.0);
+#endif
+}
+`;
+
+/**
+ * Colours the surface the way the flat view does (same owner and skip tests, cut, feather, bands and colour scale)
+ * and shades it like a hillshade lit from the north-west, so the slopes read. The slope comes from the screen-space
+ * change of the surface position, with the height taken from this pixel's own value, so the light follows the field
+ * smoothly rather than the mesh's triangles.
+ */
+export const modelReliefFragmentShader = `#version 300 es
+precision highp float;
+${RELIEF_TILE_UNIFORMS}
+uniform sampler2D u_cmap;
+uniform float u_opacity;
+uniform vec2 u_gridSize;
+uniform float u_feather;
+uniform vec4 u_skip[${MODEL_MAX_SKIP_RECTS}];
+uniform int u_skipCount;
+in vec2 v_merc;
+in vec2 v_ij;
+out vec4 fragColor;
+${RELIEF_COMMON}
+// Towards the light: north-west (mercator y grows southward) and well above the horizon.
+const vec3 LIGHT = vec3(-0.45, -0.55, 0.70);
+void main() {
+    vec2 ij = v_ij;
+    if (ij.x < -0.5 || ij.y < -0.5 || ij.x > u_gridSize.x - 0.5 || ij.y > u_gridSize.y - 0.5) discard;
+    vec2 cell = floor(ij + 0.5);
+    for (int k = 0; k < ${MODEL_MAX_SKIP_RECTS}; k++) {
+        if (k >= u_skipCount) break;
+        vec4 r = u_skip[k];
+        if (cell.x >= r.x && cell.y >= r.y && cell.x < r.z && cell.y < r.w) discard;
+    }
+    vec2 owner = floor(cell / u_level.x) - u_tile.xy;
+    if (owner.x < 0.0 || owner.y < 0.0 || owner.x >= u_level.z || owner.y >= u_level.w) discard;
+    float v = reliefValue(ij);
+    if (reliefMissing(v) > 0.5) discard;
+    float edge = clamp((v - u_cut) / u_feather, 0.0, 1.0);
+    if (edge <= 0.0) discard;
+    float shown = u_band > 0.0 ? (floor((v + u_bandOffset) / u_band) + 0.5) * u_band - u_bandOffset : v;
+    float t = clamp((shown - u_range.x) / max(u_range.y - u_range.x, 1e-6), 0.0, 1.0);
+    vec4 color = texture(u_cmap, vec2(t, 0.5));
+    if (color.a <= 0.0) discard;
+    vec3 p = vec3(v_merc, reliefLift(v) * u_height);
+    vec3 n = cross(dFdx(p), dFdy(p));
+    float len = length(n);
+    n = len > 0.0 ? n / len : vec3(0.0, 0.0, 1.0);
+    if (n.z < 0.0) n = -n;
+    float light = max(dot(n, normalize(LIGHT)), 0.0);
+    // A flat surface keeps its colour (light ~0.70); slopes facing the light brighten, slopes away darken.
+    float shade = 0.55 + 0.62 * light;
+    fragColor = vec4(min(color.rgb * shade, vec3(1.0)), color.a * u_opacity * edge);
+}
+`;
+
+export const MODEL_RELIEF_UNIFORMS = [
+    'u_tex', 'u_cmap', 'u_range', 'u_opacity', 'u_level', 'u_tile', 'u_gridSize', 'u_vector', 'u_cut', 'u_feather', 'u_band', 'u_bandOffset',
+    'u_height', 'u_skip', 'u_skipCount', 'u_worldShift',
+] as const;

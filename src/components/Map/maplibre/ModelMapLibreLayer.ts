@@ -21,7 +21,9 @@ import { lookAheadPriority, MODEL_PRIORITY } from '../layers/models/ModelTilePip
 import type { ModelFrameRef, ModelPipelineTile, ModelSubscription, ModelTilePipeline } from '../layers/models/ModelTilePipeline';
 import {
     modelFragmentShader, MODEL_MAX_SKIP_RECTS, MODEL_PROJECTION_UNIFORMS, MODEL_UNIFORMS, modelVertexShader, type ModelProjectionShader,
+    modelReliefFragmentShader, modelReliefVertexShader, MODEL_RELIEF_UNIFORMS,
 } from './modelsShader';
+import { reliefHeight, reliefMeshData, RELIEF_VERTEX_FLOATS, supportsRelief } from '../layers/models/modelRelief';
 import { linkGlProgram } from './glProgram';
 import { segmentsKey } from './segmentBlendShader';
 import type { Colormap } from '@/types';
@@ -69,6 +71,8 @@ const MESH_CELL_DEG = 2;
 const MASK_FEATHER = 0.01;
 
 interface QuadMesh { buffer: WebGLBuffer; vertices: number }
+/** A tile's 3D surface: its vertex and index buffers, or null where the tile cannot be laid as one (a pole). */
+interface ReliefMesh { vertices: WebGLBuffer; indices: WebGLBuffer; count: number }
 
 /**
  * Grid cells between the lines of a grid-space mesh: the largest power-of-two share of a full-detail tile whose
@@ -196,7 +200,11 @@ function frameContext(base: GridContext, tileGrid: ModelGrid | undefined): GridC
 export class ModelMapLibreLayer implements CustomLayerInterface {
     id: string;
     type = 'custom' as const;
-    renderingMode = '2d' as const;
+    /**
+     * MapLibre reads this on every frame: a drawn 3D surface shares the depth buffer with the map, a flat field does not.
+     * The height view is 3D only while it can draw (a field that stands as heights, drawn at all).
+     */
+    get renderingMode(): '2d' | '3d' { return this.reliefActive ? '3d' : '2d'; }
 
     private readonly pipeline: ModelTilePipeline;
     private readonly options: ModelMapLibreLayerOptions;
@@ -208,6 +216,8 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
     private opacity: number;
     /** Filled-contour band width in display units; 0 draws a smooth fill. */
     private band = 0;
+    /** The 3D height view's height scale; 0 draws the field flat. */
+    private relief = 0;
     private target: ModelFrameRef | null = null;
     /** The frame being drawn; it stays on screen until the target is drawable. */
     private shown: string | null = null;
@@ -233,6 +243,16 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
     private programColormap: Colormap | null = null;
     private coverSignature = '';
     private finerByTile: ReadonlyMap<string, Float32Array> = new Map();
+    private reliefProgram: WebGLProgram | null = null;
+    /** The height view's program would not compile on this GPU: the field draws flat instead. */
+    private reliefFailed = false;
+    private reliefVariant = '';
+    private reliefVao: WebGLVertexArrayObject | null = null;
+    private reliefUniforms: Record<string, WebGLUniformLocation | null> = {};
+    /** Each tile's 3D surface by grid and tile; expired surfaces free their buffers. */
+    private readonly reliefMeshes = new ExpiringMap<string, ReliefMesh | null>({
+        onExpire: mesh => { if (mesh) { this.quadGl?.deleteBuffer(mesh.vertices); this.quadGl?.deleteBuffer(mesh.indices); } },
+    });
 
     private readonly store = new ModelGpuTileStore<WebGLTexture>();
     /** Grid of the dataset being requested (the target frame's), for planning tiles... */
@@ -310,9 +330,15 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
             if (this.cmapTexture) gl.deleteTexture(this.cmapTexture);
             if (this.program) gl.deleteProgram(this.program);
             if (this.vao) gl.deleteVertexArray(this.vao);
+            for (const mesh of this.reliefMeshes.values()) if (mesh) { gl.deleteBuffer(mesh.vertices); gl.deleteBuffer(mesh.indices); }
+            if (this.reliefProgram) gl.deleteProgram(this.reliefProgram);
+            if (this.reliefVao) gl.deleteVertexArray(this.reliefVao);
         }
         this.quads.clear();
         this.coverMeshes.clear();
+        this.reliefMeshes.clear();
+        this.reliefProgram = null;
+        this.reliefVao = null;
         this.store.clear();
         // The textures are gone, so the pipeline's copies of them must go too.
         this.pipeline.releaseOwner(this);
@@ -341,6 +367,10 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         if (records.length === 0) return;
         // A coarse tile leaves out what finer resident tiles cover: translucent, the overlap would blend twice and show as a patch.
         const finerRects = this.finerRects(records.map((r) => r.tile.key));
+        if (this.reliefActive) {
+            this.renderRelief(gl, options, records, finerRects);
+            return;
+        }
 
         this.vao ??= gl.createVertexArray();
         gl.bindVertexArray(this.vao);
@@ -473,6 +503,18 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         const band = interval && interval > 0 ? interval : 0;
         if (band !== this.band) { this.band = band; this.map?.triggerRepaint(); }
         return this;
+    }
+
+    /** Draw the field as a 3D surface with this height scale, or flat (null or 0). */
+    setRelief(scale: number | null): this {
+        const relief = scale && scale > 0 ? scale : 0;
+        if (relief !== this.relief) { this.relief = relief; this.map?.triggerRepaint(); }
+        return this;
+    }
+
+    /** Whether the field is drawn as a 3D surface now: the height view is on, the field stands as heights, and it is drawn at all. */
+    get reliefActive(): boolean {
+        return this.relief > 0 && this.opacity > 0 && !this.reliefFailed && supportsRelief(this.drawField, this.drawColormap.stored);
     }
 
     setOpacity(opacity: number): this {
@@ -866,8 +908,11 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         this.pipeline.releaseOwner(this);
         this.quads.clear();
         this.coverMeshes.clear();
+        this.reliefMeshes.clear();
         this.program = null;
         this.vao = null;
+        this.reliefProgram = null;
+        this.reliefVao = null;
         this.cmapTexture = null;
         this.colormapDirty = true;
         this.shown = null;
@@ -876,6 +921,126 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         if (this.targetFrame) this.pipeline.setPinned(this.targetFrame, true, this);
         this.refresh();
     };
+
+    /**
+     * The 3D height view: every resident tile of the shown frame as a surface, coarse first with the cells finer tiles
+     * cover left out (as in the flat view). Drawn twice: once into the depth buffer only, then in colour where the
+     * surface is nearest, so a translucent surface shows its front face once and never its hidden slopes.
+     */
+    private renderRelief(
+        gl: WebGL2RenderingContext, options: CustomRenderMethodInput,
+        records: ReturnType<ModelGpuTileStore<WebGLTexture>['recordsOf']>, finerRects: ReadonlyMap<string, Float32Array>,
+    ): void {
+        const map = this.map;
+        if (!map) return;
+        if (!this.reliefProgram || this.reliefVariant !== options.shaderData.variantName) this.initializeReliefProgram(gl, options.shaderData);
+        if (!this.reliefProgram) return;
+        this.quadGl = gl;
+        const drawCtx = frameContext(this.drawCtx, records[0].tile.grid);
+        const { grid, factors } = drawCtx;
+        const u = this.reliefUniforms;
+        const p = options.defaultProjectionData;
+        this.reliefVao ??= gl.createVertexArray();
+        gl.bindVertexArray(this.reliefVao);
+        gl.useProgram(this.reliefProgram);
+        gl.enableVertexAttribArray(0);
+        gl.enableVertexAttribArray(1);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniformMatrix4fv(u.u_projection_matrix, false, p.mainMatrix as unknown as Float32List);
+        gl.uniformMatrix4fv(u.u_projection_fallback_matrix, false, p.fallbackMatrix as unknown as Float32List);
+        gl.uniform4f(u.u_projection_tile_mercator_coords, ...p.tileMercatorCoords);
+        gl.uniform4f(u.u_projection_clipping_plane, ...p.clippingPlane);
+        gl.uniform1f(u.u_projection_transition, p.projectionTransition);
+        gl.uniform1i(u.u_projection_clip_antimeridian, p.clipAntimeridian ? 1 : 0);
+        gl.uniform1i(u.u_tex, 0);
+        gl.uniform1i(u.u_cmap, 1);
+        const [rangeLow, rangeHigh] = this.drawColormap.stored.range;
+        gl.uniform2f(u.u_range, rangeLow, rangeHigh);
+        gl.uniform1f(u.u_opacity, this.opacity);
+        gl.uniform1f(u.u_vector, isVectorField(this.drawField, this.drawCtx.model) ? 1 : 0);
+        gl.uniform1f(u.u_cut, Math.max(this.drawColormap.floor ?? fieldFloor(this.drawField), -1e30));
+        gl.uniform1f(u.u_feather, Math.max((rangeHigh - rangeLow) * MASK_FEATHER, 1e-6));
+        gl.uniform1f(u.u_band, this.band);
+        gl.uniform1f(u.u_bandOffset, this.drawField.display?.offset ?? 0);
+        gl.uniform2f(u.u_gridSize, grid.nx, grid.ny);
+        gl.uniform1f(u.u_height, reliefHeight(map.getZoom(), map.getContainer().clientHeight, this.relief));
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, this.cmapTexture);
+        gl.activeTexture(gl.TEXTURE0);
+
+        const shifts = p.projectionTransition > 0 ? [0] : this.worldCopiesInView();
+        const draws = records.flatMap(({ tile, texture }) => {
+            const mesh = this.reliefMeshFor(gl, tile.key, drawCtx);
+            return mesh ? [{ tile, texture, mesh, skip: finerRects.get(tileId(tile.key)) }] : [];
+        });
+        for (const colour of [false, true]) {
+            gl.colorMask(colour, colour, colour, colour);
+            for (const { tile, texture, mesh, skip } of draws) {
+                const layout = levelLayout(tile.key.level, grid.nx, grid.ny, factors);
+                const { c0, r0, c1, r1 } = tileTexels(layout, tile.key.tx, tile.key.ty);
+                gl.bindTexture(gl.TEXTURE_2D, texture);
+                gl.uniform4f(u.u_level, layout.factor, 1, c1 - c0, r1 - r0);
+                gl.uniform4f(u.u_tile, c0, r0, tile.width, tile.height);
+                gl.uniform1i(u.u_skipCount, skip ? skip.length / 4 : 0);
+                if (skip) gl.uniform4fv(u.u_skip, skip);
+                gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertices);
+                gl.vertexAttribPointer(0, 3, gl.FLOAT, false, RELIEF_VERTEX_FLOATS * 4, 0);
+                gl.vertexAttribPointer(1, 2, gl.FLOAT, false, RELIEF_VERTEX_FLOATS * 4, 12);
+                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indices);
+                for (const shift of shifts) {
+                    gl.uniform1f(u.u_worldShift, shift);
+                    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+                }
+            }
+        }
+        gl.colorMask(true, true, true, true);
+        gl.bindVertexArray(null);
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
+
+    private reliefMeshFor(gl: WebGL2RenderingContext, key: ModelTileKey, ctx: GridContext): ReliefMesh | null {
+        const id = `${ctx.model}${ctx.moving ? `@${movingGridKey(ctx.grid)}` : ''}/${key.level}/${key.tx}/${key.ty}`;
+        const cached = this.reliefMeshes.get(id);
+        if (cached !== undefined) return cached;
+        const data = reliefMeshData(ctx.grid, ctx.proj, ctx.factors, key);
+        const vertices = data ? gl.createBuffer() : null;
+        const indices = data ? gl.createBuffer() : null;
+        let mesh: ReliefMesh | null = null;
+        if (data && vertices && indices) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+            gl.bufferData(gl.ARRAY_BUFFER, data.vertices, gl.STATIC_DRAW);
+            // The element buffer belongs to whichever vertex array is bound: none here, so the upload leaves the draw's alone.
+            gl.bindVertexArray(null);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices);
+            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.indices, gl.STATIC_DRAW);
+            gl.bindVertexArray(this.reliefVao);
+            mesh = { vertices, indices, count: data.indices.length };
+        } else {
+            if (vertices) gl.deleteBuffer(vertices);
+            if (indices) gl.deleteBuffer(indices);
+        }
+        this.reliefMeshes.set(id, mesh);
+        return mesh;
+    }
+
+    private initializeReliefProgram(gl: WebGL2RenderingContext, shader: ModelProjectionShader & { variantName: string }): void {
+        if (this.reliefProgram) gl.deleteProgram(this.reliefProgram);
+        this.reliefProgram = null;
+        try {
+            this.reliefProgram = linkGlProgram(gl, 'Model relief', modelReliefVertexShader(shader), modelReliefFragmentShader, ['a_merc', 'a_ij']);
+        } catch (error) {
+            console.error(error);
+            this.reliefFailed = true;
+            this.map?.triggerRepaint();
+            return;
+        } finally {
+            this.reliefVariant = shader.variantName;
+        }
+        this.reliefUniforms = {};
+        for (const name of [...MODEL_RELIEF_UNIFORMS, ...MODEL_PROJECTION_UNIFORMS]) this.reliefUniforms[name] = gl.getUniformLocation(this.reliefProgram, name);
+    }
 
     private initializeProgram(gl: WebGL2RenderingContext, shader: ModelProjectionShader & { variantName: string }, segmented: Colormap | null): void {
         if (this.program) gl.deleteProgram(this.program);

@@ -22,6 +22,7 @@ Every stylesheet in `src/`, with its token prefix, family, the test that guards 
 | `Map/ui/timeline/TimelineBar.module.css` | `--tl-` | `interactive-map-timeline-bar.test.mjs` | Standard | Forecast (violet) and receiving (amber) colour sets |
 | `Map/ui/split/SplitView.module.css` | `--split-` | `split-view.test.mjs` | Standard | |
 | `UI/MapControls/MapToolbox.module.css` | `--tb-` | `map-toolbox-tokens.test.mjs` | Standard | Test also fixes which custom properties the TSX may write |
+| `UI/MapControls/ReliefControl.module.css` | `--rl-` | `relief-control-tokens.test.mjs` | Standard | The 2D / 3D switch and height slider for a model field (`/models` layout bar and phone sheet, the map's Models window) |
 | `Map/popups/popup.css` | `--pp-` | `map-popup-tokens.test.mjs` | Standard | Every interactive-map popup, hover readout and storm path tag. Global `ew-pop` / `ew-tip` classes, because most popups are MapLibre DOM built as strings (`popupHtml.ts`) |
 | `Map/maplibre/StationPlotCanvas.module.css` | `--sp-` | `map-station-plots.test.mjs` | Standard | Placement only; plot colours are canvas values in `config/obsLayers.ts` |
 | `Map/ui/GoesSectorControl.module.css` | unprefixed `--colour-`, `--space-` | `goes-sector-ui.test.mjs` | Tokened | Rename to a prefix |

@@ -37,6 +37,7 @@ import { MapToolbar } from '../UI/MapControls/MapToolbar';
 import { StormPathTool } from '../UI/MapControls/StormPathTool';
 import { DistanceTool } from '../UI/MapControls/DistanceTool';
 import { CircleTool } from '../UI/MapControls/CircleTool';
+import { ReliefControl } from '../UI/MapControls/ReliefControl';
 import { usePointPopup } from './usePointPopup';
 import { MODEL_CONTOUR_STYLE } from '@/config/modelContourStyle';
 
@@ -155,6 +156,7 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
             <CompareLauncher viewer={viewer} />
             <RunSetLauncher viewer={viewer} />
             <RaobLauncher viewer={viewer} />
+            {!viewer.runSet && <ReliefControl view={viewer.relief.view} supported={viewer.relief.supported} onChange={viewer.relief.set} />}
             {dataset.ensemble && !viewer.activeCompare && (
                 <button type="button" className={styles.layoutAction} disabled={viewer.compareOverBudget} title={viewer.compareOverBudget ? 'This comparison exceeds the member download budget. Choose two panels.' : undefined} onClick={() => viewer.compareMembers(viewer.layout === 4 ? 4 : 2)}>
                     Compare members
@@ -264,7 +266,7 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
                                         </div>
                                         <button type="button" className={styles.close} aria-label="Close menu" onClick={viewer.closeSheet}><X aria-hidden="true" /></button>
                                     </div>
-                                    {sheetItem === 'models' && <div className={styles.picks}>{modelPicker(false)}{runPicker}</div>}
+                                    {sheetItem === 'models' && <div className={styles.picks}>{modelPicker(false)}{runPicker}<ReliefControl layout="row" view={viewer.relief.view} supported={viewer.relief.supported} onChange={viewer.relief.set} /></div>}
                                     <div className={styles.sheetBody}>{sheetItem === 'models' && <EnsemblePanel viewer={viewer} />}{sheetItem === 'models' && hurricane}{bodies[sheetItem]}</div>
                                 </section>
                             </>

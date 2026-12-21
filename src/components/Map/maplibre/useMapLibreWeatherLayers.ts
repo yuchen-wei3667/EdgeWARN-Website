@@ -32,6 +32,7 @@ import { useGibsMapLibreLayer } from './useGibsMapLibreLayer';
 import { useUsgsGaugeMapLibreLayer } from './useUsgsGaugeMapLibreLayer';
 import { useRadarMapLibreLayer } from './useRadarMapLibreLayer';
 import { useModelMapLibreLayer } from './useModelMapLibreLayer';
+import { reliefScaleOf } from '../layers/models/modelRelief';
 import { useNexradMapLibreLayer } from './useNexradMapLibreLayer';
 import type { NexradRadarBridge } from './useNexradMapLibreLayer';
 import { useStormCellsMapLibreLayer } from './useStormCellsMapLibreLayer';
@@ -315,6 +316,7 @@ export function useMapLibreWeatherLayers({
         windSpeedUnit: settings.windSpeedUnit,
         showBarbs: layers.showModelBarbs,
         showIsobars: layers.showModelIsobars,
+        relief: reliefScaleOf(layers.modelRelief),
         isPlaying,
         preloadTimestamps: preloadFrames ? modelTimelineTimestamps : undefined,
     });

@@ -10,7 +10,9 @@ import type { GoesSectorId } from '@edgewarn/web-utils/goes';
 import { useSettings } from './useSettings';
 import { fieldsForModel, modelHasField, resolveModelFieldId } from '@edgewarn/web-utils/models';
 import { getDataset, initialModelFields, initialModelRuns, MAP_MODEL_IDS, type EnsembleProduct, type ModelId } from '@edgewarn/web-utils/models';
+import { nextReliefView, RELIEF_OFF } from '@/components/Map/layers/models/modelRelief';
 import type {
+    ReliefView,
     SpcConfig,
     SnowProbState,
     IceProbState,
@@ -42,6 +44,8 @@ export function useLayerState(): LayerStateManager {
     const [modelProduct, setModelProductRaw] = useState<EnsembleProduct>('mean');
     const [showModelBarbs, setShowModelBarbs] = useState(false);
     const [showModelIsobars, setShowModelIsobars] = useState(false);
+    const [modelRelief, setModelReliefRaw] = useState<ReliefView>(RELIEF_OFF);
+    const setModelRelief = useCallback((patch: Partial<ReliefView>) => setModelReliefRaw((view) => nextReliefView(view, patch)), []);
     const [modelRequestError, setModelRequestError] = useState<string | null>(null);
     const setActiveModelField = useCallback((field: string | null) => {
         const resolved = resolveModelFieldId(field, modelId, modelProduct);
@@ -417,7 +421,7 @@ export function useLayerState(): LayerStateManager {
     return {
         // Models
         modelId, activeModelField, lastModelFields, modelOpacity, modelRuns,
-        modelProduct, showModelBarbs, showModelIsobars, modelRequestError, setModelRequestError,
+        modelProduct, showModelBarbs, showModelIsobars, modelRelief, setModelRelief, modelRequestError, setModelRequestError,
         setModelId: changeModel, setActiveModelField, setModelOpacity, setModelRun, setModelProduct, toggleModelBarbs, toggleModelIsobars,
         // NEXRAD
         showNexradRadar, nexradOpacity, toggleNexradRadar, setShowNexradRadar, setNexradOpacity,
