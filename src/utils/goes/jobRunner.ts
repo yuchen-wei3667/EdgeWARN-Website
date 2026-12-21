@@ -57,18 +57,19 @@ class FileSource implements ByteSource {
     /** Read the whole file at once, in the one request its tiles are cut from. */
     whole = false;
     private readonly size: number;
-    private readonly headBytes: number;
+    /** The first bytes of the file, where metadata sits and image data may start. */
+    readonly head: FilePart;
     private readonly load: (parts: FilePart[]) => Promise<Uint8Array[]>;
 
     constructor(size: number, headBytes: number, load: (parts: FilePart[]) => Promise<Uint8Array[]>) {
         this.size = size;
-        this.headBytes = Math.min(size, headBytes);
+        this.head = { key: 'head', start: 0, end: Math.min(size, headBytes) };
         this.load = load;
     }
 
     private parts(offset: number, end: number): FilePart[] {
         if (this.whole) return [wholePart(this.size)];
-        if (end <= this.headBytes) return [{ key: 'head', start: 0, end: this.headBytes }];
+        if (end <= this.head.end) return [this.head];
         const out: FilePart[] = [];
         for (let start = offset - (offset % GOES_BLOCK_BYTES); start < end; start += GOES_BLOCK_BYTES) {
             out.push({ key: `m${start}`, start, end: Math.min(this.size, start + GOES_BLOCK_BYTES) });
@@ -354,12 +355,16 @@ export class GoesJobRunner {
             const ranges = (await open.file.bandRange(request.variable, sink.rowRange)).flatMap((range) => range.chunks.map(
                 (chunk): AbiByteRange => ({ start: chunk.address, end: chunk.address + chunk.size, chunks: [chunk], key: `c${chunk.address}` })));
 
-            // Small files: one request for everything, one cache entry, every tile row served from it.
-            const small = this.isSmall(request.size);
-            const parts = small ? [wholePart(request.size)] : ranges;
+            // Small files: one request for everything, one cache entry, every tile row served from it. In a large file, the
+            // chunks inside the head (2.8 MB of an MCMIP file's first band) came with the metadata.
+            const whole = this.isSmall(request.size) ? wholePart(request.size) : null;
+            const { head } = open.source;
+            const partOf = (r: AbiByteRange): FilePart => whole ?? (r.end <= head.end ? head : r);
+            const parts = [...new Set(ranges.map(partOf))];
             const { pieces: got, cached } = await this.read(request.url, parts, signal, true);
+            const bytesOf = new Map(parts.map((part, i) => [part, got[i]]));
             const bytesRead = got.reduce((n, piece) => n + piece.byteLength, 0);
-            const pieces = new Map<AbiByteRange, Uint8Array>(ranges.map((r, i) => [r, small ? got[0].subarray(r.start, r.end) : got[i]]));
+            const pieces = new Map(ranges.map((r) => { const part = partOf(r); return [r, bytesOf.get(part)!.subarray(r.start - part.start, r.end - part.start)]; }));
             signal.throwIfAborted();
             await open.file.readRows(request.variable, sink.rowRange, sink, (r) => (async function* () { yield pieces.get(r)!; })(), { signal, ranges });
             sink.finish();
