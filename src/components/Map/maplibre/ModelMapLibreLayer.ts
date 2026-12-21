@@ -973,9 +973,13 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
             const mesh = this.reliefMeshFor(gl, tile.key, drawCtx);
             return mesh ? [{ tile, texture, mesh, skip: finerRects.get(tileId(tile.key)) }] : [];
         });
+        // The basemap's own polygons (water, land cover) left depth in the buffer that the flat surface at ground level
+        // would lose to wherever they sit "nearer", cutting shard-shaped holes in the field. The relief is drawn over the
+        // basemap, so it starts from an empty depth buffer and only its own surface orders its pixels.
+        gl.depthMask(true);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
         for (const colour of [false, true]) {
-            gl.colorMask(colour, colour, colour, colour);
-            for (const { tile, texture, mesh, skip } of draws) {
+            gl.colorMask(colour, colour, colour, colour);            for (const { tile, texture, mesh, skip } of draws) {
                 const layout = levelLayout(tile.key.level, grid.nx, grid.ny, factors);
                 const { c0, r0, c1, r1 } = tileTexels(layout, tile.key.tx, tile.key.ty);
                 gl.bindTexture(gl.TEXTURE_2D, texture);

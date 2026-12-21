@@ -26,8 +26,8 @@ export const RELIEF_CAMERA = { pitch: 55, bearing: -15 } as const;
 export const RELIEF_CAMERA_MS = 900;
 /** MapLibre's world size at zoom 0, in CSS pixels. */
 const WORLD_TILE_PX = 512;
-/** Most mesh cells along one side of a tile: about one vertex per texel of a full-detail tile, and under 65,536 vertices for 16-bit indices. */
-const RELIEF_MAX_CELLS = 160;
+/** Most mesh cells along one side of a tile: one vertex per texel of a full-detail tile (256 texels, plus the one past each side), and no more than 65,536 vertices for 16-bit indices. */
+const RELIEF_MAX_CELLS = 255;
 
 export const clampReliefScale = (scale: number): number =>
     Number.isFinite(scale) ? clamp(Math.round(scale / RELIEF_SCALE_STEP) * RELIEF_SCALE_STEP, RELIEF_MIN_SCALE, RELIEF_MAX_SCALE) : RELIEF_DEFAULT_SCALE;
@@ -83,7 +83,8 @@ export function reliefMeshData(grid: Pick<ModelGrid, 'nx' | 'ny'>, proj: Pick<Gr
     const i0 = c0 * f - 0.5 - f, i1 = Math.min(c1 * f, grid.nx) - 0.5 + f;
     const j0 = r0 * f - 0.5 - f, j1 = Math.min(r1 * f, grid.ny) - 0.5 + f;
     const texels = Math.max(i1 - i0, j1 - j0) / f;
-    const step = f * Math.max(1, Math.ceil(texels / RELIEF_MAX_CELLS));
+    // Not rounded up to whole texels: a 258-texel tile with a 255-cell cap would otherwise take every second texel.
+    const step = f * Math.max(1, texels / RELIEF_MAX_CELLS);
     const is = evenLines(i0, i1, step);
     const js = evenLines(j0, j1, step);
     const cols = is.length, rows = js.length;

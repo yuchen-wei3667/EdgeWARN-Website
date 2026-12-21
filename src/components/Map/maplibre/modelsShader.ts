@@ -174,23 +174,6 @@ ${sample}
 
 export const MODEL_UNIFORMS = ['u_tex', 'u_cmap', 'u_range', 'u_opacity', 'u_globe', 'u_level', 'u_tile', 'u_gridSize', 'u_vector', 'u_cut', 'u_feather', 'u_band', 'u_bandOffset', 'u_projKind', 'u_projA', 'u_projB', 'u_skip', 'u_skipCount', 'u_worldShift'] as const;
 
-/** No data (float16 NaN), tested on the bits: some drivers fold isnan() away. */
-const RELIEF_COMMON = `
-float reliefMissing(float v) { return (floatBitsToUint(v) & 0x7fffffffu) > 0x7f800000u ? 1.0 : 0.0; }
-/** The field at a grid position, read from this tile's texture (stored units; |uv| for a vector). */
-float reliefValue(vec2 ij) {
-    vec2 texel = (ij - (u_level.x - 1.0) * 0.5) / u_level.x - u_tile.xy;
-    vec2 uv = (texel + u_level.y + 0.5) / u_tile.zw;
-    vec4 s = textureLod(u_tex, uv, 0.0);
-    return u_vector > 0.5 ? length(s.rg) : s.r;
-}
-/** How far up the colour scale a value stands, 0 to 1: banded like its colour when drawn as filled contours, 0 for no data. */
-float reliefLift(float v) {
-    if (reliefMissing(v) > 0.5 || v < u_cut) return 0.0;
-    if (u_band > 0.0) v = (floor((v + u_bandOffset) / u_band) + 0.5) * u_band - u_bandOffset;
-    return clamp((v - u_range.x) / max(u_range.y - u_range.x, 1e-6), 0.0, 1.0);
-}`;
-
 const RELIEF_TILE_UNIFORMS = `
 uniform sampler2D u_tex;
 uniform vec2 u_range;
@@ -200,17 +183,22 @@ uniform vec4 u_level;
 uniform vec4 u_tile;
 uniform float u_vector;
 uniform float u_cut;
+/** Stored units above u_cut over which the field fades in (always positive). */
+uniform float u_feather;
 uniform float u_band;
 uniform float u_bandOffset;
 /** Height of the top of the colour scale, in web-mercator units. */
 uniform float u_height;`;
 
 /**
- * The 3D height view. Each vertex sits on the model grid (its i, j ride along with its mercator position) and rises by
- * the field's place on its colour scale times `u_height`. On the globe the same height is laid along the radius, in the
- * sphere's units, so the relief matches the flat map's as the projection blends from one to the other.
+ * The 3D height view. Each vertex sits on the model grid (its i, j ride along with its mercator position). The field
+ * is read as a smooth surface through the texel values (Catmull-Rom over 4 x 4 texels, kept within the nearest four
+ * so it never overshoots), not as steps, and the vertex rises by that value's place on the colour scale times
+ * \`u_height\`. The fragment shader gets the value itself and the slope of the height, so colour and light come from the
+ * very surface the mesh draws. On the globe the same height is laid along the radius, in the sphere's units, so the
+ * relief matches the flat map's as the projection blends from one to the other.
  */
-export const modelReliefVertexShader = ({ vertexShaderPrelude, define }: ModelProjectionShader) => `#version 300 es
+const reliefVertexHead = ({ vertexShaderPrelude, define }: ModelProjectionShader) => `#version 300 es
 ${vertexShaderPrelude}
 ${define}
 in vec3 a_merc;
@@ -219,11 +207,91 @@ ${RELIEF_TILE_UNIFORMS}
 uniform float u_worldShift;
 out vec2 v_merc;
 out vec2 v_ij;
-${RELIEF_COMMON}
+/** The field's value here, in stored units. */
+out float v_value;
+/** How much of the four nearest texels have data, 0 to 1. */
+out float v_cover;
+/** Slope of the lift (0 to 1 up the colour scale) per grid cell, along i and j. */
+out vec2 v_slope;
+`;
+
+/** The field as a smooth surface: read by the vertex shader for the height, and by the fragment shader for where the field is and its colour, so the two never disagree. */
+const RELIEF_FIELD = `
+/** No data (float16 NaN), tested on the bits: some drivers fold isnan() away. */
+float reliefMissing(float v) { return (floatBitsToUint(v) & 0x7fffffffu) > 0x7f800000u ? 1.0 : 0.0; }
+/** One texel of this tile (stored units; |uv| for a vector). */
+float reliefTap(ivec2 p, ivec2 size) {
+    vec4 s = texelFetch(u_tex, clamp(p, ivec2(0), size - 1), 0);
+    return u_vector > 0.5 ? length(s.rg) : s.r;
+}
+/** Catmull-Rom weights of the four taps round a position \`f\` (0-1) past the second, and their slopes. */
+vec4 reliefCubic(float f) {
+    float f2 = f * f, f3 = f2 * f;
+    return 0.5 * vec4(-f3 + 2.0 * f2 - f, 3.0 * f3 - 5.0 * f2 + 2.0, -3.0 * f3 + 4.0 * f2 + f, f3 - f2);
+}
+vec4 reliefCubicSlope(float f) {
+    float f2 = f * f;
+    return 0.5 * vec4(-3.0 * f2 + 4.0 * f - 1.0, 9.0 * f2 - 10.0 * f, -9.0 * f2 + 8.0 * f + 1.0, 3.0 * f2 - 2.0 * f);
+}
+/** (value, cover, slope along i, slope along j) at a grid position; the slopes are per texel. Cover is 0 with no data near. */
+vec4 reliefField(vec2 ij) {
+    vec2 c = (ij - (u_level.x - 1.0) * 0.5) / u_level.x - u_tile.xy + u_level.y;
+    ivec2 size = textureSize(u_tex, 0);
+    ivec2 base = ivec2(floor(c)) - 1;
+    vec2 f = c - floor(c);
+    float taps[16];
+    float valid[16];
+    for (int k = 0; k < 16; k++) {
+        float v = reliefTap(base + ivec2(k & 3, k >> 2), size);
+        valid[k] = 1.0 - reliefMissing(v);
+        taps[k] = valid[k] > 0.5 ? v : 0.0;
+    }
+    // An empty tap is filled with the mean of the taps that have data, and the surface is kept within their range, so
+    // a gap does not drag the curve down or overshoot it.
+    float count = 0.0, sum = 0.0, lo = 1e30, hi = -1e30;
+    for (int k = 0; k < 16; k++) {
+        if (valid[k] < 0.5) continue;
+        count += 1.0;
+        sum += taps[k];
+        lo = min(lo, taps[k]);
+        hi = max(hi, taps[k]);
+    }
+    if (count < 0.5) return vec4(0.0);
+    for (int k = 0; k < 16; k++) {
+        if (valid[k] < 0.5) taps[k] = sum / count;
+    }
+    vec4 wx = reliefCubic(f.x), dx = reliefCubicSlope(f.x), wy = reliefCubic(f.y), dy = reliefCubicSlope(f.y);
+    vec4 rows = vec4(0.0), rowSlopes = vec4(0.0), rowCover = vec4(0.0);
+    for (int y = 0; y < 4; y++) {
+        vec4 row = vec4(taps[y * 4], taps[y * 4 + 1], taps[y * 4 + 2], taps[y * 4 + 3]);
+        rows[y] = dot(wx, row);
+        rowSlopes[y] = dot(dx, row);
+        rowCover[y] = dot(wx, vec4(valid[y * 4], valid[y * 4 + 1], valid[y * 4 + 2], valid[y * 4 + 3]));
+    }
+    // Smooth over all sixteen texels, so one missing texel inside the field leaves it whole and only where the data
+    // really ends does the surface stop (at the half-way contour), in a curve and not in the diamond a single gap makes.
+    float cover = clamp(dot(wy, rowCover), 0.0, 1.0);
+    float value = dot(wy, rows);
+    float kept = clamp(value, lo, hi);
+    float follows = kept == value ? 1.0 : 0.0;
+    return vec4(kept, cover, dot(wy, rowSlopes) * follows, dot(dy, rows) * follows);
+}`;
+
+const RELIEF_VERTEX_MAIN = `
 void main() {
-    float lift = reliefLift(reliefValue(a_ij)) * u_height;
+    vec4 s = reliefField(a_ij);
+    float span = max(u_range.y - u_range.x, 1e-6);
+    float shown = u_band > 0.0 ? (floor((s.x + u_bandOffset) / u_band) + 0.5) * u_band - u_bandOffset : s.x;
+    // Ramps in over the feather above the cut, as the colour does, and down to the ground where the data ends.
+    float fade = clamp((s.x - u_cut) / u_feather, 0.0, 1.0) * smoothstep(0.5, 1.0, s.y);
+    float lift = clamp((shown - u_range.x) / span, 0.0, 1.0) * fade;
+    float climbs = u_band > 0.0 || s.x <= u_range.x || s.x >= u_range.y ? 0.0 : 1.0;
+    v_value = s.x;
+    v_cover = s.y;
+    v_slope = s.zw / u_level.x * (climbs / span) * fade;
     v_merc = a_merc.xy;
     v_ij = a_ij;
+    lift *= u_height;
 #ifdef GLOBE
     float lon = radians(a_merc.x * 360.0 - 180.0);
     float lat = radians(a_merc.z);
@@ -239,25 +307,37 @@ void main() {
 }
 `;
 
+export const modelReliefVertexShader = (shader: ModelProjectionShader) => reliefVertexHead(shader) + RELIEF_FIELD + RELIEF_VERTEX_MAIN;
+
 /**
- * Colours the surface the way the flat view does (same owner and skip tests, cut, feather, bands and colour scale)
- * and shades it like a hillshade lit from the north-west, so the slopes read. The slope comes from the screen-space
- * change of the surface position, with the height taken from this pixel's own value, so the light follows the field
- * smoothly rather than the mesh's triangles.
+ * Colours the surface the way the flat view does (same owner and skip tests, cut, feather, bands and colour scale).
+ * Where the field stands and its colour are read per pixel from the same smooth surface the vertices lift, not from
+ * values interpolated across the mesh's triangles, so the outline and the colour are the field's own at any zoom and
+ * any level of detail. It is shaded like a hillshade lit from the north-west so the slopes read, with the slope
+ * interpolated from the vertices, so the light is smooth across the triangles.
  */
 export const modelReliefFragmentShader = `#version 300 es
 precision highp float;
-${RELIEF_TILE_UNIFORMS}
+uniform sampler2D u_tex;
+uniform float u_vector;
+uniform vec2 u_range;
+uniform vec4 u_level;
+uniform vec4 u_tile;
+uniform float u_cut;
+uniform float u_feather;
+uniform float u_band;
+uniform float u_bandOffset;
+uniform float u_height;
 uniform sampler2D u_cmap;
 uniform float u_opacity;
 uniform vec2 u_gridSize;
-uniform float u_feather;
 uniform vec4 u_skip[${MODEL_MAX_SKIP_RECTS}];
 uniform int u_skipCount;
 in vec2 v_merc;
 in vec2 v_ij;
+in vec2 v_slope;
 out vec4 fragColor;
-${RELIEF_COMMON}
+${RELIEF_FIELD}
 // Towards the light: north-west (mercator y grows southward) and well above the horizon.
 const vec3 LIGHT = vec3(-0.45, -0.55, 0.70);
 void main() {
@@ -271,16 +351,19 @@ void main() {
     }
     vec2 owner = floor(cell / u_level.x) - u_tile.xy;
     if (owner.x < 0.0 || owner.y < 0.0 || owner.x >= u_level.z || owner.y >= u_level.w) discard;
-    float v = reliefValue(ij);
-    if (reliefMissing(v) > 0.5) discard;
+    vec4 field = reliefField(ij);
+    if (field.y < 0.5) discard;
+    float v = field.x;
     float edge = clamp((v - u_cut) / u_feather, 0.0, 1.0);
     if (edge <= 0.0) discard;
     float shown = u_band > 0.0 ? (floor((v + u_bandOffset) / u_band) + 0.5) * u_band - u_bandOffset : v;
     float t = clamp((shown - u_range.x) / max(u_range.y - u_range.x, 1e-6), 0.0, 1.0);
     vec4 color = texture(u_cmap, vec2(t, 0.5));
     if (color.a <= 0.0) discard;
-    vec3 p = vec3(v_merc, reliefLift(v) * u_height);
-    vec3 n = cross(dFdx(p), dFdy(p));
+    // The surface's tangents on screen: position from the mesh, height from the interpolated slope.
+    vec3 px = vec3(dFdx(v_merc), dot(v_slope, dFdx(v_ij)) * u_height);
+    vec3 py = vec3(dFdy(v_merc), dot(v_slope, dFdy(v_ij)) * u_height);
+    vec3 n = cross(px, py);
     float len = length(n);
     n = len > 0.0 ? n / len : vec3(0.0, 0.0, 1.0);
     if (n.z < 0.0) n = -n;

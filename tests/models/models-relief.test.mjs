@@ -73,7 +73,7 @@ test('a tile mesh lies on the grid, reaches one texel past the tile, and fits 16
         const mesh = reliefMeshData(hrrr.grid, proj, hrrr.factors, key);
         assert.ok(mesh, `level ${level}`);
         const vertices = verticesOf(mesh);
-        assert.ok(vertices.length < 65536);
+        assert.ok(vertices.length <= 65536, 'the last index is 65,535');
         assert.equal(mesh.indices.length % 6, 0);
         assert.ok(mesh.indices.every((v) => v < vertices.length));
         const f = hrrr.factors[level];
@@ -86,9 +86,9 @@ test('a tile mesh lies on the grid, reaches one texel past the tile, and fits 16
         const [lat, lng] = proj.inverse(v.i, v.j);
         assert.ok(Math.abs(v.lat - lat) < 1e-4);
         assert.ok(Math.abs(v.x - (lng + 180) / 360) < 1e-6);
-        // About one vertex per texel of a full-detail tile, so the height follows the field's own resolution.
+        // One vertex per texel of a full-detail tile, not every second one, so the height follows the field's own resolution.
         const columns = new Set(vertices.map((p) => p.i)).size;
-        assert.ok(columns >= MODEL_TILE_SIZE / 2 && columns <= MODEL_TILE_SIZE + 3, `${columns} columns for ${MODEL_TILE_SIZE} texels`);
+        assert.ok(columns >= MODEL_TILE_SIZE - 2 && columns <= MODEL_TILE_SIZE + 3,`${columns} columns for ${MODEL_TILE_SIZE} texels`);
     }
 });
 
