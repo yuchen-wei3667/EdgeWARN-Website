@@ -99,6 +99,9 @@ const weigh = (block: Float32Array, weights: readonly number[], stride: number, 
     return sum;
 };
 
+/** The bucket answers 403 or 404 for a file it does not have. */
+const isAbsent = (error: unknown): boolean => error instanceof ModelHttpError && (error.status === 403 || error.status === 404);
+
 export class OmPointRunner {
     private readonly post: (message: PointWorkerResponse) => void;
     private readonly fetchImpl: typeof fetch;
@@ -107,7 +110,7 @@ export class OmPointRunner {
     private children = new OmSpatialChildren();
     private active = new Map<number, AbortController>();
     private sections = new ExpiringMap<string, Map<string, Float32Array>>();
-    private terrain: { key: string; values: Float32Array } | null = null;
+    private terrain: { key: string; values: Float32Array | null } | null = null;
 
     constructor(options: { post: (message: PointWorkerResponse) => void; fetch?: typeof fetch; cacheBytes?: number }) {
         this.post = options.post;
@@ -190,7 +193,9 @@ export class OmPointRunner {
         terrainRead.catch(() => {});
         step.catch(() => {});
         try {
-            const meta = await this.describeRun(req.spatialUrl, stats);
+            const meta = await this.describeRun(req.spatialUrl, stats).catch((error) => {
+                throw isAbsent(error) ? new ModelMissing('Open-Meteo has not copied this run yet. Pick an earlier run.') : error;
+            });
             if (!meta.validTimes.includes(req.validMs)) throw new ModelMissing(`Open-Meteo has no ${new Date(req.validMs).toISOString().slice(0, 16)}Z step in this run yet`);
             const name = (family: string, p: number) => `${family}_${p}hPa`;
             const families = req.quantities.map((sets) => sets.find((set) => set.every((f) => req.levels.some((p) => meta.variables.has(name(f, p))))));
@@ -233,11 +238,21 @@ export class OmPointRunner {
         return fresh;
     }
 
-    /** Terrain height along a section's line. It never changes, so the last line's is kept while the hour and field do. */
-    private async readTerrain(url: string, line: string, req: PointSectionRequest, stats: RangeReadStats, signal: AbortSignal): Promise<Float32Array> {
+    /**
+     * Terrain height along a section's line, or null for a copy without a terrain file (AIGFS), whose section draws
+     * without its ground. It never changes, so the last line's is kept while the hour and field do.
+     */
+    private async readTerrain(url: string, line: string, req: PointSectionRequest, stats: RangeReadStats, signal: AbortSignal): Promise<Float32Array | null> {
         const key = `${url}|${line}`;
         if (this.terrain?.key === key) return this.terrain.values;
-        const reader = await OmFileReader.create(mergingBackend(this.source.backend(url, 'static', stats, signal, SPATIAL_TAIL_BYTES), SECTION_MERGE_GAP_BYTES, SECTION_MERGE_MAX_BYTES));
+        let reader: OmFileReader;
+        try {
+            reader = await OmFileReader.create(mergingBackend(this.source.backend(url, 'static', stats, signal, SPATIAL_TAIL_BYTES), SECTION_MERGE_GAP_BYTES, SECTION_MERGE_MAX_BYTES));
+        } catch (error) {
+            if (!isAbsent(error)) throw error;
+            this.terrain = { key, values: null };
+            return null;
+        }
         try {
             const values = await sampleAlong(reader, req.i, req.j, signal);
             this.terrain = { key, values };

@@ -71,6 +71,17 @@ test('a line read once is not read again: the same field costs nothing and a new
     assert.ok(more.requests >= 1 && more.requests <= 2, `${more.requests} requests for one more level`);
 });
 
+test('a copy without a terrain file still gives its section, and a run not copied yet is named as that', async () => {
+    const without = (all, url, range) => (url.endsWith('HSURF.om') ? new Response('', { status: 404 }) : replayOmResponse(all, url, range));
+    const done = await section({}, without).read();
+    assert.equal(done.type, 'section', done.message);
+    assert.equal(done.terrain, null);
+    assert.ok(done.values.temperature_700hPa.every(Number.isFinite));
+
+    const late = await section({ spatialUrl: `${request.spatialUrl}-later` }).read();
+    assert.deepEqual([late.type, late.missing, late.message], ['error', true, 'Open-Meteo has not copied this run yet. Pick an earlier run.']);
+});
+
 test('a step the run does not list says so, whatever the early file reads come to', async () => {
     const { read } = section({ validMs: request.validMs + 400 * 3_600_000 });
     const done = await read();
