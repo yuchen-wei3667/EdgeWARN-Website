@@ -1,4 +1,4 @@
-import { convertMetersPerSecond, type WindSpeedUnit } from '@edgewarn/web-utils/met';
+import { convertMetersPerSecond, dewpointFromRelativeHumidity, equivalentPotentialTemperature, type WindSpeedUnit } from '@edgewarn/web-utils/met';
 import { SECTION_PALETTES } from '../../config/crossSection.ts';
 import { convertCelsius, tempLabel, windLabel } from '../units/displayUnits.ts';
 
@@ -52,7 +52,7 @@ export interface SectionScale {
     isSmoothed: boolean;
 }
 
-export type SectionFieldId = 'temperature' | 'relative_humidity' | 'wind_speed' | 'vertical_velocity';
+export type SectionFieldId = 'temperature' | 'theta_e' | 'relative_humidity' | 'wind_speed' | 'vertical_velocity';
 
 export interface SectionField {
     id: SectionFieldId;
@@ -76,6 +76,16 @@ const temperatureScale = ({ tempUnit }: SectionUnits): SectionScale => ({
         : { edges: [...every(10, -100, 20), 32, ...every(10, 40, 110)], isMajor: multipleOf(20), strong: 32 }),
 });
 
+/** Dry air has no dewpoint; the driest air a copy stores as 0% is taken as this humid, which moves its θe by well under 1 K. */
+const DRIEST_RH = 1;
+const dewpointOf = ({ t, rh }: SectionAir): number => dewpointFromRelativeHumidity(t, Math.max(DRIEST_RH, rh));
+
+/** 5 K apart through the troposphere, then wider: above it θ and θe climb so fast that even lines would be solid. */
+const potentialScale = (): SectionScale => ({
+    unit: 'K', decimals: 0, toDisplay: (v) => v, edges: [...every(5, 270, 340), 350, 360, 380], colors: SECTION_PALETTES.potential,
+    isLined: true, isMajor: multipleOf(20), isSmoothed: true,
+});
+
 /** Ten apart where most winds are, wider in the jet: every unit has as many bands, so they share the palette. */
 const WIND_EDGES: Record<WindSpeedUnit, readonly number[]> = {
     kts: [...every(10, 10, 100), 120, 140, 160],
@@ -86,6 +96,7 @@ const inWindUnit = ({ windSpeedUnit }: SectionUnits) => ({ unit: windLabel(windS
 
 export const SECTION_FIELDS: readonly SectionField[] = [
     { id: 'temperature', label: 'Temperature', inputs: ['temperature'], value: ({ t }) => t, scale: temperatureScale },
+    { id: 'theta_e', label: 'Theta-E', inputs: ['temperature', 'humidity'], value: (air) => equivalentPotentialTemperature(air.p, air.t, dewpointOf(air)), scale: potentialScale },
     {
         id: 'relative_humidity', label: 'Humidity', inputs: ['humidity'], value: ({ rh }) => rh,
         scale: () => ({

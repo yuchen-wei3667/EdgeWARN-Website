@@ -105,6 +105,18 @@ test('every field lines its own round values in the person\'s units, freezing am
     assert.equal(formatDisplay(0.05, sectionField('vertical_velocity').scale({ tempUnit: 'C', windSpeedUnit: 'kts' })), '0.05 m/s');
 });
 
+const air = (more) => ({ p: 850, t: Number.NaN, rh: Number.NaN, u: Number.NaN, v: Number.NaN, w: Number.NaN, ...more });
+
+test('theta-E is Bolton\'s, stays finite in the driest air and is missing where an input is', () => {
+    const { value } = sectionField('theta_e');
+    // 850 hPa, 20 °C, dewpoint 18 °C: 353.9 K in MetPy's test of the same formula.
+    assert.ok(Math.abs(value(air({ t: 20, rh: 88.25 })) - 353.9) < 0.2, String(value(air({ t: 20, rh: 88.25 }))));
+    const dry = value(air({ p: 300, t: -40, rh: 0 }));
+    const theta = 233.15 * Math.pow(1000 / 300, 0.2854);
+    assert.ok(dry >= theta && dry - theta < 0.5, `${dry} against theta ${theta}`);
+    assert.ok(Number.isNaN(value(air({ t: 20 }))) && Number.isNaN(value(air({ rh: 50 }))));
+});
+
 test('lines sit on the edges however unevenly they are spaced', () => {
     const edges = [1, 2, 5, 10];
     assert.deepEqual([1, 1.5, 2, 3.5, 5, 7.5, 10].map((v) => bandPosition(v, edges)), [0, 0.5, 1, 1.5, 2, 2.5, 3]);

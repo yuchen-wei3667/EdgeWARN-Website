@@ -57,6 +57,11 @@ export const SECTION_PALETTES = {
         '#a9cfc8', '#86b3ae', '#659796', '#4a7a7e', '#355e66', '#28434f', '#46407c', '#5f4d86', '#8259a8', '#a87cc6', '#c4b2e6', '#4a86e0',
         '#1c4fb8', '#5aaaf8', '#1b6630', '#2f9a40', '#78d050', '#e2e24a', '#f0a834', '#e0662c', '#a82424', '#d0508c', '#f0a4d0',
     ],
+    /** Theta-E and theta: the map's theta-E scale to 340 K, then brighter than its near-black top. */
+    potential: [
+        '#7644a9', '#8d61ba', '#5785d0', '#4696da', '#32aae6', '#1ebef2', '#0ad2e0', '#5ad26e', '#96e632', '#c8e60a',
+        '#d2a032', '#e67846', '#e65046', '#d23232', '#be1e1e', '#8c2a62', '#b8489c', '#dc88d0', '#f2c8ee',
+    ],
     humidity: ['#b07c40', '#90622f', '#6f4a28', '#523824', '#352a28', '#1f3f42', '#1f5c50', '#26805c', '#42aa70', '#8ae0a0'],
     wind: ['#1c2a44', '#2f4468', '#35649c', '#3f8bd0', '#6fc0ee', '#1f8a78', '#46b45a', '#a4d24a', '#f0dc50', '#f0a23c', '#dc5a2c', '#a8243c', '#d0509c', '#eca6dc'],
     /** Sinking blue, rising orange, the calm middle dark. */
