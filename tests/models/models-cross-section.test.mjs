@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { OPEN_METEO_BUCKET } from '@edgewarn/web-utils/models';
 import {
-    SECTION_MAX_SAMPLES, sectionField, sectionGrid, sectionRequest, sectionRunUrl, sectionSamples, sectionTarget, standardPressure,
+    SECTION_MAX_SAMPLES, sectionGrid, sectionRequest, sectionRunUrl, sectionSamples, sectionTarget, standardPressure,
 } from '../../src/utils/models/crossSection.ts';
-import { drawSection, plotArea, pressureOfY, rowOfPressure, sampleOfX, valueAt, yOfPressure } from '../../src/components/ModelViewer/crossSection/sectionDraw.ts';
+import { bandPosition, SECTION_FIELDS, sectionField } from '../../src/utils/models/sectionFields.ts';
+import { drawSection, formatDisplay, plotArea, pressureOfY, rowOfPressure, sampleOfX, sectionLines, valueAt, yOfPressure } from '../../src/components/ModelViewer/crossSection/sectionDraw.ts';
 import { sampleAlong } from '../../src/utils/models/om/pointRunner.ts';
 
 /**
@@ -43,21 +44,21 @@ test('sectionSamples spaces about one sample per grid cell, measures distance fr
     assert.equal(sectionSamples(projection, { a: DENVER, b: { lat: 51.5, lng: -0.1 } }), null);
 });
 
-test('sectionRequest asks for the field and temperature, from the run directory, rounding a borrowed valid time', () => {
+test('sectionRequest asks only for what the field is worked out from, from the run directory, rounding a borrowed valid time', () => {
     const initMs = Date.UTC(2026, 11, 21, 12);
     const target = sectionTarget('hrrr');
     const samples = sectionSamples(target.projection, { a: DENVER, b: KANSAS_CITY });
     const req = sectionRequest(target, samples, sectionField('wind_speed'), initMs, initMs + 6 * 3600_000);
     assert.equal(req.spatialUrl, `${OPEN_METEO_BUCKET}/data_spatial/ncep_hrrr_conus/2026/12/21/1200Z`);
     assert.equal(req.spatialUrl, sectionRunUrl('ncep_hrrr_conus', initMs));
-    assert.deepEqual(req.quantities, [[['temperature']], [['wind_u_component', 'wind_v_component'], ['wind_speed']]]);
+    assert.deepEqual(req.quantities, [[['wind_u_component', 'wind_v_component'], ['wind_speed', 'wind_direction']]]);
     assert.equal(req.terrainUrl, `${OPEN_METEO_BUCKET}/data/ncep_hrrr_conus/static/HSURF.om`);
     assert.deepEqual(sectionRequest(target, samples, sectionField('temperature'), initMs, initMs).quantities, [[['temperature']]]);
     const subh = sectionTarget('hrrr-subh');
     assert.equal(sectionRequest(subh, samples, sectionField('temperature'), initMs, initMs + 75 * 60_000).validMs, initMs + 60 * 60_000);
 });
 
-test('sectionGrid builds field and potential temperature rows and masks levels under the ground', () => {
+test('sectionGrid builds the field level by level and masks levels under the ground', () => {
     const levels = [1000, 850, 500];
     const km = [0, 3, 6];
     const f = (...v) => Float32Array.from(v);
@@ -69,20 +70,46 @@ test('sectionGrid builds field and potential temperature rows and masks levels u
     };
     // Sea level, then 800 m (about 921 hPa in the standard atmosphere): 1000 hPa is under the ground at the last sample.
     const terrain = f(0, 0, 800);
-    const wind = sectionGrid({ families: [['temperature'], ['wind_u_component', 'wind_v_component']], values, terrain }, levels, km, sectionField('wind_speed'));
+    const wind = sectionGrid({ families: [['wind_u_component', 'wind_v_component']], values, terrain }, levels, km, sectionField('wind_speed'));
     assert.deepEqual([...wind.values.subarray(0, 3)].map((v) => (Number.isNaN(v) ? 'NaN' : v)), [5, 5, 'NaN']);
     assert.deepEqual([...wind.values.subarray(3, 6)], [10, 10, 10]);
-    assert.ok(Math.abs(wind.theta[3] - 273.15 * Math.pow(1000 / 850, 0.2857)) < 1e-3);
     assert.ok(wind.surfaceP[2] < 925 && wind.surfaceP[2] > 915);
 
-    // A copy with a speed instead of components.
-    const speed = sectionGrid({ families: [['temperature'], ['wind_speed']], values: { ...values, wind_speed_850hPa: f(7, 7, 7) }, terrain: null }, levels, km, sectionField('wind_speed'));
-    assert.deepEqual([...speed.values.subarray(3, 6)], [7, 7, 7]);
+    // A copy with a speed and a direction instead of components (RRFS).
+    const speed = sectionGrid({ families: [['wind_speed', 'wind_direction']], values: { wind_speed_850hPa: f(7, 7, 7), wind_direction_850hPa: f(0, 90, 225) }, terrain: null }, levels, km, sectionField('wind_speed'));
+    for (const v of speed.values.subarray(3, 6)) assert.ok(Math.abs(v - 7) < 1e-5);
     assert.ok(speed.values.subarray(0, 3).every(Number.isNaN), 'a level the copy lacks is NaN');
     assert.equal(speed.surfaceP, null);
 
     const temperature = sectionGrid({ families: [['temperature']], values, terrain: null }, levels, km, sectionField('temperature'));
     assert.ok(Math.abs(temperature.values[0] - 283.15) < 1e-3);
+});
+
+test('every field lines its own round values in the person\'s units, freezing among the isotherms', () => {
+    for (const units of [{ tempUnit: 'C', windSpeedUnit: 'kts' }, { tempUnit: 'F', windSpeedUnit: 'mph' }, { tempUnit: 'F', windSpeedUnit: 'km/h' }]) {
+        for (const field of SECTION_FIELDS) {
+            const { edges, isMajor } = field.scale(units);
+            assert.ok(edges.every((edge, k) => k === 0 || edge > edges[k - 1]), `${field.id} edges ascend`);
+            assert.ok(edges.some(isMajor) && !edges.every(isMajor), `${field.id} labels some edges and not all`);
+        }
+    }
+    const celsius = sectionField('temperature').scale({ tempUnit: 'C', windSpeedUnit: 'kts' });
+    assert.ok(celsius.edges.includes(0) && celsius.isMajor(0));
+    assert.equal(formatDisplay(celsius.toDisplay(263.15), celsius), '-10°C');
+    assert.equal(formatDisplay(0.05, sectionField('vertical_velocity').scale({ tempUnit: 'C', windSpeedUnit: 'kts' })), '0.05 m/s');
+});
+
+test('lines sit on the edges however unevenly they are spaced', () => {
+    const edges = [1, 2, 5, 10];
+    assert.deepEqual([1, 1.5, 2, 3.5, 5, 7.5, 10].map((v) => bandPosition(v, edges)), [0, 0.5, 1, 1.5, 2, 2.5, 3]);
+    assert.ok(bandPosition(0, edges) < 0 && bandPosition(20, edges) > 3);
+    assert.ok(Number.isNaN(bandPosition(Number.NaN, edges)));
+    // Values rising 0 to 10 with height: one line for each edge inside, level across the section.
+    const n = 4, levels = [1000, 900, 800, 700];
+    const grid = { levels, km: [0, 1, 2, 3], values: Float32Array.from({ length: n * 4 }, (_, k) => [0.5, 1.5, 3.5, 7.5][Math.floor(k / n)]), surfaceP: null };
+    const lines = sectionLines(grid, { unit: 'u', decimals: 0, toDisplay: (v) => v, edges, isMajor: () => true });
+    assert.deepEqual(lines.map((line) => line.edge).sort((a, b) => a - b), [1, 2, 5]);
+    for (const line of lines) assert.ok(line.points.every(([, row]) => Math.abs(row - line.points[0][1]) < 1e-6));
 });
 
 test('standardPressure places the ground from terrain height', () => {
@@ -111,7 +138,7 @@ test('sampleAlong reads only the chunks the line touches and interpolates biline
 });
 
 test('plot geometry maps pressure on a log scale and samples by distance', () => {
-    const grid = { levels: [1000, 850, 500, 100], km: [0, 50, 100], values: Float32Array.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), theta: new Float32Array(12), surfaceP: null };
+    const grid = { levels: [1000, 850, 500, 100], km: [0, 50, 100], values: Float32Array.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), surfaceP: null };
     const area = plotArea(600, 300);
     assert.equal(yOfPressure(1000, grid, area), area.y1);
     assert.equal(yOfPressure(100, grid, area), area.y0);
@@ -126,13 +153,12 @@ test('plot geometry maps pressure on a log scale and samples by distance', () =>
     assert.equal(valueAt(grid.values, 3, 4, 0.5, 0.5), (1 + 2 + 4 + 5) / 4);
 });
 
-test('the canvas draws an opaque field, spaced axis labels, labelled isentropes and a marked colour bar', () => {
+test('the canvas draws an opaque field, spaced axis labels, labelled lines and a marked colour bar', () => {
     const n = 5, rows = 4;
     const levels = [1000, 850, 500, 100];
     const km = [0, 75, 150, 225, 300];
     const values = Float32Array.from({ length: n * rows }, (_, i) => i);
-    const theta = Float32Array.from({ length: n * rows }, (_, i) => 280 + Math.floor(i / n) * 8 + (i % n) * 8);
-    const grid = { levels, km, values, theta, surfaceP: Float32Array.from({ length: n }, () => 1013) };
+    const grid = { levels, km, values, surfaceP: Float32Array.from({ length: n }, () => 1013) };
     const calls = [];
     const canvas = { width: 800, height: 500 };
     const ctx = new Proxy({
@@ -153,7 +179,8 @@ test('the canvas draws an opaque field, spaced axis labels, labelled isentropes 
     const colormap = { name: 'test', description: '', type: 'test', units: 'u', interpolate: true, range: [0, 15], thresholds: [{ value: 0, rgb: [20, 40, 80] }, { value: 15, rgb: [240, 120, 40] }] };
     drawSection(ctx, grid, {
         width: canvas.width, height: canvas.height, dpr: 2, colormap,
-        formatKm: (value) => `${value} km`, formatPressure: (value) => `${value} hPa`, formatValue: (value) => `${Math.round(value)} u`,
+        scale: { unit: 'u', decimals: 0, toDisplay: (v) => v, edges: [3, 6, 9, 12], isMajor: (edge) => edge % 6 === 0 },
+        formatKm: (value) => `${value} km`, formatPressure: (value) => `${value} hPa`,
     });
 
     // The plot ground is painted opaque before the field pixels are written.
@@ -169,9 +196,9 @@ test('the canvas draws an opaque field, spaced axis labels, labelled isentropes 
     const distanceLabels = calls.filter((call) => call[0] === 'fillText' && / km$/.test(call[1]));
     assert.ok(distanceLabels.length >= 3 && distanceLabels.length <= 7);
 
-    // Major isentropes are labelled, and the colour bar has five labels.
-    const thetaLabels = calls.filter((call) => call[0] === 'strokeText' && / K$/.test(call[1]));
-    assert.ok(thetaLabels.length > 0);
-    const barLabels = calls.filter((call) => call[0] === 'fillText' && / u$/.test(call[1]));
+    // Only the major lines are labelled, and the colour bar has five labels.
+    const lineLabels = calls.filter((call) => call[0] === 'strokeText').map((call) => call[1]);
+    assert.ok(lineLabels.length > 0 && lineLabels.every((text) => text === '6 u' || text === '12 u'), lineLabels.join());
+    const barLabels = calls.filter((call) => call[0] === 'fillText' && / u$/.test(call[1]) && call[2] > plotArea(canvas.width, canvas.height).x1);
     assert.equal(barLabels.length, 5);
 });

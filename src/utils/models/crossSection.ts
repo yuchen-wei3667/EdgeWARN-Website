@@ -1,6 +1,8 @@
+import { componentsFromWind } from '@edgewarn/web-utils/met';
 import { getDataset, isModelId, OPEN_METEO_BUCKET, projectionFor, type GridProjection } from '@edgewarn/web-utils/models';
 import { haversineMeters } from '../helpers/geo.ts';
 import type { PointSectionDone, PointSectionRequest } from './pointSeriesProtocol.ts';
+import { SECTION_INPUTS, type SectionAir, type SectionField } from './sectionFields.ts';
 
 /**
  * Vertical cross sections for the model viewer: which model copy a section is read from, where along the line it is
@@ -8,9 +10,9 @@ import type { PointSectionDone, PointSectionRequest } from './pointSeriesProtoco
  * it without the GPL reader.
  *
  * A section is read from Open-Meteo's copy (`data_spatial/`, every variable a 2-D array in 32 x 32 chunks), the same
- * copy the sounding reads, because only the chunks the line crosses need to come down: about 135 KB and 114 requests
- * for 37 levels of HRRR temperature over 900 km, where NOAA's GRIB2 path reads each level's whole message (21.6 MB),
- * since its packing cannot be decoded in part.
+ * copy the sounding reads, because only the chunks the line crosses need to come down: under 1 MB in 48 requests for
+ * 37 levels of HRRR temperature over 900 km, where NOAA's GRIB2 path reads each level's whole message (21.6 MB), since
+ * its packing cannot be decoded in part.
  */
 
 export interface SectionPoint { lat: number; lng: number }
@@ -18,9 +20,6 @@ export interface SectionLine { a: SectionPoint; b: SectionPoint }
 
 /** Samples along a line: about one per grid cell, at most this many. */
 export const SECTION_MAX_SAMPLES = 400;
-/** R/cp for dry air, for potential temperature. */
-const KAPPA = 0.2857;
-const KELVIN = 273.15;
 
 interface SectionTarget {
     /** The dataset asked for. */
@@ -74,45 +73,18 @@ export function sectionSamples(projection: GridProjection, line: SectionLine): S
     return out;
 }
 
-export type SectionFieldId = 'temperature' | 'relative_humidity' | 'wind_speed' | 'vertical_velocity';
-
-export interface SectionField {
-    id: SectionFieldId;
-    label: string;
-    /** Variable families to try in order (`<family>_<level>hPa`). */
-    families: readonly (readonly string[])[];
-    /** The colormap (by key in the bundled set) and the units it is drawn in. */
-    colormap: string;
-    units: 'K' | '%' | 'm/s';
-    /** The family set's values at one sample and level, in `units`. */
-    value: (raw: readonly number[]) => number;
-}
-
-export const SECTION_FIELDS: readonly SectionField[] = [
-    { id: 'temperature', label: 'Temperature', families: [['temperature']], colormap: 'RAP_Temperature', units: 'K', value: ([t]) => t + KELVIN },
-    { id: 'relative_humidity', label: 'Humidity', families: [['relative_humidity']], colormap: 'RAP_RelativeHumidity', units: '%', value: ([rh]) => rh },
-    {
-        id: 'wind_speed', label: 'Wind', families: [['wind_u_component', 'wind_v_component'], ['wind_speed']], colormap: 'RAP_Wind_HL', units: 'm/s',
-        value: (raw) => (raw.length === 2 ? Math.hypot(raw[0], raw[1]) : raw[0]),
-    },
-    // Open-Meteo stores vertical velocity in m/s, positive up (NOAA's VVEL is Pa/s, positive down).
-    { id: 'vertical_velocity', label: 'Vertical motion', families: [['vertical_velocity']], colormap: 'Model_Advection', units: 'm/s', value: ([w]) => w },
-];
-
-export const sectionField = (id: SectionFieldId): SectionField => SECTION_FIELDS.find((f) => f.id === id)!;
-
 /** The run's `data_spatial/` directory: `<bucket>/data_spatial/<slug>/YYYY/MM/DD/HH00Z`, as the sounding reads it. */
 export function sectionRunUrl(slug: string, initMs: number): string {
     const t = new Date(initMs).toISOString();
     return `${OPEN_METEO_BUCKET}/data_spatial/${slug}/${t.slice(0, 4)}/${t.slice(5, 7)}/${t.slice(8, 10)}/${t.slice(11, 13)}00Z`;
 }
 
-/** The worker request for a section of `field` (temperature always comes too, for the isentropes). */
+/** The worker request for a section of `field`: only the inputs it is worked out from. */
 export function sectionRequest(target: SectionTarget, samples: SectionSamples, field: SectionField, initMs: number, validMs: number): Omit<PointSectionRequest, 'type' | 'id'> {
     const step = target.roundMinutes ? Math.round(validMs / (target.roundMinutes * 60_000)) * target.roundMinutes * 60_000 : validMs;
-    const quantities = field.id === 'temperature' ? [field.families] : [sectionField('temperature').families, field.families];
     return {
-        model: target.slug, spatialUrl: sectionRunUrl(target.slug, initMs), validMs: step, levels: target.levels, quantities,
+        model: target.slug, spatialUrl: sectionRunUrl(target.slug, initMs), validMs: step, levels: target.levels,
+        quantities: field.inputs.map((input) => SECTION_INPUTS[input]),
         i: samples.i, j: samples.j, terrainUrl: `${OPEN_METEO_BUCKET}/data/${target.slug}/static/HSURF.om`,
     };
 }
@@ -123,8 +95,6 @@ export interface SectionGrid {
     km: readonly number[];
     /** Row-major [level][sample], in the field's units; NaN under the ground or where the copy lacks the level. */
     values: Float32Array;
-    /** Potential temperature, K, same layout. */
-    theta: Float32Array;
     /** Approximate surface pressure at each sample, hPa, or null without terrain. */
     surfaceP: Float32Array | null;
 }
@@ -135,22 +105,24 @@ export interface SectionGrid {
  */
 export const standardPressure = (heightM: number): number => 1013.25 * Math.pow(1 - 2.25577e-5 * heightM, 5.25588);
 
-/** The worker's answer as grids. `done.families[last]` is the field's own family set. */
+/** The worker's answer as a grid of `field`. `done.families` follows `field.inputs`. */
 export function sectionGrid(done: Pick<PointSectionDone, 'families' | 'values' | 'terrain'>, levels: readonly number[], km: readonly number[], field: SectionField): SectionGrid {
     const n = km.length;
-    const own = done.families[done.families.length - 1];
-    const temperature = done.families[0][0];
     const values = new Float32Array(levels.length * n).fill(Number.NaN);
-    const theta = new Float32Array(levels.length * n).fill(Number.NaN);
     const surfaceP = done.terrain ? Float32Array.from(done.terrain, (z) => (Number.isFinite(z) ? standardPressure(Math.max(0, z)) : Number.NaN)) : null;
+    const familiesOf = (input: SectionField['inputs'][number]) => done.families[field.inputs.indexOf(input)] ?? [];
+    const read = (family: string | undefined, p: number, k: number) => (family ? done.values[`${family}_${p}hPa`]?.[k] ?? Number.NaN : Number.NaN);
+    const [temperature] = familiesOf('temperature'), [humidity] = familiesOf('humidity'), [vertical] = familiesOf('vertical');
+    const wind = familiesOf('wind');
+    const isDirection = wind[1] === 'wind_direction';
     levels.forEach((p, r) => {
-        const inputs = own.map((f) => done.values[`${f}_${p}hPa`]);
-        const t = done.values[`${temperature}_${p}hPa`];
         for (let k = 0; k < n; k++) {
             if (surfaceP && p > surfaceP[k]) continue;
-            if (inputs.every(Boolean)) values[r * n + k] = field.value(inputs.map((a) => a[k]));
-            if (t) theta[r * n + k] = (t[k] + KELVIN) * Math.pow(1000 / p, KAPPA);
+            const first = read(wind[0], p, k), second = read(wind[1], p, k);
+            const { u, v } = isDirection ? componentsFromWind(second, first) : { u: first, v: second };
+            const air: SectionAir = { p, t: read(temperature, p, k), rh: read(humidity, p, k), u, v, w: read(vertical, p, k) };
+            values[r * n + k] = field.value(air);
         }
     });
-    return { levels, km, values, theta, surfaceP };
+    return { levels, km, values, surfaceP };
 }

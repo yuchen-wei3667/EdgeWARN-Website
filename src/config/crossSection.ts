@@ -10,7 +10,7 @@ export const CROSS_SECTION_PLOT = {
     /** Value labels on the colour bar (intervals, plus the two ends): at least four so the scale reads at a glance. */
     colorBarTicks: 4,
     font: '500 12px Sora, system-ui, sans-serif',
-    thetaLabelFont: '600 11px Sora, system-ui, sans-serif',
+    lineLabelFont: '600 11px Sora, system-ui, sans-serif',
     text: '#e2e8f0',
     grid: 'rgba(148, 163, 184, 0.16)',
     /** Opaque plot ground: the map behind the glass sheet must not show through the field or its gaps. */
@@ -21,23 +21,18 @@ export const CROSS_SECTION_PLOT = {
     /** The ground under the surface pressure: the page's deep navy, opaque, so no field colour shows through it. */
     terrain: '#060c1a',
     terrainEdge: '#8a9bb0',
-    /** Isentropes over the field, every `thetaInterval` K, with every `thetaMajorEvery`-th line heavier and labelled. */
-    theta: 'rgba(226, 232, 240, 0.78)',
-    thetaHalo: 'rgba(6, 12, 26, 0.6)',
-    thetaLabel: '#e2e8f0',
-    thetaLabelHalo: '#0a1224',
-    thetaHaloWidth: 1.75,
-    thetaWidth: 1,
-    thetaMajorWidth: 1.75,
-    thetaInterval: 4,
-    thetaMajorEvery: 5,
-    /** CSS px between labels along a major isentrope, and how close a label may sit to another. */
-    thetaLabelSpacing: 200,
-    thetaLabelMargin: 28,
-    thetaLabelClearance: 38,
-    /** No isentropes above this (K): in the stratosphere they crowd into stripes that hide the field. */
-    thetaMax: 380,
-    cursor: '#22d3ee',
+    /** The field's own contour lines (`utils/models/sectionFields.ts` says where), the major ones heavier and labelled. */
+    line: 'rgba(226, 232, 240, 0.78)',
+    lineHalo: 'rgba(6, 12, 26, 0.6)',
+    lineLabel: '#e2e8f0',
+    lineLabelHalo: '#0a1224',
+    lineHaloWidth: 1.75,
+    lineWidth: 1,
+    lineMajorWidth: 1.75,
+    /** CSS px between labels along a major line, and how close a label may sit to another. */
+    lineLabelSpacing: 200,
+    lineLabelMargin: 28,
+    lineLabelClearance: 38,
     /** Pressure labels drawn on the left axis when inside the section's range. */
     pressureTicks: [1000, 925, 850, 700, 500, 400, 300, 250, 200, 150, 100, 70, 50],
 } as const;

@@ -2,10 +2,11 @@ import { mapValueToRgba, type Colormap } from '@edgewarn/web-utils/colormap';
 import { contourTexels } from '@edgewarn/web-utils/models';
 import { CROSS_SECTION_PLOT as PLOT } from '@/config/crossSection';
 import type { SectionGrid } from '@/utils/models/crossSection';
+import { bandPosition, type SectionScale } from '@/utils/models/sectionFields';
 
 /**
  * Drawing a cross section on a canvas: distance across, pressure up on a log scale (so the troposphere is not squashed
- * into the top), the field as colour, isentropes as lines and the ground in navy. The geometry helpers are pure so the
+ * into the top), the field as colour, lines at its own round values and the ground in navy. The geometry helpers are pure so the
  * hover readout and the tests use the same mapping as the picture.
  */
 
@@ -74,15 +75,29 @@ export function belowGround(grid: SectionGrid, k: number, p: number): boolean {
     return !!grid.surfaceP && p > grid.surfaceP[Math.round(k)];
 }
 
+/** A display value with its unit; degrees and percent sit against the number. */
+export const formatDisplay = (value: number, { unit, decimals }: SectionScale): string => {
+    const digits = value !== 0 && Math.abs(value) < 1 ? decimals : Math.min(decimals, 1);
+    return `${Number(value.toFixed(digits))}${/^[°%]/.test(unit) ? '' : ' '}${unit}`;
+};
+
+/** The grid's contour lines at the scale's edges, in fractional [sample, row]. */
+export function sectionLines(grid: SectionGrid, scale: SectionScale): { edge: number; points: [number, number][] }[] {
+    const positions = Float32Array.from(grid.values, (v) => bandPosition(scale.toDisplay(v), scale.edges));
+    return contourTexels({ nx: grid.km.length, ny: grid.levels.length, factor: 1, values: positions }, 1)
+        .filter((line) => line.level >= 0 && line.level < scale.edges.length)
+        .map((line) => ({ edge: scale.edges[line.level], points: line.points }));
+}
+
 interface DrawOptions {
     width: number;
     height: number;
     dpr: number;
     colormap: Colormap | null;
+    scale: SectionScale;
     /** Distance and pressure labels in the person's units. */
     formatKm: (km: number) => string;
     formatPressure: (hpa: number) => string;
-    formatValue: (value: number) => string;
 }
 
 export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, opts: DrawOptions): void {
@@ -168,22 +183,20 @@ export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, op
     }
     ctx.stroke();
 
-    // Isentropes, with their labels on the major lines.
-    const lines = contourTexels({ nx: n, ny: rows, factor: 1, values: grid.theta }, PLOT.thetaInterval);
+    // The field's own lines, with labels on the major ones.
     const labels: { x: number; y: number; angle: number; text: string }[] = [];
-    for (const line of lines) {
-        if (line.level > PLOT.thetaMax) continue;
-        const major = Math.round(line.level / PLOT.thetaInterval) % PLOT.thetaMajorEvery === 0;
-        const width = major ? PLOT.thetaMajorWidth : PLOT.thetaWidth;
+    for (const line of sectionLines(grid, opts.scale)) {
+        const major = opts.scale.isMajor(line.edge);
+        const width = major ? PLOT.lineMajorWidth : PLOT.lineWidth;
         const points = line.points.map(([c, r]) => [xOfSample(c), yOfRow(r)] as const);
         if (points.length < 2) continue;
         ctx.beginPath();
         points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
         // A dark halo under the light line keeps it readable over the pale ends of a colour scale.
-        ctx.strokeStyle = PLOT.thetaHalo;
-        ctx.lineWidth = width + PLOT.thetaHaloWidth;
+        ctx.strokeStyle = PLOT.lineHalo;
+        ctx.lineWidth = width + PLOT.lineHaloWidth;
         ctx.stroke();
-        ctx.strokeStyle = PLOT.theta;
+        ctx.strokeStyle = PLOT.line;
         ctx.lineWidth = width;
         ctx.stroke();
 
@@ -193,8 +206,8 @@ export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, op
             lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
         }
         const length = lengths[lengths.length - 1];
-        if (length < PLOT.thetaLabelMargin * 1.5) continue;
-        const step = PLOT.thetaLabelSpacing;
+        if (length < PLOT.lineLabelMargin * 1.5) continue;
+        const step = PLOT.lineLabelSpacing;
         for (let target = Math.min(length / 2, step * 0.5); target < length; target += step) {
             let i = 1;
             while (i < lengths.length - 1 && lengths[i] < target) i++;
@@ -202,15 +215,15 @@ export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, op
             const f = (target - lengths[i - 1]) / span;
             const x = points[i - 1][0] + (points[i][0] - points[i - 1][0]) * f;
             const y = points[i - 1][1] + (points[i][1] - points[i - 1][1]) * f;
-            if (x < area.x0 + PLOT.thetaLabelMargin || x > area.x1 - PLOT.thetaLabelMargin || y < area.y0 + 14 || y > area.y1 - 14) continue;
-            if (labels.some((other) => Math.hypot(other.x - x, other.y - y) < PLOT.thetaLabelClearance)) continue;
+            if (x < area.x0 + PLOT.lineLabelMargin || x > area.x1 - PLOT.lineLabelMargin || y < area.y0 + 14 || y > area.y1 - 14) continue;
+            if (labels.some((other) => Math.hypot(other.x - x, other.y - y) < PLOT.lineLabelClearance)) continue;
             let angle = Math.atan2(points[i][1] - points[i - 1][1], points[i][0] - points[i - 1][0]);
             if (angle > Math.PI / 2) angle -= Math.PI;
             else if (angle < -Math.PI / 2) angle += Math.PI;
-            labels.push({ x, y, angle, text: `${Math.round(line.level)} K` });
+            labels.push({ x, y, angle, text: formatDisplay(line.edge, opts.scale) });
         }
     }
-    ctx.font = PLOT.thetaLabelFont;
+    ctx.font = PLOT.lineLabelFont;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -218,10 +231,10 @@ export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, op
         ctx.save();
         ctx.translate(label.x, label.y);
         ctx.rotate(label.angle);
-        ctx.strokeStyle = PLOT.thetaLabelHalo;
+        ctx.strokeStyle = PLOT.lineLabelHalo;
         ctx.lineWidth = 3;
         ctx.strokeText(label.text, 0, 0);
-        ctx.fillStyle = PLOT.thetaLabel;
+        ctx.fillStyle = PLOT.lineLabel;
         ctx.fillText(label.text, 0, 0);
         ctx.restore();
     }
@@ -280,7 +293,7 @@ export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, op
             const f = t / PLOT.colorBarTicks;
             const y = area.y0 + f * bh;
             ctx.fillRect(bx + PLOT.colorBarWidth, Math.round(y), 4, 1);
-            ctx.fillText(opts.formatValue(hi - (hi - lo) * f), bx + PLOT.colorBarWidth + 8, y);
+            ctx.fillText(formatDisplay(Math.round(opts.scale.toDisplay(hi - (hi - lo) * f) * 100) / 100, opts.scale), bx + PLOT.colorBarWidth + 8, y);
         }
     }
 }

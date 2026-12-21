@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { ChevronDown, X } from 'lucide-react';
 import { rootFontSizePx } from '@/utils/helpers/dom';
@@ -8,13 +8,13 @@ import { clampToRange } from '@/utils/helpers/math';
 import { findColormapByKey, type Colormap } from '@edgewarn/web-utils/colormap';
 import type { WindSpeedUnit } from '@edgewarn/web-utils/met';
 import { getSettings } from '@/hooks/useSettings';
-import { formatDistanceMeters, formatTempC, formatWindKnots } from '@/utils/units/displayUnits';
-import { SECTION_FIELDS, sectionField, type SectionField, type SectionFieldId, type SectionLine } from '@/utils/models/crossSection';
-import { belowGround, drawSection, plotArea, pressureOfY, rowOfPressure, sampleOfX, valueAt } from './sectionDraw';
+import { formatDistanceMeters } from '@/utils/units/displayUnits';
+import type { SectionLine } from '@/utils/models/crossSection';
+import { SECTION_FIELDS, sectionField, type SectionField, type SectionFieldId } from '@/utils/models/sectionFields';
+import { belowGround, drawSection, formatDisplay, plotArea, pressureOfY, rowOfPressure, sampleOfX, valueAt } from './sectionDraw';
 import { useCrossSection, type SectionLoadStep } from './useCrossSection';
 import styles from '../ModelViewer.module.css';
 
-const MS_TO_KNOTS = 1.943844;
 /** The strip's shortest height, and the map height it always leaves above it, in rem. */
 const MIN_SECTION_REM = 10;
 const MIN_MAP_REM = 12;
@@ -38,14 +38,6 @@ interface Props {
 }
 
 const km = (value: number) => formatDistanceMeters(value * 1000, getSettings(), 0);
-
-function formatter(field: SectionField, tempUnit: 'C' | 'F', windSpeedUnit: WindSpeedUnit): (v: number) => string {
-    switch (field.units) {
-        case 'K': return (v) => formatTempC(v - 273.15, { tempUnit });
-        case '%': return (v) => `${Math.round(v)}%`;
-        default: return field.id === 'wind_speed' ? (v) => formatWindKnots(v * MS_TO_KNOTS, { windSpeedUnit }) : (v) => `${v.toFixed(2)} m/s`;
-    }
-}
 
 /** What the read is doing, in words: which stage, how far through the level grids, and how much has come down. */
 function loadingText(model: string, field: SectionField, step: SectionLoadStep): string {
@@ -77,7 +69,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [size, setSize] = useState<{ width: number; height: number } | null>(null);
     const [readout, setReadout] = useState<string | null>(null);
-    const format = formatter(field, tempUnit, windSpeedUnit);
+    const scale = useMemo(() => field.scale({ tempUnit, windSpeedUnit }), [field, tempUnit, windSpeedUnit]);
     const colormap = findColormapByKey(colormaps, field.colormap);
     const grid = state.kind === 'ready' || state.kind === 'loading' ? state.grid : null;
     const sectionRef = useRef<HTMLElement>(null);
@@ -156,9 +148,8 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
         canvas.width = Math.round(size.width * dpr);
         canvas.height = Math.round(size.height * dpr);
         if (!grid) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
-        const formatValue = formatter(sectionField(fieldId), tempUnit, windSpeedUnit);
-        drawSection(ctx, grid, { width: size.width, height: size.height, dpr, colormap, formatKm: km, formatPressure: (p) => `${p} hPa`, formatValue });
-    }, [grid, size, colormap, fieldId, tempUnit, windSpeedUnit]);
+        drawSection(ctx, grid, { width: size.width, height: size.height, dpr, colormap, scale, formatKm: km, formatPressure: (p) => `${p} hPa` });
+    }, [grid, size, colormap, scale]);
 
     const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
         if (!grid || !size) return;
@@ -170,7 +161,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
         const p = pressureOfY(y, grid, area);
         const v = valueAt(grid.values, grid.km.length, grid.levels.length, k, rowOfPressure(p, grid.levels));
         const distance = km(grid.km[Math.round(k)]);
-        const reading = belowGround(grid, k, p) ? 'Below ground' : Number.isFinite(v) ? format(v) : 'No data';
+        const reading = belowGround(grid, k, p) ? 'Below ground' : Number.isFinite(v) ? formatDisplay(scale.toDisplay(v), scale) : 'No data';
         setReadout(`${reading} · ${Math.round(p)} hPa · ${distance} from A`);
     };
 
@@ -198,7 +189,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
             </div>
             <div ref={plotRef} className={styles.sectionPlot} data-loading={state.kind === 'loading'}>
                 <canvas ref={canvasRef} className={styles.sectionCanvas} onPointerMove={onPointerMove} onPointerLeave={() => setReadout(null)} role="img"
-                    aria-label={`${field.label} cross section${total ? `, ${total} from A to B` : ''}, with lines of constant potential temperature`} />
+                    aria-label={`${field.label} cross section${total ? `, ${total} from A to B` : ''}`} />
                 {readout && <p className={styles.sectionReadout}>{readout}</p>}
             </div>
         </section>

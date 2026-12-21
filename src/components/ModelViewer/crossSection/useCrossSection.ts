@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { sectionField, sectionGrid, sectionRequest, sectionSamples, sectionTarget, type SectionFieldId, type SectionGrid, type SectionLine } from '@/utils/models/crossSection';
+import { sectionGrid, sectionRequest, sectionSamples, sectionTarget, type SectionGrid, type SectionLine } from '@/utils/models/crossSection';
+import { sectionField, type SectionFieldId } from '@/utils/models/sectionFields';
 import type { PointSectionProgress } from '@/utils/models/pointSeriesProtocol';
 import { getPointSeriesClient } from '../pointSeries';
 
