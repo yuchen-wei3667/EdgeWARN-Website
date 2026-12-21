@@ -20,6 +20,7 @@ import type { GoesCompositeFrame } from '../layers/goes/goesSource';
 import { GOES_COMPOSITE_FRAGMENT_SHADER, GOES_FUSE_VERTEX_SHADER, goesFuseFragmentShader } from './goesCompositeShader';
 import { GOES_VERTEX_SHADER, goesTileUniforms } from './goesShader';
 import { linkGlProgram } from './glProgram';
+import { ringTiles } from '@/utils/helpers/tiles';
 import { GoesMeshCache } from './goesMeshCache';
 import { MapLayerEvents } from '../layers/tiles/layerEvents';
 
@@ -358,13 +359,16 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
             devicePixelRatio: window.devicePixelRatio, crisp: this.crisp, previous: this.level, bias: this.playing ? 1 : 0,
         });
         this.level = level;
-        // Playback asks only for tiles in view, the same set preloading loaded; the margin is for panning.
-        this.wanted = level === null ? [] : viewportTiles(bounds, level, grid, this.playing ? 0 : 1);
+        // Playback asks only for tiles in view, the same set preloading loaded; the ring around them is for panning.
+        const visible = level === null ? [] : viewportTiles(bounds, level, grid, 0);
+        this.wanted = level === null || this.playing ? visible : viewportTiles(bounds, level, grid, 1);
         const previous = this.subs;
-        this.subs = this.requestComponents(this.timestamp, record, this.wanted, GOES_PRIORITY.visible, true);
+        // The rows in view download first, and the frame is shown once they cover it; the ring arrives behind it.
+        const inView = this.requestComponents(this.timestamp, record, visible, GOES_PRIORITY.visible, true);
+        this.subs = [...inView, ...this.requestComponents(this.timestamp, record, ringTiles(this.wanted, visible), GOES_PRIORITY.ring, true)];
         // New requests first, then cancel the old ones, so shared tiles never lose their consumer.
         for (const sub of previous) sub.cancel();
-        this.watchVisible(this.timestamp, this.wanted, this.subs);
+        this.watchVisible(this.timestamp, visible, inView);
         this.requestPrefetch();
         this.rebuildDraws();
         this.publishStatus();
@@ -496,9 +500,8 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
     }
 
     /** Report the shown frame once every tile it asked for is drawable, so playback can step on. */
-    private watchVisible(timestamp: string, keys: readonly GoesTileKey[], subs: readonly (GoesSubscription | null)[]): void {
-        const live = subs.filter((sub): sub is GoesSubscription => sub !== null);
-        void Promise.all(live.map((sub) => sub.settled)).then(() => {
+    private watchVisible(timestamp: string, keys: readonly GoesTileKey[], subs: readonly GoesSubscription[]): void {
+        void Promise.all(subs.map((sub) => sub.settled)).then(() => {
             if (this.disposed || this.timestamp !== timestamp) return;
             this.awaitingGpu.set(timestamp, [...keys]);
             this.reportDrawable();

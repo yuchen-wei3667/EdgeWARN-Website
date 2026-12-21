@@ -10,3 +10,9 @@ export const tileId = (key: PyramidTileKey): string => `${key.level}/${key.tx}/$
 
 /** A tile's id within one frame: "frame|level/tx/ty". */
 export const frameTileId = (frame: string, key: PyramidTileKey): string => `${frame}|${tileId(key)}`;
+
+/** The tiles of `wanted` that are not in `visible`: the ring around the view, loaded for the next pan. */
+export function ringTiles<K extends PyramidTileKey>(wanted: readonly K[], visible: readonly K[]): K[] {
+    const inView = new Set(visible.map(tileId));
+    return wanted.filter((key) => !inView.has(tileId(key)));
+}

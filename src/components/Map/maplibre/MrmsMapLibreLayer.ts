@@ -16,6 +16,7 @@ import type { MrmsTilePipeline, PipelineTile, Subscription } from '../layers/mrm
 import { tileUniforms, valueOfCode } from '../layers/mrms/mrmsVisibility';
 import { MRMS_VERTEX_SHADER, mrmsFragmentShader } from './mrmsShader';
 import { linkGlProgram } from './glProgram';
+import { ringTiles } from '@/utils/helpers/tiles';
 import { MapLayerEvents } from '../layers/tiles/layerEvents';
 
 interface MrmsRawSample {
@@ -83,7 +84,7 @@ export class MrmsMapLibreLayer implements CustomLayerInterface {
     private wanted: TileKey[] = [];
     private truthGrid: GridGeometry | null = null;
     private draws: Draw[] = [];
-    private sub: Subscription | null = null;
+    private subs: Subscription[] = [];
     private readonly prefetchSubs = new Map<string, Subscription>();
     /** Level and tiles each prefetch was requested with, so an unchanged view does not re-request it. */
     private readonly prefetchSigs = new Map<string, string>();
@@ -255,8 +256,9 @@ export class MrmsMapLibreLayer implements CustomLayerInterface {
         const bias = (this.playing ? 1 : 0) + (this.options.coarseHeavy && this.product.heavy ? 1 : 0);
         const level = levelForView(map.getZoom(), geometry, { devicePixelRatio: window.devicePixelRatio, crisp: this.crisp, previous: this.level, bias });
         this.level = level;
-        // Playback asks only for tiles in view, the same set preloading loaded; the margin is for panning.
-        this.wanted = viewportTiles(bounds, level, geometry, this.playing ? 0 : 1);
+        // Playback asks only for tiles in view, the same set preloading loaded; the ring around them is for panning.
+        const visible = viewportTiles(bounds, level, geometry, 0);
+        this.wanted = this.playing ? visible : viewportTiles(bounds, level, geometry, 1);
 
         // Tiles the pipeline already holds (a re-entered frame) may need a texture in this layer.
         for (const key of this.wanted) {
@@ -265,13 +267,15 @@ export class MrmsMapLibreLayer implements CustomLayerInterface {
         }
 
         // New request first, then cancel the old one, so shared tiles never lose their consumer.
-        const previous = this.sub;
-        this.sub = this.pipeline.request({
-            product: this.product.id, timestamp: this.timestamp, tiles: this.wanted, pool: this.product.pool,
-            sentinels: this.product.sentinels, priority: MRMS_PRIORITY.visible,
+        const previous = this.subs;
+        const request = (tiles: TileKey[], priority: number) => this.pipeline.request({
+            product: this.product.id, timestamp: this.timestamp, tiles, pool: this.product.pool, sentinels: this.product.sentinels, priority,
         }, { onTile: this.handleTile, onError: (_keys, message, retryable) => this.options.onError?.(message, retryable) });
-        previous?.cancel();
-        this.watchVisible(this.timestamp, this.wanted, [this.sub]);
+        const inView = request(visible, MRMS_PRIORITY.visible);
+        this.subs = [inView, request(ringTiles(this.wanted, visible), MRMS_PRIORITY.ring)];
+        for (const sub of previous) sub.cancel();
+        // The frame is shown once the view is covered; the ring arrives behind it.
+        this.watchVisible(this.timestamp, visible, [inView]);
         this.requestPrefetch();
         this.rebuildDraws();
         map.triggerRepaint();
@@ -376,9 +380,8 @@ export class MrmsMapLibreLayer implements CustomLayerInterface {
 
 
     /** Report the shown frame once every tile it asked for is drawable, so playback can step on. */
-    private watchVisible(timestamp: string, keys: readonly TileKey[], subs: readonly (Subscription | null)[]): void {
-        const live = subs.filter((sub): sub is Subscription => sub !== null);
-        void Promise.all(live.map((sub) => sub.settled)).then(() => {
+    private watchVisible(timestamp: string, keys: readonly TileKey[], subs: readonly Subscription[]): void {
+        void Promise.all(subs.map((sub) => sub.settled)).then(() => {
             if (this.disposed || this.timestamp !== timestamp) return;
             this.awaitingGpu.set(timestamp, [...keys]);
             this.reportDrawable();
@@ -409,8 +412,8 @@ export class MrmsMapLibreLayer implements CustomLayerInterface {
     }
 
     private cancelRequests(): void {
-        this.sub?.cancel();
-        this.sub = null;
+        for (const sub of this.subs) sub.cancel();
+        this.subs = [];
         for (const sub of this.prefetchSubs.values()) sub.cancel();
         this.prefetchSubs.clear();
         this.prefetchSigs.clear();
