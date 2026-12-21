@@ -62,16 +62,16 @@ const parseValidTime = (text: string): number => Date.parse(text.endsWith('Z') ?
 export const spatialFileName = (ms: number): string => `${new Date(ms).toISOString().slice(0, 16).replace(':', '')}.om`;
 
 /**
- * Bilinear values of a `[row, column]` array at fractional positions, reading only the chunks those cells fall in (one
+ * Bilinear (or nearest) values of a `[row, column]` array at fractional positions, reading only the chunks those cells fall in (one
  * read per chunk; the byte source merges a chunk row's neighbours into one request). A line across a 3 km grid touches
  * a dozen or two of the 32 x 32 chunks, a few KB, where the whole field is about a megabyte.
  */
-export async function sampleAlong(reader: OmFileReader, is: readonly number[], js: readonly number[], signal: AbortSignal): Promise<Float32Array> {
+export async function sampleAlong(reader: OmFileReader, is: readonly number[], js: readonly number[], signal: AbortSignal, nearest = false): Promise<Float32Array> {
     const dims = reader.getDimensions();
     if (dims.length !== 2) throw new Error('A cross section needs a [row, column] array');
     const [ny, nx] = dims;
     const [cy, cx] = reader.getChunkDimensions();
-    const cells = is.map((i, k) => pointCells(i, js[k], nx, ny, false));
+    const cells = is.map((i, k) => pointCells(i, js[k], nx, ny, nearest));
     const chunkOf = (x: number, y: number) => `${Math.floor(x / cx)},${Math.floor(y / cy)}`;
     const wanted = new Set<string>();
     for (const c of cells) for (let dy = 0; dy < c.height; dy++) for (let dx = 0; dx < c.width; dx++) wanted.add(chunkOf(c.x0 + dx, c.y0 + dy));
@@ -211,7 +211,8 @@ export class OmPointRunner {
                 await pool(missing, SECTION_VARIABLE_CONCURRENCY, async (variable) => {
                     const child = await this.children.find(reader, req.model, variable);
                     if (child) {
-                        try { sampled.set(variable, await sampleAlong(child, req.i, req.j, signal)); } finally { child.dispose(); }
+                        // A direction cannot be blended: halfway between 350 and 10 degrees is not 180.
+                        try { sampled.set(variable, await sampleAlong(child, req.i, req.j, signal, variable.startsWith('wind_direction'))); } finally { child.dispose(); }
                     }
                     report('levels', ++read, names.length);
                 });

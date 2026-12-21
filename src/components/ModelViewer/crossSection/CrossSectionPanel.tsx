@@ -10,7 +10,7 @@ import { getSettings } from '@/hooks/useSettings';
 import { convertMeters, formatDistanceMeters, formatHeightFeet } from '@/utils/units/displayUnits';
 import { standardHeight, type SectionLine } from '@/utils/models/crossSection';
 import { SECTION_FIELDS, sectionField, type SectionField, type SectionFieldId } from '@/utils/models/sectionFields';
-import { belowGround, drawSection, formatDisplay, fullView, plotArea, prepareSection, pressureOfY, rowOfPressure, sampleOfX, valueAt, type PreparedSection, type SectionView } from './sectionDraw';
+import { belowGround, drawSection, formatReading, fullView, plotArea, prepareSection, pressureOfY, rowOfPressure, sampleOfX, valueAt, type PreparedSection, type SectionView } from './sectionDraw';
 import { useCrossSection, type SectionLoadStep } from './useCrossSection';
 import styles from '../ModelViewer.module.css';
 
@@ -41,13 +41,13 @@ interface Props {
 const formatKm = (value: number) => formatDistanceMeters(value * 1000, getSettings(), 0);
 
 /** What the crosshair is over: the field's value, then where that is. */
-function readingAt(section: PreparedSection, view: SectionView, size: { width: number; height: number }, at: { x: number; y: number }): { value: string; place: string } {
+function readingAt(section: PreparedSection, field: SectionField, view: SectionView, size: { width: number; height: number }, at: { x: number; y: number }): { value: string; place: string } {
     const { grid, scale } = section;
     const area = plotArea(size.width, size.height);
     const k = sampleOfX(at.x, grid, view, area), p = pressureOfY(at.y, view, area);
     const value = scale.toDisplay(valueAt(grid.values, grid.km.length, grid.levels.length, k, rowOfPressure(p, grid.levels)));
     return {
-        value: belowGround(grid, k, p) ? 'Below ground' : Number.isFinite(value) ? formatDisplay(value, scale) : 'No data',
+        value: belowGround(grid, k, p) ? 'Below ground' : Number.isFinite(value) ? formatReading(value, scale, field.ways) : 'No data',
         place: `${Math.round(p)} hPa, about ${formatHeightFeet(standardHeight(p) * FEET_PER_METER, getSettings())} · ${formatKm(grid.km[Math.round(k)])} from A`,
     };
 }
@@ -176,7 +176,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
     };
 
     const area = size && plotArea(size.width, size.height);
-    const reading = section && view && size && cursor ? readingAt(section, view, size, cursor) : null;
+    const reading = section && view && size && cursor ? readingAt(section, field, view, size, cursor) : null;
     const total = grid ? formatKm(grid.km[grid.km.length - 1]) : null;
     const status = state.kind === 'loading' ? loadingText(state.model, field, state.step)
         : state.kind === 'error' || state.kind === 'unsupported' ? state.message : '';
@@ -191,7 +191,11 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
                 <h2 className={styles.sectionTitle}>Cross section <span className={styles.sectionEnds}>A to B{total && `, ${total}`}</span></h2>
                 <span className={styles.sectionPicker}>
                     <select className={styles.sectionSelect} aria-label="Section field" value={fieldId} onChange={(event) => setFieldId(event.target.value as SectionFieldId)}>
-                        {SECTION_FIELDS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                        {[...new Set(SECTION_FIELDS.map((f) => f.group))].map((group) => (
+                            <optgroup key={group} label={group}>
+                                {SECTION_FIELDS.filter((f) => f.group === group).map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                            </optgroup>
+                        ))}
                     </select>
                     <ChevronDown className={styles.sectionChevron} aria-hidden="true" />
                 </span>

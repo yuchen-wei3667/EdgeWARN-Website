@@ -1,6 +1,6 @@
-import { componentsFromWind } from '@edgewarn/web-utils/met';
+import { componentsFromWind, rotateWind } from '@edgewarn/web-utils/met';
 import { getDataset, isModelId, OPEN_METEO_BUCKET, projectionFor, type GridProjection } from '@edgewarn/web-utils/models';
-import { haversineMeters } from '../helpers/geo.ts';
+import { haversineMeters, wrap180 } from '../helpers/geo.ts';
 import type { PointSectionDone, PointSectionRequest } from './pointSeriesProtocol.ts';
 import { SECTION_INPUTS, type SectionAir, type SectionField } from './sectionFields.ts';
 
@@ -52,6 +52,10 @@ interface SectionSamples {
     j: number[];
     /** Distance from the line's start, km. */
     km: number[];
+    /** The way toward B at each sample, as east and north parts of a unit vector. */
+    toward: [number, number][];
+    /** How far the grid's rows are turned from the parallels at each sample, radians. */
+    rotation: number[];
 }
 
 /** Evenly spaced samples, straight in grid space, or null when an end lies outside the grid. */
@@ -61,7 +65,8 @@ export function sectionSamples(projection: GridProjection, line: SectionLine): S
     const inside = (i: number, j: number) => i >= 0 && j >= 0 && i <= projection.nx - 1 && j <= projection.ny - 1;
     if (!inside(ia, ja) || !inside(ib, jb)) return null;
     const n = Math.min(SECTION_MAX_SAMPLES, Math.max(2, Math.ceil(Math.hypot(ib - ia, jb - ja)) + 1));
-    const out: SectionSamples = { i: [], j: [], km: [] };
+    const out: SectionSamples = { i: [], j: [], km: [], toward: [], rotation: [] };
+    const step = (ib - ia) / (n - 1), rowStep = (jb - ja) / (n - 1);
     for (let k = 0; k < n; k++) {
         const f = k / (n - 1);
         const i = ia + f * (ib - ia), j = ja + f * (jb - ja);
@@ -69,6 +74,11 @@ export function sectionSamples(projection: GridProjection, line: SectionLine): S
         out.i.push(i);
         out.j.push(j);
         out.km.push(haversineMeters(line.a, { lat, lng }) / 1000);
+        const [latAfter, lngAfter] = projection.inverse(i + step, j + rowStep);
+        const east = wrap180(lngAfter - lng) * Math.cos((lat * Math.PI) / 180), north = latAfter - lat;
+        const length = Math.hypot(east, north) || 1;
+        out.toward.push([east / length, north / length]);
+        out.rotation.push(projection.rotation(lat, lng));
     }
     return out;
 }
@@ -109,7 +119,8 @@ export const standardPressure = (heightM: number): number => 1013.25 * Math.pow(
 export const standardHeight = (p: number): number => (p > 226.32 ? (1 - Math.pow(p / 1013.25, 1 / 5.25588)) / 2.25577e-5 : 11_000 + 6341.6 * Math.log(226.32 / p));
 
 /** The worker's answer as a grid of `field`. `done.families` follows `field.inputs`. */
-export function sectionGrid(done: Pick<PointSectionDone, 'families' | 'values' | 'terrain'>, levels: readonly number[], km: readonly number[], field: SectionField): SectionGrid {
+export function sectionGrid(done: Pick<PointSectionDone, 'families' | 'values' | 'terrain'>, levels: readonly number[], samples: SectionSamples, field: SectionField): SectionGrid {
+    const { km, toward, rotation } = samples;
     const n = km.length;
     const values = new Float32Array(levels.length * n).fill(Number.NaN);
     const surfaceP = done.terrain ? Float32Array.from(done.terrain, (z) => (Number.isFinite(z) ? standardPressure(Math.max(0, z)) : Number.NaN)) : null;
@@ -122,8 +133,11 @@ export function sectionGrid(done: Pick<PointSectionDone, 'families' | 'values' |
         for (let k = 0; k < n; k++) {
             if (surfaceP && p > surfaceP[k]) continue;
             const first = read(wind[0], p, k), second = read(wind[1], p, k);
-            const { u, v } = isDirection ? componentsFromWind(second, first) : { u: first, v: second };
-            const air: SectionAir = { p, t: read(temperature, p, k), rh: read(humidity, p, k), u, v, w: read(vertical, p, k) };
+            // Components follow the grid's axes, up to 16 degrees off east and north on HRRR's; a direction is already from true north.
+            const earth = isDirection ? componentsFromWind(second, first) : null;
+            const [u, v] = earth ? [earth.u, earth.v] : rotateWind(first, second, rotation[k]);
+            const [east, north] = toward[k];
+            const air: SectionAir = { p, t: read(temperature, p, k), rh: read(humidity, p, k), u, v, along: u * east + v * north, across: v * east - u * north, w: read(vertical, p, k) };
             values[r * n + k] = field.value(air);
         }
     });

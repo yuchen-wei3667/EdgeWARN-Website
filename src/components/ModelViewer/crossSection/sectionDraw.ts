@@ -86,6 +86,13 @@ const formatNumber = (value: number, { decimals }: SectionScale): string => {
 /** A display value with its unit; degrees and percent sit against the number. */
 export const formatDisplay = (value: number, scale: SectionScale): string => `${formatNumber(value, scale)}${/^[°%]/.test(scale.unit) ? '' : ' '}${scale.unit}`;
 
+/** A value for the readout: a field with two ways says which instead of showing a sign ("24 kt toward B"). */
+export function formatReading(value: number, scale: SectionScale, ways?: readonly [string, string]): string {
+    if (!ways) return formatDisplay(value, scale);
+    const text = formatDisplay(Math.abs(value), scale);
+    return Number.parseFloat(text) === 0 ? text : `${text} ${ways[value > 0 ? 0 : 1]}`;
+}
+
 /** Grids closer than this along the line are smoothed before they are banded, km. */
 const SMOOTH_BELOW_KM = 10;
 const SMOOTH_PASSES = 3;

@@ -63,6 +63,10 @@ export const SECTION_PALETTES = {
         '#d2a032', '#e67846', '#e65046', '#d23232', '#be1e1e', '#8c2a62', '#b8489c', '#dc88d0', '#f2c8ee',
     ],
     humidity: ['#b07c40', '#90622f', '#6f4a28', '#523824', '#352a28', '#1f3f42', '#1f5c50', '#26805c', '#42aa70', '#8ae0a0'],
+    /** Dewpoint and mixing ratio: dry browns, then green, blue and violet as the air gets humid. */
+    moisture: ['#3f2e26', '#5e4330', '#7d5c3a', '#9c7847', '#bd985c', '#dcc07e', '#f0e2a8', '#1f6b4a', '#34945a', '#74c86c', '#1f6796', '#46a4dc', '#6e48c8', '#dc84dc'],
+    /** Wind along or across the line: blue one way and orange the other, light winds dark. */
+    windPart: ['#dcf2fc', '#a4d8f8', '#6fb4f0', '#3f8ad8', '#2a62ab', '#1f3f6e', '#232b3a', '#67301f', '#9c4420', '#d0642a', '#ee9444', '#f8c078', '#fde8c4'],
     wind: ['#1c2a44', '#2f4468', '#35649c', '#3f8bd0', '#6fc0ee', '#1f8a78', '#46b45a', '#a4d24a', '#f0dc50', '#f0a23c', '#dc5a2c', '#a8243c', '#d0509c', '#eca6dc'],
     /** Sinking blue, rising orange, the calm middle dark. */
     vertical: [

@@ -6,7 +6,7 @@ import {
 } from '../../src/utils/models/crossSection.ts';
 import { bandPosition, SECTION_FIELDS, sectionField } from '../../src/utils/models/sectionFields.ts';
 import {
-    barLabels, distanceTicks, drawSection, formatDisplay, fullView, plotArea, prepareSection, pressureOfY, pressureTicks, rowOfPressure, sampleOfX, smoothAlong, valueAt, yOfPressure,
+    barLabels, distanceTicks, drawSection, formatDisplay, formatReading, fullView, plotArea, prepareSection, pressureOfY, pressureTicks, rowOfPressure, sampleOfX, smoothAlong, valueAt, yOfPressure,
 } from '../../src/components/ModelViewer/crossSection/sectionDraw.ts';
 import { sampleAlong } from '../../src/utils/models/om/pointRunner.ts';
 
@@ -62,7 +62,7 @@ test('sectionRequest asks only for what the field is worked out from, from the r
 
 test('sectionGrid builds the field level by level and masks levels under the ground', () => {
     const levels = [1000, 850, 500];
-    const km = [0, 3, 6];
+    const line = { i: [0, 1, 2], j: [0, 0, 0], km: [0, 3, 6], toward: [[1, 0], [1, 0], [1, 0]], rotation: [0, 0, 0] };
     const f = (...v) => Float32Array.from(v);
     const values = {
         temperature_1000hPa: f(10, 11, 12), temperature_850hPa: f(0, 1, 2), temperature_500hPa: f(-20, -21, -22),
@@ -72,18 +72,18 @@ test('sectionGrid builds the field level by level and masks levels under the gro
     };
     // Sea level, then 800 m (about 921 hPa in the standard atmosphere): 1000 hPa is under the ground at the last sample.
     const terrain = f(0, 0, 800);
-    const wind = sectionGrid({ families: [['wind_u_component', 'wind_v_component']], values, terrain }, levels, km, sectionField('wind_speed'));
+    const wind = sectionGrid({ families: [['wind_u_component', 'wind_v_component']], values, terrain }, levels, line, sectionField('wind_speed'));
     assert.deepEqual([...wind.values.subarray(0, 3)].map((v) => (Number.isNaN(v) ? 'NaN' : v)), [5, 5, 'NaN']);
     assert.deepEqual([...wind.values.subarray(3, 6)], [10, 10, 10]);
     assert.ok(wind.surfaceP[2] < 925 && wind.surfaceP[2] > 915);
 
     // A copy with a speed and a direction instead of components (RRFS).
-    const speed = sectionGrid({ families: [['wind_speed', 'wind_direction']], values: { wind_speed_850hPa: f(7, 7, 7), wind_direction_850hPa: f(0, 90, 225) }, terrain: null }, levels, km, sectionField('wind_speed'));
+    const speed = sectionGrid({ families: [['wind_speed', 'wind_direction']], values: { wind_speed_850hPa: f(7, 7, 7), wind_direction_850hPa: f(0, 90, 225) }, terrain: null }, levels, line, sectionField('wind_speed'));
     for (const v of speed.values.subarray(3, 6)) assert.ok(Math.abs(v - 7) < 1e-5);
     assert.ok(speed.values.subarray(0, 3).every(Number.isNaN), 'a level the copy lacks is NaN');
     assert.equal(speed.surfaceP, null);
 
-    const temperature = sectionGrid({ families: [['temperature']], values, terrain: null }, levels, km, sectionField('temperature'));
+    const temperature = sectionGrid({ families: [['temperature']], values, terrain: null }, levels, line, sectionField('temperature'));
     assert.equal(temperature.values[0], 10);
 });
 
@@ -105,7 +105,43 @@ test('every field lines its own round values in the person\'s units, freezing am
     assert.equal(formatDisplay(0.05, sectionField('vertical_velocity').scale({ tempUnit: 'C', windSpeedUnit: 'kts' })), '0.05 m/s');
 });
 
-const air = (more) => ({ p: 850, t: Number.NaN, rh: Number.NaN, u: Number.NaN, v: Number.NaN, w: Number.NaN, ...more });
+test('winds are turned to true north and split along and across the line, toward B and into the page positive', () => {
+    const { projection } = sectionTarget('hrrr');
+    // North-east of the grid's central meridian the rows are turned well off the parallels.
+    const samples = sectionSamples(projection, { a: { lat: 42, lng: -76 }, b: { lat: 42, lng: -72 } });
+    const mid = Math.floor(samples.i.length / 2);
+    assert.ok(samples.rotation[mid] > 0.2 && samples.rotation[mid] < 0.3, String(samples.rotation[mid]));
+    assert.ok(samples.toward[mid][0] > 0.99, 'a line along a parallel heads east');
+    assert.ok(samples.toward.every(([east, north]) => Math.abs(Math.hypot(east, north) - 1) < 1e-9));
+
+    // A 10 m/s southerly wind, as the grid stores it: turned by the same angle the other way.
+    const n = samples.i.length, angle = samples.rotation;
+    const values = {
+        wind_u_component_500hPa: Float32Array.from({ length: n }, (_, k) => -10 * Math.sin(angle[k])),
+        wind_v_component_500hPa: Float32Array.from({ length: n }, (_, k) => 10 * Math.cos(angle[k])),
+        wind_speed_500hPa: new Float32Array(n).fill(10), wind_direction_500hPa: new Float32Array(n).fill(180),
+    };
+    for (const family of [['wind_u_component', 'wind_v_component'], ['wind_speed', 'wind_direction']]) {
+        const part = (id) => sectionGrid({ families: [family], values, terrain: null }, [500], samples, sectionField(id)).values[mid];
+        assert.ok(Math.abs(part('wind_along')) < 0.6, `${family}: along ${part('wind_along')}`);
+        assert.ok(Math.abs(part('wind_across') - 10) < 0.1, `${family}: across ${part('wind_across')}`);
+    }
+    const reading = sectionField('wind_across'), scale = reading.scale({ tempUnit: 'C', windSpeedUnit: 'kts' });
+    assert.equal(formatReading(scale.toDisplay(10), scale, reading.ways), '19 kt into the page');
+    assert.equal(formatReading(scale.toDisplay(-10), scale, reading.ways), '19 kt out of the page');
+    assert.equal(formatReading(scale.toDisplay(0.1), scale, reading.ways), '0 kt');
+});
+
+const air = (more) => ({ p: 850, t: Number.NaN, rh: Number.NaN, u: Number.NaN, v: Number.NaN, along: Number.NaN, across: Number.NaN, w: Number.NaN, ...more });
+
+test('theta, dewpoint and mixing ratio agree with the standard relations', () => {
+    const near = (id, more, expected, within) => { const v = sectionField(id).value(air(more)); assert.ok(Math.abs(v - expected) < within, `${id} ${v}`); };
+    near('theta', { p: 1000, t: 20 }, 293.15, 1e-6);
+    near('theta', { p: 500, t: -15 }, 314.7, 0.3);
+    near('dewpoint', { t: 20, rh: 100 }, 20, 1e-6);
+    near('dewpoint', { t: 20, rh: 50 }, 9.3, 0.1);
+    near('mixing_ratio', { p: 1000, t: 20, rh: 100 }, 14.9, 0.15);
+});
 
 test('theta-E is Bolton\'s, stays finite in the driest air and is missing where an input is', () => {
     const { value } = sectionField('theta_e');
@@ -155,6 +191,8 @@ test('sampleAlong reads only the chunks the line touches and interpolates biline
     };
     const values = await sampleAlong(reader, [10.5, 40.25, 63.5], [5.5, 5, 40.75], new AbortController().signal);
     assert.deepEqual([...values], [10.5 + 5500, 40.25 + 5000, 63.5 + 40750]);
+    assert.deepEqual([...await sampleAlong(reader, [10.4], [5.6], new AbortController().signal, true)], [10 + 6000], 'the nearest cell alone');
+    reads.pop();
     // x 10-11 and 40-41 in chunk row 0; x 63-64 and y 40-41 in chunks (1,1) and (2,1).
     assert.deepEqual(reads.sort(), ['0,0', '0,32', '32,32', '32,64']);
 });

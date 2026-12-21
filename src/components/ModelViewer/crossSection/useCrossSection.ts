@@ -55,7 +55,7 @@ export function useCrossSection({ line, model, initMs, validMs, nextValidMs, fie
         const controller = new AbortController();
         const def = sectionField(field);
         client.section(request, controller.signal, ({ stage, done, total, bytes }) => setStep({ request, step: { stage, done, total, bytes } })).then((done) => {
-            setDrawn({ request, samples, field, grid: sectionGrid(done, target.levels, samples.km, def) });
+            setDrawn({ request, samples, field, grid: sectionGrid(done, target.levels, samples, def) });
         }, (error: unknown) => {
             if (controller.signal.aborted) return;
             setFailure({ request, message: error instanceof Error ? error.message : String(error) });
