@@ -213,8 +213,8 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
     const area = size && plotArea(size.width, size.height);
     const reading = section && view && size && cursor ? readingAt(section, field, view, size, cursor) : null;
     const total = grid ? formatKm(grid.km[grid.km.length - 1]) : null;
-    const status = state.kind === 'loading' ? loadingText(state.model, field, state.step)
-        : state.kind === 'error' || state.kind === 'unsupported' ? state.message : '';
+    const status = state.kind === 'loading' ? loadingText(state.model, field, state.step) : '';
+    const failure = state.kind === 'error' || state.kind === 'unsupported' ? state.message : null;
     const hint = !grid || status ? '' : zoom.zone === 'pressure' ? 'Scroll here to zoom height only' : zoom.zone === 'distance' ? 'Scroll here to zoom distance only'
         : isKeyed ? '+ and - zoom, arrows move, 0 resets' : isZoomKnown ? '' : isCoarse ? 'Pinch to zoom, drag to move' : 'Scroll to zoom, drag to move';
     const zoomButtons = [
@@ -241,7 +241,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
                     </select>
                     <ChevronDown className={styles.sectionChevron} aria-hidden="true" />
                 </span>
-                {field.overlay && <p className={styles.sectionKey}>{OVERLAY_KEYS[field.overlay]}</p>}
+                {field.overlay && grid && <p className={styles.sectionKey}>{OVERLAY_KEYS[field.overlay]}</p>}
                 <p className={styles.sectionStatus} data-kind={state.kind} role="status">{status}</p>
                 {hint && <p className={styles.sectionHint}>{hint}</p>}
                 <p className="sr-only" role="status">{announcement}</p>
@@ -259,6 +259,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
                 <canvas ref={canvasRef} className={styles.sectionCanvas} data-zone={zoom.zone} data-dragging={zoom.isDragging} {...zoom.canvasHandlers}
                     onPointerMove={onPointerMove} onPointerLeave={() => { setCursor(null); zoom.onPointerLeave(); }} role="img"
                     aria-label={`${field.label} cross section${total ? `, ${total} from A to B` : ''}`} />
+                {failure && <p className={styles.sectionFailure} role="alert">{failure}</p>}
                 {reading && cursor && area && (
                     <div className={styles.sectionCross} style={{
                         '--mv-plot-left': `${area.x0}px`, '--mv-plot-top': `${area.y0}px`, '--mv-plot-width': `${area.x1 - area.x0}px`, '--mv-plot-height': `${area.y1 - area.y0}px`,

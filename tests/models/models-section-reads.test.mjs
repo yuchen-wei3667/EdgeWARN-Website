@@ -82,6 +82,11 @@ test('a copy without a terrain file still gives its section, and a run not copie
     assert.deepEqual([late.type, late.missing, late.message], ['error', true, 'Open-Meteo has not copied this run yet. Pick an earlier run.']);
 });
 
+test('a field the copy lacks is named in plain words', async () => {
+    const done = await section({ quantities: [[['wind_gust_component']]] }).read();
+    assert.deepEqual([done.type, done.missing, done.message], ['error', true, "Open-Meteo's copy of this model has no wind gust component on pressure levels."]);
+});
+
 test('a step the run does not list says so, whatever the early file reads come to', async () => {
     const { read } = section({ validMs: request.validMs + 400 * 3_600_000 });
     const done = await read();

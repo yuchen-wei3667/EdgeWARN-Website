@@ -200,7 +200,7 @@ export class OmPointRunner {
             const name = (family: string, p: number) => `${family}_${p}hPa`;
             const families = req.quantities.map((sets) => sets.find((set) => set.every((f) => req.levels.some((p) => meta.variables.has(name(f, p))))));
             const lacking = families.findIndex((set) => !set);
-            if (lacking >= 0) throw new ModelMissing(`Open-Meteo's copy has no ${req.quantities[lacking].map((set) => set.join(' and ')).join(' or ')} on pressure levels`);
+            if (lacking >= 0) throw new ModelMissing(`Open-Meteo's copy of this model has no ${req.quantities[lacking][0].join(' and ').replaceAll('_', ' ')} on pressure levels.`);
             const chosen = families as string[][];
             const names = [...new Set(chosen.flat().flatMap((f) => req.levels.map((p) => name(f, p))))].filter((v) => meta.variables.has(v));
             const missing = names.filter((variable) => !sampled.has(variable));
