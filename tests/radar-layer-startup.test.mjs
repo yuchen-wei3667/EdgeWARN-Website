@@ -4,8 +4,10 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
+const SCANS = ['20261221-195400', '20261221-195600', '20261221-195800', '20261221-200000'];
+
 /** Runs the real useRadarMapLibreLayer hook against a fake map, with every import but the hook's own logic stubbed. */
-function harness() {
+function harness(props = {}) {
     const cleanups = [];
     const react = {
         useRef: (value) => ({ current: value }),
@@ -20,7 +22,7 @@ function harness() {
         setCrisp() { return this; }
         setPlaying() { return this; }
         setColormap() { return this; }
-        setPrefetch() { return this; }
+        setPrefetch(frames) { this.ahead = frames; return this; }
         setPreload() { return this; }
     }
     class Other {}
@@ -49,7 +51,7 @@ function harness() {
         './GoesMapLibreLayer': { GoesMapLibreLayer: Other },
         './GoesCompositeMapLibreLayer': { GoesCompositeMapLibreLayer: Other },
         '../layers/mrms/mrmsPipelineSingleton': { getMrmsPipeline: () => ({}), isMrmsPipelineSupported: () => true },
-        '../layers/mrms/mrmsSource': { isMrmsProduct: () => true, pickMrmsFrame: (_cursor, frames) => frames.at(-1) },
+        '../layers/mrms/mrmsSource': { isMrmsProduct: () => true, pickMrmsFrame: (cursor) => cursor },
         '../layers/goes/goesPipelineSingleton': {},
         '../layers/goes/goesSource': { isGoesS3Product: () => false },
         '../layers/goes/goesSectorStore': {},
@@ -66,8 +68,8 @@ function harness() {
     const context = { exports: {}, require: (id) => { if (!imports[id]) throw new Error(`unexpected import ${id}`); return imports[id]; } };
     vm.runInNewContext(code, context);
     context.exports.useRadarMapLibreLayer({
-        map, activeLayers: { Refl: { visible: true, opacity: 1 } }, productTimestamps: { Refl: ['20261221-200000'] },
-        currentTimestamp: '20261221-200000', crisp: false,
+        map, activeLayers: { Refl: { visible: true, opacity: 1 } }, productTimestamps: { Refl: SCANS },
+        currentTimestamp: '20261221-200000', crisp: false, ...props,
     });
     return { map, layers, unmount: () => { for (const stop of cleanups) stop(); } };
 }
@@ -93,4 +95,16 @@ test('unmounting leaves no listener on the map', () => {
     const { map, unmount } = harness();
     unmount();
     assert.equal(map.listenerCount(), 0);
+});
+
+test('at the newest scan the ones before it load ahead, nearest first, where the timeline can step back', () => {
+    const ahead = (props) => {
+        const { map, layers } = harness(props);
+        map.parsed = true;
+        map.emit('style.load');
+        return layers.get('mrms-Refl').ahead;
+    };
+    assert.deepEqual([...ahead({ stepsBack: true })], SCANS.slice(0, 3).reverse());
+    assert.deepEqual([...ahead({ stepsBack: true, currentTimestamp: SCANS[1] })], [SCANS[2], SCANS[3], SCANS[0]], 'the next ones come first');
+    assert.deepEqual([...ahead()], [], 'the homepage map has no timeline');
 });

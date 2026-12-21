@@ -296,6 +296,7 @@ export function useMapLibreWeatherLayers({
         onOverlayUpdate: onRadarOverlayUpdate,
         onFrameContent: onRadarFrameContent,
         onShownFrames: onRadarShownFrames,
+        stepsBack: true,
     });
 
     useGoesSectorMapLibre({ map: mapInstance, active: layers.activeGoesProductId !== null });
