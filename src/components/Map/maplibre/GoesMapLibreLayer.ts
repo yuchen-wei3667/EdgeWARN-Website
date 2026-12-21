@@ -13,6 +13,7 @@ import { GoesGpuTileStore } from '../layers/goes/GoesGpuTileStore';
 import { GOES_PRIORITY } from '../layers/goes/GoesTilePipeline';
 import type { GoesPipelineTile, GoesSubscription, GoesTilePipeline } from '../layers/goes/GoesTilePipeline';
 import { goesLoadStore } from '../layers/goes/goesLoadStore';
+import { nominalGoesGrid } from '../layers/goes/goesNominalGrid';
 import { getGoesFrame, sourceForLevel } from '../layers/goes/goesSource';
 import { GOES_VERTEX_SHADER, goesFragmentShader, goesTileUniforms } from './goesShader';
 import { linkGlProgram } from './glProgram';
@@ -360,10 +361,16 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
 
     // --- internals --------------------------------------------------------------------------
 
-    /** A frame's pyramid grid, from the first tile or a metadata query (refreshes when it lands). */
+    /** A frame's pyramid grid: the sector's fixed one, or for a moving sector a metadata query (refreshes when it lands). */
     private gridFor(frame: string): PyramidGrid | null {
         const known = this.grids.get(frame);
         if (known) return known;
+        const nominal = nominalGoesGrid(this.sector, this.band.nativeKm);
+        if (nominal) {
+            this.rememberGrid(frame, nominal);
+            if (frame === this.frame) this.publishFootprint();
+            return nominal;
+        }
         if (this.gridLoads.has(frame)) return null;
         const timestamp = frame.slice(frame.indexOf('|') + 1);
         const record = getGoesFrame(this.frameKey, timestamp);
@@ -381,6 +388,14 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
             this.options.onError?.(error.message, true);
         });
         return null;
+    }
+
+    /** A tile brings its file's own grid. If tiles were chosen on another one, choose again. */
+    private learnGrid(frame: string, grid: PyramidGrid): void {
+        const known = this.grids.get(frame);
+        if (known?.id === grid.id) return;
+        this.rememberGrid(frame, grid);
+        if (known && frame === this.frame) { this.publishFootprint(); this.events.handleMove(); }
     }
 
     private rememberGrid(frame: string, grid: PyramidGrid): void {
@@ -402,7 +417,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
 
     private readonly handleTile = (tile: GoesPipelineTile): void => {
         if (this.disposed) return;
-        if (!this.grids.has(tile.frame)) this.rememberGrid(tile.frame, pyramidFromWire(tile.grid, tile.shift));
+        this.learnGrid(tile.frame, pyramidFromWire(tile.grid, tile.shift));
         this.store.enqueue(tile);
         this.map?.triggerRepaint();
     };

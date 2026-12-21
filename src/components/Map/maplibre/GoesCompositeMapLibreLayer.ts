@@ -11,6 +11,7 @@ import type { GoesTileKey } from '@/utils/goes/protocol';
 import { gridFootprint, levelForView, planDraws, viewportTiles } from '@edgewarn/web-utils/goes/feed';
 import type { GoesDraw, LonLatBounds } from '@edgewarn/web-utils/goes/feed';
 import { goesLoadStore } from '../layers/goes/goesLoadStore';
+import { nominalGoesGrid } from '../layers/goes/goesNominalGrid';
 import { timestampToDate } from '@edgewarn/web-utils/goes/feed';
 import { GOES_PRIORITY } from '../layers/goes/GoesTilePipeline';
 import type { GoesPipelineTile, GoesSubscription, GoesTilePipeline } from '../layers/goes/GoesTilePipeline';
@@ -554,17 +555,23 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
     private readonly handleTile = (band: number, frame: string, tile: GoesPipelineTile): void => {
         if (this.disposed) return;
         const key: GoesTileKey = { level: tile.key.level - this.offsets[band], tx: tile.key.tx, ty: tile.key.ty };
-        if (!this.grids.has(frame)) this.rememberGrid(frame, pyramidFromWire(tile.grid, tile.shift - this.offsets[band]));
+        this.learnGrid(frame, pyramidFromWire(tile.grid, tile.shift - this.offsets[band]));
         this.arrivals.push({ band, frame, key, tile });
         this.map?.triggerRepaint();
     };
 
     // --- grid -------------------------------------------------------------------------------
 
-    /** The composite pyramid (2 km at level 0), from the first component's metadata. */
+    /** The composite pyramid (2 km at level 0): the sector's fixed one, or for a moving sector from the first component's metadata. */
     private gridFor(frame: string, record: GoesCompositeFrame): PyramidGrid | null {
         const known = this.grids.get(frame);
         if (known) return known;
+        const nominal = nominalGoesGrid(this.sector, 2);
+        if (nominal) {
+            this.rememberGrid(frame, nominal);
+            if (frame === this.frame) this.publishFootprint();
+            return nominal;
+        }
         if (this.gridLoads.has(frame)) return null;
         const band = this.bands[0];
         const source = sourceForLevel(band, getGoesSector(this.sector), record.components[0], COMPOSITE_TOP_LEVEL + this.offsets[0]);
@@ -580,6 +587,14 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
             this.options.onError?.(error.message, true);
         });
         return null;
+    }
+
+    /** A tile brings its file's own grid. If tiles were chosen on another one, choose again. */
+    private learnGrid(frame: string, grid: PyramidGrid): void {
+        const known = this.grids.get(frame);
+        if (known?.id === grid.id) return;
+        this.rememberGrid(frame, grid);
+        if (known && frame === this.frame) { this.publishFootprint(); this.events.handleMove(); }
     }
 
     private rememberGrid(frame: string, grid: PyramidGrid): void {
