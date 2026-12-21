@@ -41,7 +41,8 @@ const PRECIPITATION = /^1-h Precipitation|Precipitation Rate|^Rain Rate/i;
 const WIND = /\bwind\b/i;
 
 /**
- * Whether a field can stand as heights. Only geopotential height, snowfall, 1-h precipitation and precipitation rate,
+ * Whether a field stands as heights in the 3D view. Every field tilts the map, but only geopotential height, snowfall,
+ * snow depth, SWE, snow cover, 1-h precipitation, precipitation rate
  * and wind do. Within those, categories and a type packed with its rate have no order to rise by, and a colour scale
  * made of segments packs several ramps into one range, so their heights would mean nothing.
  */

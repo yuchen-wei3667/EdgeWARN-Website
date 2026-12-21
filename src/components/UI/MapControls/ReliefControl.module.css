@@ -161,10 +161,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.note {
-  color: var(--rl-muted);
-}
-
 @media (pointer: coarse) {
   .switch {
     height: var(--rl-hit-coarse);
