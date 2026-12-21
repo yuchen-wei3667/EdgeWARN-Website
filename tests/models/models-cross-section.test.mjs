@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { OPEN_METEO_BUCKET } from '@edgewarn/web-utils/models';
 import {
-    SECTION_MAX_SAMPLES, sectionGrid, sectionRequest, sectionRunUrl, sectionSamples, sectionTarget, standardPressure,
+    SECTION_MAX_SAMPLES, sectionGrid, sectionRequest, sectionRunUrl, sectionSamples, sectionTarget, standardHeight, standardPressure,
 } from '../../src/utils/models/crossSection.ts';
 import { bandPosition, SECTION_FIELDS, sectionField } from '../../src/utils/models/sectionFields.ts';
-import { drawSection, formatDisplay, plotArea, pressureOfY, rowOfPressure, sampleOfX, sectionLines, valueAt, yOfPressure } from '../../src/components/ModelViewer/crossSection/sectionDraw.ts';
+import {
+    barLabels, distanceTicks, drawSection, formatDisplay, fullView, plotArea, prepareSection, pressureOfY, pressureTicks, rowOfPressure, sampleOfX, smoothAlong, valueAt, yOfPressure,
+} from '../../src/components/ModelViewer/crossSection/sectionDraw.ts';
 import { sampleAlong } from '../../src/utils/models/om/pointRunner.ts';
 
 /**
@@ -82,20 +84,24 @@ test('sectionGrid builds the field level by level and masks levels under the gro
     assert.equal(speed.surfaceP, null);
 
     const temperature = sectionGrid({ families: [['temperature']], values, terrain: null }, levels, km, sectionField('temperature'));
-    assert.ok(Math.abs(temperature.values[0] - 283.15) < 1e-3);
+    assert.equal(temperature.values[0], 10);
 });
 
 test('every field lines its own round values in the person\'s units, freezing among the isotherms', () => {
     for (const units of [{ tempUnit: 'C', windSpeedUnit: 'kts' }, { tempUnit: 'F', windSpeedUnit: 'mph' }, { tempUnit: 'F', windSpeedUnit: 'km/h' }]) {
         for (const field of SECTION_FIELDS) {
-            const { edges, isMajor } = field.scale(units);
+            const { edges, colors, isMajor } = field.scale(units);
+            assert.equal(colors.length, edges.length + 1, `${field.id} in ${units.tempUnit} and ${units.windSpeedUnit} has a colour for every band`);
             assert.ok(edges.every((edge, k) => k === 0 || edge > edges[k - 1]), `${field.id} edges ascend`);
             assert.ok(edges.some(isMajor) && !edges.every(isMajor), `${field.id} labels some edges and not all`);
         }
     }
     const celsius = sectionField('temperature').scale({ tempUnit: 'C', windSpeedUnit: 'kts' });
-    assert.ok(celsius.edges.includes(0) && celsius.isMajor(0));
-    assert.equal(formatDisplay(celsius.toDisplay(263.15), celsius), '-10°C');
+    assert.equal(celsius.strong, 0);
+    assert.equal(formatDisplay(celsius.toDisplay(-10), celsius), '-10°C');
+    // Freezing changes colour at the same place in the palette in either unit.
+    const fahrenheit = sectionField('temperature').scale({ tempUnit: 'F', windSpeedUnit: 'kts' });
+    assert.equal(fahrenheit.edges.indexOf(32), celsius.edges.indexOf(0));
     assert.equal(formatDisplay(0.05, sectionField('vertical_velocity').scale({ tempUnit: 'C', windSpeedUnit: 'kts' })), '0.05 m/s');
 });
 
@@ -107,7 +113,9 @@ test('lines sit on the edges however unevenly they are spaced', () => {
     // Values rising 0 to 10 with height: one line for each edge inside, level across the section.
     const n = 4, levels = [1000, 900, 800, 700];
     const grid = { levels, km: [0, 1, 2, 3], values: Float32Array.from({ length: n * 4 }, (_, k) => [0.5, 1.5, 3.5, 7.5][Math.floor(k / n)]), surfaceP: null };
-    const lines = sectionLines(grid, { unit: 'u', decimals: 0, toDisplay: (v) => v, edges, isMajor: () => true });
+    const scale = { unit: 'u', decimals: 0, toDisplay: (v) => v, edges, colors: ['#000001', '#000002', '#000003', '#000004', '#000005'], isLined: true, isMajor: () => true, isSmoothed: false };
+    const { lines } = prepareSection(grid, scale);
+    assert.deepEqual(prepareSection(grid, { ...scale, isLined: false }).lines, []);
     assert.deepEqual(lines.map((line) => line.edge).sort((a, b) => a - b), [1, 2, 5]);
     for (const line of lines) assert.ok(line.points.every(([, row]) => Math.abs(row - line.points[0][1]) < 1e-6));
 });
@@ -115,6 +123,8 @@ test('lines sit on the edges however unevenly they are spaced', () => {
 test('standardPressure places the ground from terrain height', () => {
     assert.equal(standardPressure(0), 1013.25);
     assert.ok(Math.abs(standardPressure(1500) - 845.6) < 1);
+    for (const height of [0, 1500, 5574, 10_900]) assert.ok(Math.abs(standardHeight(standardPressure(height)) - height) < 1);
+    assert.ok(Math.abs(standardHeight(100) - 16_180) < 30, 'above 11 km the standard atmosphere is isothermal');
 });
 
 test('sampleAlong reads only the chunks the line touches and interpolates bilinearly', async () => {
@@ -137,68 +147,111 @@ test('sampleAlong reads only the chunks the line touches and interpolates biline
     assert.deepEqual(reads.sort(), ['0,0', '0,32', '32,32', '32,64']);
 });
 
-test('plot geometry maps pressure on a log scale and samples by distance', () => {
-    const grid = { levels: [1000, 850, 500, 100], km: [0, 50, 100], values: Float32Array.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), surfaceP: null };
-    const area = plotArea(600, 300);
-    assert.equal(yOfPressure(1000, grid, area), area.y1);
-    assert.equal(yOfPressure(100, grid, area), area.y0);
-    assert.ok(Math.abs(yOfPressure(316.2, grid, area) - (area.y0 + area.y1) / 2) < 0.1, 'half way up a log axis from 1000 to 100 hPa is about 316 hPa');
-    assert.ok(Math.abs(pressureOfY(yOfPressure(700, grid, area), grid, area) - 700) < 1e-6);
+const LEVELS = [1000, 850, 500, 100];
+const rising = (n, levels, at) => Float32Array.from({ length: n * levels.length }, (_, i) => at(Math.floor(i / n), i % n));
+const PLAIN = { unit: 'u', decimals: 0, toDisplay: (v) => v, edges: [3, 6, 9, 12], colors: ['#000001', '#000002', '#000003', '#000004', '#000005'], isLined: true, isMajor: (edge) => edge % 6 === 0, isSmoothed: false };
+
+test('plot geometry maps pressure on a log scale and samples by distance, over the whole section or a part of it', () => {
+    const grid = { levels: LEVELS, km: [0, 50, 100], values: rising(3, LEVELS, (r, k) => r * 3 + k + 1), surfaceP: null };
+    const area = plotArea(600, 300), full = fullView(grid);
+    assert.deepEqual(full, { km0: 0, km1: 100, p0: 1000, p1: 100 });
+    assert.equal(yOfPressure(1000, full, area), area.y1);
+    assert.equal(yOfPressure(100, full, area), area.y0);
+    assert.ok(Math.abs(yOfPressure(316.2, full, area) - (area.y0 + area.y1) / 2) < 0.1, 'half way up a log axis from 1000 to 100 hPa is about 316 hPa');
+    assert.ok(Math.abs(pressureOfY(yOfPressure(700, full, area), full, area) - 700) < 1e-6);
     assert.equal(rowOfPressure(1000, grid.levels), 0);
     assert.equal(rowOfPressure(500, grid.levels), 2);
     assert.ok(Math.abs(rowOfPressure(Math.sqrt(500 * 100), grid.levels) - 2.5) < 1e-9);
-    assert.equal(sampleOfX(area.x0, grid, area), 0);
-    assert.equal(sampleOfX(area.x1, grid, area), 2);
-    assert.equal(sampleOfX((area.x0 + area.x1) / 2, grid, area), 1);
+    assert.equal(sampleOfX(area.x0, grid, full, area), 0);
+    assert.equal(sampleOfX(area.x1, grid, full, area), 2);
+    assert.equal(sampleOfX((area.x0 + area.x1) / 2, grid, full, area), 1);
     assert.equal(valueAt(grid.values, 3, 4, 0.5, 0.5), (1 + 2 + 4 + 5) / 4);
+    const part = { km0: 50, km1: 100, p0: 850, p1: 500 };
+    assert.equal(sampleOfX(area.x0, grid, part, area), 1);
+    assert.equal(yOfPressure(850, part, area), area.y1);
+    assert.ok(Math.abs(pressureOfY(area.y0, part, area) - 500) < 1e-9);
 });
 
-test('the canvas draws an opaque field, spaced axis labels, labelled lines and a marked colour bar', () => {
-    const n = 5, rows = 4;
-    const levels = [1000, 850, 500, 100];
-    const km = [0, 75, 150, 225, 300];
-    const values = Float32Array.from({ length: n * rows }, (_, i) => i);
-    const grid = { levels, km, values, surfaceP: Float32Array.from({ length: n }, () => 1013) };
+test('axis labels are standard levels and round distances that never collide, finer over a smaller view', () => {
+    const area = plotArea(970, 280);
+    const full = { km0: 0, km1: 924, p0: 1000, p1: 100 };
+    const levels = pressureTicks(full, area);
+    for (const p of [850, 700, 500, 300, 200, 100]) assert.ok(levels.some((tick) => tick.p === p), `${p} hPa is labelled`);
+    for (let i = 1; i < levels.length; i++) assert.ok(levels[i - 1].y - levels[i].y >= 17);
+    const near = pressureTicks({ ...full, p1: 750 }, area).map((tick) => tick.p);
+    assert.ok(near.includes(950) && near.includes(900) && near.includes(800), near.join());
+
+    const miles = distanceTicks(full, area, 0.621371);
+    assert.deepEqual(miles.map((tick) => tick.value), [100, 200, 300, 400, 500]);
+    assert.ok(miles.every((tick) => tick.x - area.x0 >= 40 && area.x1 - tick.x >= 40), 'clear of the A and B badges');
+    assert.deepEqual(distanceTicks({ ...full, km0: 400, km1: 460 }, area, 1).map((tick) => tick.value), [410, 420, 430, 440, 450]);
+});
+
+test('the colour bar labels freezing and the lines the plot labels before other edges', () => {
+    const fahrenheit = sectionField('temperature').scale({ tempUnit: 'F', windSpeedUnit: 'mph' });
+    const labels = barLabels(fahrenheit, 235);
+    assert.ok(labels.includes(32) && labels.includes(60) && labels.includes(-20));
+    assert.ok(!labels.includes(40), 'too close to 32');
+    const vertical = barLabels(sectionField('vertical_velocity').scale({ tempUnit: 'F', windSpeedUnit: 'mph' }), 235);
+    assert.deepEqual(vertical, vertical.map((edge) => -edge).reverse().map((edge) => (edge === 0 ? 0 : edge)), 'both signs alike');
+});
+
+test('smoothing runs along the line only, keeps gaps and leaves global grids and vertical motion alone', () => {
+    const smoothed = smoothAlong(Float32Array.from([0, 4, 0, Number.NaN, 8, 8, 8, 8]), 4, 1);
+    assert.deepEqual([...smoothed].map((v) => (Number.isNaN(v) ? 'NaN' : v)), [1, 2, 1, 'NaN', 8, 8, 8, 8]);
+    const values = rising(3, LEVELS, (r, k) => (k === 1 ? 9 : 3));
+    const at = (km, isSmoothed) => prepareSection({ levels: LEVELS, km, values, surfaceP: null }, { ...PLAIN, isSmoothed }).positions[1];
+    assert.equal(at([0, 3, 6], false), 2);
+    assert.ok(at([0, 3, 6], true) < 2);
+    assert.equal(at([0, 25, 50], true), 2);
+});
+
+/** Records what is drawn, with a canvas's own image data. */
+function recorder(canvas) {
     const calls = [];
-    const canvas = { width: 800, height: 500 };
     const ctx = new Proxy({
         canvas,
-        createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+        createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
         putImageData: (...args) => calls.push(['putImageData', ...args]),
     }, {
-        get(target, prop) {
-            if (prop in target) return target[prop];
-            return (...args) => calls.push([prop, ...args]);
-        },
-        set(target, prop, value) {
-            calls.push(['set', prop, value]);
-            target[prop] = value;
-            return true;
-        },
+        get: (target, prop) => (prop in target ? target[prop] : (...args) => calls.push([prop, ...args])),
+        set(target, prop, value) { calls.push(['set', prop, value]); target[prop] = value; return true; },
     });
-    const colormap = { name: 'test', description: '', type: 'test', units: 'u', interpolate: true, range: [0, 15], thresholds: [{ value: 0, rgb: [20, 40, 80] }, { value: 15, rgb: [240, 120, 40] }] };
-    drawSection(ctx, grid, {
-        width: canvas.width, height: canvas.height, dpr: 2, colormap,
-        scale: { unit: 'u', decimals: 0, toDisplay: (v) => v, edges: [3, 6, 9, 12], isMajor: (edge) => edge % 6 === 0 },
-        formatKm: (value) => `${value} km`, formatPressure: (value) => `${value} hPa`,
-    });
+    return { ctx, calls };
+}
 
-    // The plot ground is painted opaque before the field pixels are written.
-    const backgroundIndex = calls.findIndex((call) => call[0] === 'fillRect' && call[1] === 66 && call[2] === 16);
-    const imageIndex = calls.findIndex((call) => call[0] === 'putImageData');
-    assert.ok(backgroundIndex >= 0 && backgroundIndex < imageIndex, 'plot background is filled before the field');
-    assert.ok(calls.some((call) => call[0] === 'set' && call[1] === 'fillStyle' && call[2] === '#0a1224'));
+test('every pixel of the field has the colour of the band its value is in', () => {
+    const n = 5;
+    const values = rising(n, LEVELS, (r, k) => r * 4 + k * 0.7);
+    values[0] = Number.NaN;
+    const grid = { levels: LEVELS, km: [0, 75, 150, 225, 300], values, surfaceP: null };
+    const canvas = { width: 400, height: 200 };
+    const area = plotArea(canvas.width, canvas.height);
+    const section = prepareSection(grid, PLAIN);
+    for (const view of [fullView(grid), { km0: 60, km1: 140, p0: 900, p1: 400 }]) {
+        const { ctx, calls } = recorder(canvas);
+        drawSection(ctx, section, { ...canvas, dpr: 1, view, distance: { unit: 'km', perKm: 1 } });
+        const [, image] = calls.find((call) => call[0] === 'putImageData');
+        for (let y = 3; y < image.height; y += 17) {
+            for (let x = 3; x < image.width; x += 23) {
+                const v = valueAt(values, n, 4, sampleOfX(area.x0 + x + 0.5, grid, view, area), rowOfPressure(pressureOfY(area.y0 + y + 0.5, view, area), LEVELS));
+                const band = PLAIN.edges.filter((edge) => v >= edge).length;
+                assert.deepEqual([...image.data.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 4)], [0, 0, band + 1, 255], `${x},${y} is ${v}`);
+            }
+        }
+    }
+});
 
-    // Pressure labels keep at least the configured gap; distance labels fit the width.
-    const pressureLabels = calls.filter((call) => call[0] === 'fillText' && / hPa$/.test(call[1]));
-    assert.ok(pressureLabels.length >= 4);
-    for (let i = 1; i < pressureLabels.length; i++) assert.ok(pressureLabels[i - 1][3] - pressureLabels[i][3] >= 22);
-    const distanceLabels = calls.filter((call) => call[0] === 'fillText' && / km$/.test(call[1]));
-    assert.ok(distanceLabels.length >= 3 && distanceLabels.length <= 7);
-
-    // Only the major lines are labelled, and the colour bar has five labels.
+test('the plot labels its major lines, both axes once with their unit, the ends and the colour bar', () => {
+    const n = 5;
+    const grid = { levels: LEVELS, km: [0, 75, 150, 225, 300], values: rising(n, LEVELS, (r, k) => r * n + k), surfaceP: Float32Array.from({ length: n }, () => 1013) };
+    const canvas = { width: 800, height: 500 };
+    const { ctx, calls } = recorder(canvas);
+    drawSection(ctx, prepareSection(grid, PLAIN), { ...canvas, dpr: 2, view: fullView(grid), distance: { unit: 'km', perKm: 1 } });
+    const area = plotArea(canvas.width, canvas.height);
+    const texts = calls.filter((call) => call[0] === 'fillText');
     const lineLabels = calls.filter((call) => call[0] === 'strokeText').map((call) => call[1]);
-    assert.ok(lineLabels.length > 0 && lineLabels.every((text) => text === '6 u' || text === '12 u'), lineLabels.join());
-    const barLabels = calls.filter((call) => call[0] === 'fillText' && / u$/.test(call[1]) && call[2] > plotArea(canvas.width, canvas.height).x1);
-    assert.equal(barLabels.length, 5);
+    assert.ok(lineLabels.length > 0 && lineLabels.every((text) => text === '6' || text === '12'), lineLabels.join());
+    for (const once of ['hPa', 'u', 'A', 'B', '250 km']) assert.equal(texts.filter((call) => call[1] === once).length, 1, once);
+    assert.deepEqual(texts.filter((call) => call[2] > area.x1 + 20 && call[1] !== 'u').map((call) => call[1]), ['3', '6', '9', '12']);
 });

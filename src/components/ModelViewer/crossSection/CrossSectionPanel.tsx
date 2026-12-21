@@ -5,13 +5,12 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { ChevronDown, X } from 'lucide-react';
 import { rootFontSizePx } from '@/utils/helpers/dom';
 import { clampToRange } from '@/utils/helpers/math';
-import { findColormapByKey, type Colormap } from '@edgewarn/web-utils/colormap';
 import type { WindSpeedUnit } from '@edgewarn/web-utils/met';
 import { getSettings } from '@/hooks/useSettings';
-import { formatDistanceMeters } from '@/utils/units/displayUnits';
-import type { SectionLine } from '@/utils/models/crossSection';
+import { convertMeters, formatDistanceMeters, formatHeightFeet } from '@/utils/units/displayUnits';
+import { standardHeight, type SectionLine } from '@/utils/models/crossSection';
 import { SECTION_FIELDS, sectionField, type SectionField, type SectionFieldId } from '@/utils/models/sectionFields';
-import { belowGround, drawSection, formatDisplay, plotArea, pressureOfY, rowOfPressure, sampleOfX, valueAt } from './sectionDraw';
+import { belowGround, drawSection, formatDisplay, fullView, plotArea, prepareSection, pressureOfY, rowOfPressure, sampleOfX, valueAt, type PreparedSection, type SectionView } from './sectionDraw';
 import { useCrossSection, type SectionLoadStep } from './useCrossSection';
 import styles from '../ModelViewer.module.css';
 
@@ -22,6 +21,9 @@ const MIN_MAP_REM = 12;
 const KEY_STEP_REM = 2;
 /** Room kept around the A to B line when the map is moved to show it, in rem. */
 const FIT_PADDING_REM = 3;
+/** The readout sits below the crosshair rather than above it within this much of the plot's top, in rem. */
+const READOUT_CLEARANCE_REM = 3.5;
+const FEET_PER_METER = 3.280839895;
 
 interface Props {
     map: MapLibreMap | null;
@@ -31,13 +33,24 @@ interface Props {
     validMs: number | null;
     /** The next published hour, read ahead; null at the end of the run. */
     nextValidMs: number | null;
-    colormaps: Colormap[];
     tempUnit: 'C' | 'F';
     windSpeedUnit: WindSpeedUnit;
     onClose: () => void;
 }
 
-const km = (value: number) => formatDistanceMeters(value * 1000, getSettings(), 0);
+const formatKm = (value: number) => formatDistanceMeters(value * 1000, getSettings(), 0);
+
+/** What the crosshair is over: the field's value, then where that is. */
+function readingAt(section: PreparedSection, view: SectionView, size: { width: number; height: number }, at: { x: number; y: number }): { value: string; place: string } {
+    const { grid, scale } = section;
+    const area = plotArea(size.width, size.height);
+    const k = sampleOfX(at.x, grid, view, area), p = pressureOfY(at.y, view, area);
+    const value = scale.toDisplay(valueAt(grid.values, grid.km.length, grid.levels.length, k, rowOfPressure(p, grid.levels)));
+    return {
+        value: belowGround(grid, k, p) ? 'Below ground' : Number.isFinite(value) ? formatDisplay(value, scale) : 'No data',
+        place: `${Math.round(p)} hPa, about ${formatHeightFeet(standardHeight(p) * FEET_PER_METER, getSettings())} · ${formatKm(grid.km[Math.round(k)])} from A`,
+    };
+}
 
 /** What the read is doing, in words: which stage, how far through the level grids, and how much has come down. */
 function loadingText(model: string, field: SectionField, step: SectionLoadStep): string {
@@ -61,17 +74,20 @@ function keepLineInView(map: MapLibreMap | null, line: SectionLine) {
 }
 
 /** The section docked under the map: a grip to resize it, field picker, the plot, and what the pointer is over. */
-export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValidMs, colormaps, tempUnit, windSpeedUnit, onClose }: Props) {
+export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValidMs, tempUnit, windSpeedUnit, onClose }: Props) {
     const [fieldId, setFieldId] = useState<SectionFieldId>('temperature');
     const state = useCrossSection({ line, model, initMs, validMs, nextValidMs, field: fieldId });
     const field = sectionField(fieldId);
     const plotRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-    const [readout, setReadout] = useState<string | null>(null);
+    /** The pointer over the plot, CSS px from the canvas's corner. */
+    const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
     const scale = useMemo(() => field.scale({ tempUnit, windSpeedUnit }), [field, tempUnit, windSpeedUnit]);
-    const colormap = findColormapByKey(colormaps, field.colormap);
     const grid = state.kind === 'ready' || state.kind === 'loading' ? state.grid : null;
+    const section = useMemo(() => grid && prepareSection(grid, scale), [grid, scale]);
+    const view = useMemo(() => grid && fullView(grid), [grid]);
+    const { distanceUnit } = getSettings();
     const sectionRef = useRef<HTMLElement>(null);
     const [height, setHeight] = useState<number | null>(null);
     const [dragging, setDragging] = useState(false);
@@ -147,28 +163,23 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
         const dpr = window.devicePixelRatio || 1;
         canvas.width = Math.round(size.width * dpr);
         canvas.height = Math.round(size.height * dpr);
-        if (!grid) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
-        drawSection(ctx, grid, { width: size.width, height: size.height, dpr, colormap, scale, formatKm: km, formatPressure: (p) => `${p} hPa` });
-    }, [grid, size, colormap, scale]);
+        if (!section || !view) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
+        drawSection(ctx, section, { width: size.width, height: size.height, dpr, view, distance: { unit: distanceUnit, perKm: convertMeters(1000, { distanceUnit }) } });
+    }, [section, view, size, distanceUnit]);
 
     const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
-        if (!grid || !size) return;
+        if (!size) return;
         const rect = event.currentTarget.getBoundingClientRect();
         const x = event.clientX - rect.left, y = event.clientY - rect.top;
         const area = plotArea(size.width, size.height);
-        if (x < area.x0 || x > area.x1 || y < area.y0 || y > area.y1) { setReadout(null); return; }
-        const k = sampleOfX(x, grid, area);
-        const p = pressureOfY(y, grid, area);
-        const v = valueAt(grid.values, grid.km.length, grid.levels.length, k, rowOfPressure(p, grid.levels));
-        const distance = km(grid.km[Math.round(k)]);
-        const reading = belowGround(grid, k, p) ? 'Below ground' : Number.isFinite(v) ? formatDisplay(scale.toDisplay(v), scale) : 'No data';
-        setReadout(`${reading} · ${Math.round(p)} hPa · ${distance} from A`);
+        setCursor(x < area.x0 || x > area.x1 || y < area.y0 || y > area.y1 ? null : { x, y });
     };
 
-    const total = grid ? km(grid.km[grid.km.length - 1]) : null;
+    const area = size && plotArea(size.width, size.height);
+    const reading = section && view && size && cursor ? readingAt(section, view, size, cursor) : null;
+    const total = grid ? formatKm(grid.km[grid.km.length - 1]) : null;
     const status = state.kind === 'loading' ? loadingText(state.model, field, state.step)
-        : state.kind === 'ready' ? `${total} · ${state.kb} KB`
-            : state.kind === 'error' || state.kind === 'unsupported' ? state.message : '';
+        : state.kind === 'error' || state.kind === 'unsupported' ? state.message : '';
 
     return (
         <section ref={sectionRef} className={styles.section} aria-label="Cross section" onAnimationEnd={showLine}
@@ -177,7 +188,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
                 aria-valuenow={height === null ? undefined : Math.round(height)} data-dragging={dragging}
                 onPointerDown={onGripDown} onKeyDown={onGripKey} />
             <div className={styles.sectionHead}>
-                <h2 className={styles.sectionTitle}>Cross section <span className={styles.sectionEnds}>A to B</span></h2>
+                <h2 className={styles.sectionTitle}>Cross section <span className={styles.sectionEnds}>A to B{total && `, ${total}`}</span></h2>
                 <span className={styles.sectionPicker}>
                     <select className={styles.sectionSelect} aria-label="Section field" value={fieldId} onChange={(event) => setFieldId(event.target.value as SectionFieldId)}>
                         {SECTION_FIELDS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
@@ -188,9 +199,19 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
                 <button type="button" className={styles.close} aria-label="Close cross section" onClick={onClose}><X aria-hidden="true" /></button>
             </div>
             <div ref={plotRef} className={styles.sectionPlot} data-loading={state.kind === 'loading'}>
-                <canvas ref={canvasRef} className={styles.sectionCanvas} onPointerMove={onPointerMove} onPointerLeave={() => setReadout(null)} role="img"
+                <canvas ref={canvasRef} className={styles.sectionCanvas} onPointerMove={onPointerMove} onPointerLeave={() => setCursor(null)} role="img"
                     aria-label={`${field.label} cross section${total ? `, ${total} from A to B` : ''}`} />
-                {readout && <p className={styles.sectionReadout}>{readout}</p>}
+                {reading && cursor && area && (
+                    <div className={styles.sectionCross} style={{
+                        '--mv-plot-left': `${area.x0}px`, '--mv-plot-top': `${area.y0}px`, '--mv-plot-width': `${area.x1 - area.x0}px`, '--mv-plot-height': `${area.y1 - area.y0}px`,
+                        '--mv-cross-x': `${cursor.x - area.x0}px`, '--mv-cross-y': `${cursor.y - area.y0}px`,
+                    } as React.CSSProperties}>
+                        <p className={styles.sectionReadout} data-side={cursor.x > (area.x0 + area.x1) / 2 ? 'left' : 'right'}
+                            data-edge={cursor.y - area.y0 < READOUT_CLEARANCE_REM * rootFontSizePx() ? 'below' : 'above'}>
+                            <strong>{reading.value}</strong> {reading.place}
+                        </p>
+                    </div>
+                )}
             </div>
         </section>
     );

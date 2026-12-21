@@ -105,6 +105,9 @@ export interface SectionGrid {
  */
 export const standardPressure = (heightM: number): number => 1013.25 * Math.pow(1 - 2.25577e-5 * heightM, 5.25588);
 
+/** Height of a pressure in the standard atmosphere, m: the way back, and the isothermal layer above 11 km (226.32 hPa). */
+export const standardHeight = (p: number): number => (p > 226.32 ? (1 - Math.pow(p / 1013.25, 1 / 5.25588)) / 2.25577e-5 : 11_000 + 6341.6 * Math.log(226.32 / p));
+
 /** The worker's answer as a grid of `field`. `done.families` follows `field.inputs`. */
 export function sectionGrid(done: Pick<PointSectionDone, 'families' | 'values' | 'terrain'>, levels: readonly number[], km: readonly number[], field: SectionField): SectionGrid {
     const n = km.length;

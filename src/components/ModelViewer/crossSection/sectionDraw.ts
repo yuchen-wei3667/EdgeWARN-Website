@@ -1,40 +1,42 @@
-import { mapValueToRgba, type Colormap } from '@edgewarn/web-utils/colormap';
 import { contourTexels } from '@edgewarn/web-utils/models';
 import { CROSS_SECTION_PLOT as PLOT } from '@/config/crossSection';
 import type { SectionGrid } from '@/utils/models/crossSection';
 import { bandPosition, type SectionScale } from '@/utils/models/sectionFields';
+import { relativeLuminance } from '../../Map/ui/railBadges';
+import { niceStep } from '../layers/panelLayers';
 
 /**
  * Drawing a cross section on a canvas: distance across, pressure up on a log scale (so the troposphere is not squashed
- * into the top), the field as colour, lines at its own round values and the ground in navy. The geometry helpers are pure so the
- * hover readout and the tests use the same mapping as the picture.
+ * into the top), the field in bands of colour with lines on their edges, and the ground hatched. The geometry helpers
+ * are pure so the hover readout and the tests use the same mapping as the picture.
  */
 
 interface PlotArea { x0: number; x1: number; y0: number; y1: number }
+/** The part of the section on screen: distances at the left and right, pressures at the bottom and top. */
+export interface SectionView { km0: number; km1: number; p0: number; p1: number }
 
 export function plotArea(width: number, height: number): PlotArea {
     const m = PLOT.margin;
     return { x0: m.left, x1: Math.max(m.left + 1, width - m.right), y0: m.top, y1: Math.max(m.top + 1, height - m.bottom) };
 }
 
-const bottomOf = (grid: SectionGrid) => grid.levels[0];
-const topOf = (grid: SectionGrid) => grid.levels[grid.levels.length - 1];
+export const fullView = (grid: SectionGrid): SectionView => ({ km0: 0, km1: grid.km[grid.km.length - 1] || 1, p0: grid.levels[0], p1: grid.levels[grid.levels.length - 1] });
 
 /** Screen y of a pressure (log scale, highest pressure at the bottom). */
-export function yOfPressure(p: number, grid: SectionGrid, area: PlotArea): number {
-    const f = Math.log(bottomOf(grid) / p) / Math.log(bottomOf(grid) / topOf(grid));
-    return area.y1 - f * (area.y1 - area.y0);
+export function yOfPressure(p: number, view: SectionView, area: PlotArea): number {
+    return area.y1 - (Math.log(view.p0 / p) / Math.log(view.p0 / view.p1)) * (area.y1 - area.y0);
 }
 
-export function pressureOfY(y: number, grid: SectionGrid, area: PlotArea): number {
-    const f = (area.y1 - y) / (area.y1 - area.y0);
-    return bottomOf(grid) * Math.pow(topOf(grid) / bottomOf(grid), f);
+export function pressureOfY(y: number, view: SectionView, area: PlotArea): number {
+    return view.p0 * Math.pow(view.p1 / view.p0, (area.y1 - y) / (area.y1 - area.y0));
 }
+
+const xOfKm = (km: number, view: SectionView, area: PlotArea): number => area.x0 + ((km - view.km0) / (view.km1 - view.km0)) * (area.x1 - area.x0);
+const kmOfX = (x: number, view: SectionView, area: PlotArea): number => view.km0 + ((x - area.x0) / (area.x1 - area.x0)) * (view.km1 - view.km0);
 
 /** Fractional sample index under a screen x. */
-export function sampleOfX(x: number, grid: SectionGrid, area: PlotArea): number {
-    const total = grid.km[grid.km.length - 1] || 1;
-    const km = ((x - area.x0) / (area.x1 - area.x0)) * total;
+export function sampleOfX(x: number, grid: SectionGrid, view: SectionView, area: PlotArea): number {
+    const km = kmOfX(x, view, area);
     let k = 0;
     while (k < grid.km.length - 2 && grid.km[k + 1] < km) k++;
     const span = grid.km[k + 1] - grid.km[k] || 1;
@@ -75,225 +77,344 @@ export function belowGround(grid: SectionGrid, k: number, p: number): boolean {
     return !!grid.surfaceP && p > grid.surfaceP[Math.round(k)];
 }
 
-/** A display value with its unit; degrees and percent sit against the number. */
-export const formatDisplay = (value: number, { unit, decimals }: SectionScale): string => {
+/** A number as a scale writes it: whole, or with the decimals a small value needs. */
+const formatNumber = (value: number, { decimals }: SectionScale): string => {
     const digits = value !== 0 && Math.abs(value) < 1 ? decimals : Math.min(decimals, 1);
-    return `${Number(value.toFixed(digits))}${/^[°%]/.test(unit) ? '' : ' '}${unit}`;
+    return String(Number(value.toFixed(digits)));
 };
 
-/** The grid's contour lines at the scale's edges, in fractional [sample, row]. */
-export function sectionLines(grid: SectionGrid, scale: SectionScale): { edge: number; points: [number, number][] }[] {
-    const positions = Float32Array.from(grid.values, (v) => bandPosition(scale.toDisplay(v), scale.edges));
-    return contourTexels({ nx: grid.km.length, ny: grid.levels.length, factor: 1, values: positions }, 1)
+/** A display value with its unit; degrees and percent sit against the number. */
+export const formatDisplay = (value: number, scale: SectionScale): string => `${formatNumber(value, scale)}${/^[°%]/.test(scale.unit) ? '' : ' '}${scale.unit}`;
+
+/** Grids closer than this along the line are smoothed before they are banded, km. */
+const SMOOTH_BELOW_KM = 10;
+const SMOOTH_PASSES = 3;
+
+/**
+ * [1 2 1] along the line only. Open-Meteo rounds what it stores (HRRR temperature to 0.23 °C, humidity to 1.4%), which
+ * turns a gently sloping line on a 3 km grid into steps; smoothing up the column would wear inversions away instead.
+ */
+export function smoothAlong(values: Float32Array, n: number, passes: number): Float32Array {
+    let from = values;
+    for (let pass = 0; pass < passes; pass++) {
+        const to = new Float32Array(from.length);
+        for (let at = 0; at < from.length; at++) {
+            const k = at % n, v = from[at];
+            const left = k > 0 && Number.isFinite(from[at - 1]) ? from[at - 1] : v;
+            const right = k < n - 1 && Number.isFinite(from[at + 1]) ? from[at + 1] : v;
+            to[at] = (left + 2 * v + right) / 4;
+        }
+        from = to;
+    }
+    return from;
+}
+
+/** A section worked out once for its scale and drawn from at any view. */
+export interface PreparedSection {
+    grid: SectionGrid;
+    scale: SectionScale;
+    /** The field as positions among the scale's edges (`bandPosition`), [level][sample]. */
+    positions: Float32Array;
+    /** Lines on the edges, in fractional [sample, row]. */
+    lines: { edge: number; points: [number, number][] }[];
+}
+
+export function prepareSection(grid: SectionGrid, scale: SectionScale): PreparedSection {
+    const n = grid.km.length;
+    const display = Float32Array.from(grid.values, scale.toDisplay);
+    const isFine = (grid.km[n - 1] || 0) / (n - 1) < SMOOTH_BELOW_KM;
+    const positions = (scale.isSmoothed && isFine ? smoothAlong(display, n, SMOOTH_PASSES) : display).map((v) => bandPosition(v, scale.edges));
+    const lines = !scale.isLined ? [] : contourTexels({ nx: n, ny: grid.levels.length, factor: 1, values: positions }, 1)
         .filter((line) => line.level >= 0 && line.level < scale.edges.length)
         .map((line) => ({ edge: scale.edges[line.level], points: line.points }));
+    return { grid, scale, positions, lines };
+}
+
+/** Pressure labels that fit a view: the standard levels claim room first, then finer ones, down to every 10 hPa when zoomed in. */
+export function pressureTicks(view: SectionView, area: PlotArea): { p: number; y: number }[] {
+    const placed: { p: number; y: number }[] = [];
+    const every = (step: number) => Array.from({ length: Math.floor(view.p0 / step) }, (_, k) => (k + 1) * step);
+    for (const tier of [...PLOT.pressureTicks, every(50), every(25), every(10)]) {
+        for (const p of tier) {
+            if (p > view.p0 || p < view.p1) continue;
+            const y = yOfPressure(p, view, area);
+            if (placed.every((tick) => Math.abs(tick.y - y) >= PLOT.pressureLabelGap)) placed.push({ p, y });
+        }
+    }
+    return placed.sort((a, b) => b.p - a.p);
+}
+
+/** Round distances in the display unit, clear of the A and B badges at the plot's corners. */
+export function distanceTicks(view: SectionView, area: PlotArea, perKm: number): { value: number; x: number }[] {
+    const from = view.km0 * perKm, to = view.km1 * perKm;
+    const step = niceStep(((to - from) * PLOT.distanceLabelGap) / (area.x1 - area.x0));
+    const ticks: { value: number; x: number }[] = [];
+    for (let k = Math.ceil(from / step); k * step <= to; k++) {
+        const x = xOfKm((k * step) / perKm, view, area);
+        if (x - area.x0 >= PLOT.end.clearance && area.x1 - x >= PLOT.end.clearance) ticks.push({ value: Number((k * step).toPrecision(6)), x });
+    }
+    return ticks;
+}
+
+/** Which edges the colour bar labels: the strong one, then the major ones the plot labels too, then any others with room. */
+export function barLabels(scale: SectionScale, barHeight: number): number[] {
+    const { edges } = scale;
+    const band = barHeight / (edges.length + 1);
+    const rank = (edge: number) => (edge === scale.strong ? 0 : scale.isMajor(edge) ? 1 : 2);
+    const placed: number[] = [];
+    for (const k of edges.map((_, at) => at).sort((a, b) => rank(edges[a]) - rank(edges[b]))) {
+        if (placed.every((other) => Math.abs(other - k) * band >= PLOT.colorBarLabelGap)) placed.push(k);
+    }
+    return placed.sort((a, b) => a - b).map((k) => edges[k]);
+}
+
+/** `#rrggbb` as the 32-bit pixel an ImageData holds (little-endian, opaque). */
+const pixelOf = (hex: string): number => {
+    const rgb = parseInt(hex.slice(1), 16);
+    return ((255 << 24) | ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16)) >>> 0;
+};
+
+/** The field one device pixel at a time. Each pixel row is blended from its two levels first, so the inner loop is one lerp and a lookup. */
+function paintField(ctx: CanvasRenderingContext2D, section: PreparedSection, view: SectionView, area: PlotArea, dpr: number): void {
+    const { grid, scale, positions } = section;
+    const n = grid.km.length, rows = grid.levels.length;
+    const px0 = Math.round(area.x0 * dpr), py0 = Math.round(area.y0 * dpr);
+    const w = Math.round(area.x1 * dpr) - px0, h = Math.round(area.y1 * dpr) - py0;
+    if (w <= 0 || h <= 0) return;
+    const image = ctx.createImageData(w, h);
+    const pixels = new Uint32Array(image.data.buffer);
+    const colors = Uint32Array.from(scale.colors, pixelOf);
+    const samples = Float32Array.from({ length: w }, (_, x) => sampleOfX((px0 + x + 0.5) / dpr, grid, view, area));
+    const sums = new Float32Array(n), weights = new Float32Array(n);
+    const last = scale.edges.length;
+    for (let y = 0; y < h; y++) {
+        const r = rowOfPressure(pressureOfY((py0 + y + 0.5) / dpr, view, area), grid.levels);
+        const r0 = Math.min(rows - 2, Math.floor(r)), fr = r - r0;
+        for (let k = 0; k < n; k++) {
+            const low = positions[r0 * n + k], high = positions[(r0 + 1) * n + k];
+            const lowWeight = low === low ? 1 - fr : 0, highWeight = high === high ? fr : 0;
+            sums[k] = (lowWeight ? low * lowWeight : 0) + (highWeight ? high * highWeight : 0);
+            weights[k] = lowWeight + highWeight;
+        }
+        for (let x = 0; x < w; x++) {
+            const k0 = Math.min(n - 2, Math.floor(samples[x])), f = samples[x] - k0;
+            const weight = weights[k0] * (1 - f) + weights[k0 + 1] * f;
+            if (weight <= 0) continue;
+            const position = (sums[k0] * (1 - f) + sums[k0 + 1] * f) / weight;
+            pixels[y * w + x] = colors[Math.min(last, Math.max(0, Math.floor(position) + 1))];
+        }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.putImageData(image, px0, py0);
+}
+
+type ScreenPoint = readonly [number, number];
+
+/** Where labels go along a line: spread out, inside the plot and clear of the labels already placed. */
+function labelSpots(points: readonly ScreenPoint[], area: PlotArea, placed: readonly { x: number; y: number }[]): { x: number; y: number; angle: number }[] {
+    const lengths = [0];
+    for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+    const length = lengths[lengths.length - 1];
+    const spots: { x: number; y: number; angle: number }[] = [];
+    if (length < PLOT.lineLabelMargin * 1.5) return spots;
+    for (let target = Math.min(length / 2, PLOT.lineLabelSpacing * 0.5); target < length; target += PLOT.lineLabelSpacing) {
+        let i = 1;
+        while (i < lengths.length - 1 && lengths[i] < target) i++;
+        const f = (target - lengths[i - 1]) / (lengths[i] - lengths[i - 1] || 1);
+        const x = points[i - 1][0] + (points[i][0] - points[i - 1][0]) * f;
+        const y = points[i - 1][1] + (points[i][1] - points[i - 1][1]) * f;
+        if (x < area.x0 + PLOT.lineLabelMargin || x > area.x1 - PLOT.lineLabelMargin || y < area.y0 + 10 || y > area.y1 - 10) continue;
+        if ([...placed, ...spots].some((other) => Math.hypot(other.x - x, other.y - y) < PLOT.lineLabelClearance)) continue;
+        // The slope over a few points either side: between two neighbours it is mostly the grid's.
+        const before = points[Math.max(0, i - 4)], after = points[Math.min(points.length - 1, i + 3)];
+        let angle = Math.atan2(after[1] - before[1], after[0] - before[0]);
+        if (angle > Math.PI / 2) angle -= Math.PI;
+        else if (angle < -Math.PI / 2) angle += Math.PI;
+        spots.push({ x, y, angle });
+    }
+    return spots;
+}
+
+function drawLines(ctx: CanvasRenderingContext2D, section: PreparedSection, view: SectionView, area: PlotArea): void {
+    const { grid, scale } = section;
+    const n = grid.km.length, rows = grid.levels.length;
+    const logs = grid.levels.map(Math.log);
+    const place = ([c, r]: [number, number]): ScreenPoint => {
+        const k0 = Math.min(n - 2, Math.floor(c)), r0 = Math.min(rows - 2, Math.floor(r));
+        return [xOfKm(grid.km[k0] + (c - k0) * (grid.km[k0 + 1] - grid.km[k0]), view, area), yOfPressure(Math.exp(logs[r0] + (r - r0) * (logs[r0 + 1] - logs[r0])), view, area)];
+    };
+    const labels: { x: number; y: number; angle: number; text: string }[] = [];
+    ctx.lineJoin = 'round';
+    const stroke = (points: readonly ScreenPoint[], color: string, width: number) => {
+        ctx.beginPath();
+        points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+    };
+    // Heavier lines last, so a thin one never crosses them.
+    const weight = (edge: number) => (edge === scale.strong ? 2 : scale.isMajor(edge) ? 1 : 0);
+    for (const line of [...section.lines].sort((a, b) => weight(a.edge) - weight(b.edge))) {
+        const points = line.points.map(place);
+        if (weight(line.edge) === 0) {
+            const at = scale.edges.indexOf(line.edge);
+            const brighter = Math.max(relativeLuminance(scale.colors[at]), relativeLuminance(scale.colors[at + 1]));
+            stroke(points, brighter >= PLOT.lineBrightLuminance ? PLOT.lineOnBright : PLOT.lineOnDark, PLOT.lineWidth);
+            continue;
+        }
+        const width = weight(line.edge) === 2 ? PLOT.lineStrongWidth : PLOT.lineMajorWidth;
+        stroke(points, PLOT.halo, width + PLOT.haloWidth);
+        stroke(points, PLOT.ink, width);
+        for (const spot of labelSpots(points, area, labels)) labels.push({ ...spot, text: formatNumber(line.edge, scale) });
+    }
+    ctx.font = PLOT.lineLabelFont;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const label of labels) {
+        ctx.save();
+        ctx.translate(label.x, label.y);
+        ctx.rotate(label.angle);
+        ctx.strokeStyle = PLOT.halo;
+        ctx.lineWidth = 4;
+        ctx.strokeText(label.text, 0, 0);
+        ctx.fillStyle = PLOT.ink;
+        ctx.fillText(label.text, 0, 0);
+        ctx.restore();
+    }
+}
+
+/** The ground from the surface pressure down, hatched. */
+function drawGround(ctx: CanvasRenderingContext2D, grid: SectionGrid, view: SectionView, area: PlotArea): void {
+    const { surfaceP } = grid;
+    if (!surfaceP) return;
+    const surface = grid.km.map((km, k): ScreenPoint => [xOfKm(km, view, area), Math.min(area.y1, yOfPressure(surfaceP[k], view, area))]);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(surface[0][0], area.y1);
+    for (const [x, y] of surface) ctx.lineTo(x, y);
+    ctx.lineTo(surface[surface.length - 1][0], area.y1);
+    ctx.closePath();
+    ctx.fillStyle = PLOT.terrain;
+    ctx.fill();
+    ctx.clip();
+    ctx.beginPath();
+    const top = Math.min(...surface.map(([, y]) => y)), depth = area.y1 - top;
+    for (let x = area.x0 - depth; x < area.x1; x += PLOT.terrainHatchGap) {
+        ctx.moveTo(x, area.y1);
+        ctx.lineTo(x + depth, top);
+    }
+    ctx.strokeStyle = PLOT.terrainHatch;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    surface.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.strokeStyle = PLOT.terrainEdge;
+    ctx.lineWidth = PLOT.terrainEdgeWidth;
+    ctx.stroke();
+}
+
+function drawAxes(ctx: CanvasRenderingContext2D, view: SectionView, area: PlotArea, distance: DrawOptions['distance']): void {
+    const text = (label: string, x: number, y: number, align: CanvasTextAlign, color: string = PLOT.text) => {
+        ctx.textAlign = align;
+        ctx.fillStyle = color;
+        ctx.fillText(label, x, y);
+    };
+    ctx.strokeStyle = PLOT.frame;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
+    ctx.font = PLOT.font;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = PLOT.tick;
+    for (const { p, y } of pressureTicks(view, area)) {
+        ctx.fillStyle = PLOT.tick;
+        ctx.fillRect(area.x0 - PLOT.tickLength, Math.round(y), PLOT.tickLength, 1);
+        text(String(p), area.x0 - 8, y, 'right');
+    }
+    text('hPa', area.x0 - 8, area.y0 / 2 - 2, 'right', PLOT.unit);
+    const labelY = area.y1 + PLOT.margin.bottom / 2 + 1;
+    const ticks = distanceTicks(view, area, distance.perKm);
+    ticks.forEach(({ value, x }, k) => {
+        ctx.fillStyle = PLOT.tick;
+        ctx.fillRect(Math.round(x), area.y1, 1, PLOT.tickLength);
+        text(k === ticks.length - 1 ? `${value} ${distance.unit}` : String(value), x, labelY, 'center');
+    });
+}
+
+/** The line's ends under the plot's corners, as the map letters them. */
+function drawEnds(ctx: CanvasRenderingContext2D, area: PlotArea): void {
+    ctx.font = PLOT.end.font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const [letter, x] of [['A', area.x0], ['B', area.x1]] as const) {
+        const y = area.y1 + PLOT.margin.bottom / 2 + 1;
+        ctx.beginPath();
+        ctx.arc(x, y, PLOT.end.radius, 0, Math.PI * 2);
+        ctx.fillStyle = PLOT.end.fill;
+        ctx.fill();
+        ctx.fillStyle = PLOT.end.ink;
+        ctx.fillText(letter, x, y + 0.5);
+    }
+}
+
+/** The bands stacked at equal heights, their edges ticked and as many labelled as fit, the unit once on top. */
+function drawColorBar(ctx: CanvasRenderingContext2D, scale: SectionScale, area: PlotArea): void {
+    const x = area.x1 + PLOT.colorBarGap, right = x + PLOT.colorBarWidth;
+    const height = area.y1 - area.y0, band = height / scale.colors.length;
+    scale.colors.forEach((color, k) => {
+        const top = Math.round(area.y1 - (k + 1) * band);
+        ctx.fillStyle = color;
+        ctx.fillRect(x, top, PLOT.colorBarWidth, Math.round(area.y1 - k * band) - top);
+    });
+    ctx.strokeStyle = PLOT.frame;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, area.y0, PLOT.colorBarWidth, height);
+    ctx.font = PLOT.font;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const labelled = new Set(barLabels(scale, height));
+    scale.edges.forEach((edge, k) => {
+        const y = area.y1 - (k + 1) * band;
+        ctx.fillStyle = PLOT.tick;
+        ctx.fillRect(right, Math.round(y), labelled.has(edge) ? PLOT.tickLength : PLOT.tickLength / 2, 1);
+        if (!labelled.has(edge)) return;
+        ctx.fillStyle = PLOT.text;
+        ctx.fillText(formatNumber(edge, scale), right + 7, y);
+    });
+    ctx.fillStyle = PLOT.unit;
+    ctx.fillText(scale.unit, x, area.y0 / 2 - 2);
 }
 
 interface DrawOptions {
     width: number;
     height: number;
     dpr: number;
-    colormap: Colormap | null;
-    scale: SectionScale;
-    /** Distance and pressure labels in the person's units. */
-    formatKm: (km: number) => string;
-    formatPressure: (hpa: number) => string;
+    view: SectionView;
+    /** The person's distance unit, and how many of it a kilometre is. */
+    distance: { unit: string; perKm: number };
 }
 
-export function drawSection(ctx: CanvasRenderingContext2D, grid: SectionGrid, opts: DrawOptions): void {
-    const { width, height, dpr } = opts;
+export function drawSection(ctx: CanvasRenderingContext2D, section: PreparedSection, { width, height, dpr, view, distance }: DrawOptions): void {
     const area = plotArea(width, height);
-    const n = grid.km.length, rows = grid.levels.length;
-    const plotW = area.x1 - area.x0, plotH = area.y1 - area.y0;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-
-    // An opaque ground under the field: the map behind the glass sheet must not show through gaps or under the ground.
+    paintField(ctx, section, view, area, dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // The ground of the plot goes behind the field, where the copy lacks a value.
+    ctx.globalCompositeOperation = 'destination-over';
     ctx.fillStyle = PLOT.background;
-    ctx.fillRect(area.x0, area.y0, plotW, plotH);
+    ctx.fillRect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
+    ctx.globalCompositeOperation = 'source-over';
 
-    // The field, one device pixel at a time inside the plot area.
-    const px0 = Math.round(area.x0 * dpr), px1 = Math.round(area.x1 * dpr), py0 = Math.round(area.y0 * dpr), py1 = Math.round(area.y1 * dpr);
-    const w = px1 - px0, h = py1 - py0;
-    if (w > 0 && h > 0 && opts.colormap) {
-        const image = ctx.createImageData(w, h);
-        const ks = Float32Array.from({ length: w }, (_, x) => sampleOfX((px0 + x + 0.5) / dpr, grid, area));
-        const range = opts.colormap.range;
-        for (let y = 0; y < h; y++) {
-            const r = rowOfPressure(pressureOfY((py0 + y + 0.5) / dpr, grid, area), grid.levels);
-            for (let x = 0; x < w; x++) {
-                const v = valueAt(grid.values, n, rows, ks[x], r);
-                if (!Number.isFinite(v)) continue;
-                // Opaque: a map colour scale fades its low end out to show the basemap, which a section does not have.
-                const [cr, cg, cb] = mapValueToRgba(v, opts.colormap, range);
-                const o = (y * w + x) * 4;
-                image.data[o] = cr; image.data[o + 1] = cg; image.data[o + 2] = cb; image.data[o + 3] = 255;
-            }
-        }
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.putImageData(image, px0, py0);
-    }
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const xOfKm = (km: number) => area.x0 + (km / (grid.km[n - 1] || 1)) * plotW;
-    const xOfSample = (k: number) => {
-        const k0 = Math.min(n - 2, Math.max(0, Math.floor(k)));
-        return xOfKm(grid.km[k0] + (k - k0) * (grid.km[k0 + 1] - grid.km[k0]));
-    };
-    const yOfRow = (r: number) => {
-        const r0 = Math.min(rows - 2, Math.floor(r));
-        const p = Math.exp(Math.log(grid.levels[r0]) + (r - r0) * (Math.log(grid.levels[r0 + 1]) - Math.log(grid.levels[r0])));
-        return yOfPressure(p, grid, area);
-    };
-
-    // Pressure ticks that fit without their labels colliding, and a distance tick count that suits the plot width.
-    const pressureTicks: { p: number; y: number }[] = [];
-    for (const p of PLOT.pressureTicks) {
-        if (p > bottomOf(grid) || p < topOf(grid)) continue;
-        const y = yOfPressure(p, grid, area);
-        if (pressureTicks.length && pressureTicks[pressureTicks.length - 1].y - y < PLOT.pressureLabelGap) continue;
-        pressureTicks.push({ p, y });
-    }
-    const total = grid.km[n - 1] || 0;
-    const tickCount = Math.max(2, Math.min(6, Math.floor(plotW / 110)));
-    const distanceTicks = Array.from({ length: tickCount + 1 }, (_, t) => {
-        const km = (total * t) / tickCount;
-        return { km, x: xOfKm(km) };
-    });
-
-    // Grid lines and data stay inside the plot frame.
     ctx.save();
     ctx.beginPath();
-    ctx.rect(area.x0, area.y0, plotW, plotH);
+    ctx.rect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
     ctx.clip();
-
-    ctx.strokeStyle = PLOT.grid;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (const tick of pressureTicks) {
-        const y = Math.round(tick.y) + 0.5;
-        ctx.moveTo(area.x0, y);
-        ctx.lineTo(area.x1, y);
-    }
-    for (const tick of distanceTicks.slice(1, -1)) {
-        const x = Math.round(tick.x) + 0.5;
-        ctx.moveTo(x, area.y0);
-        ctx.lineTo(x, area.y1);
-    }
-    ctx.stroke();
-
-    // The field's own lines, with labels on the major ones.
-    const labels: { x: number; y: number; angle: number; text: string }[] = [];
-    for (const line of sectionLines(grid, opts.scale)) {
-        const major = opts.scale.isMajor(line.edge);
-        const width = major ? PLOT.lineMajorWidth : PLOT.lineWidth;
-        const points = line.points.map(([c, r]) => [xOfSample(c), yOfRow(r)] as const);
-        if (points.length < 2) continue;
-        ctx.beginPath();
-        points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-        // A dark halo under the light line keeps it readable over the pale ends of a colour scale.
-        ctx.strokeStyle = PLOT.lineHalo;
-        ctx.lineWidth = width + PLOT.lineHaloWidth;
-        ctx.stroke();
-        ctx.strokeStyle = PLOT.line;
-        ctx.lineWidth = width;
-        ctx.stroke();
-
-        if (!major) continue;
-        const lengths = [0];
-        for (let i = 1; i < points.length; i++) {
-            lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
-        }
-        const length = lengths[lengths.length - 1];
-        if (length < PLOT.lineLabelMargin * 1.5) continue;
-        const step = PLOT.lineLabelSpacing;
-        for (let target = Math.min(length / 2, step * 0.5); target < length; target += step) {
-            let i = 1;
-            while (i < lengths.length - 1 && lengths[i] < target) i++;
-            const span = lengths[i] - lengths[i - 1] || 1;
-            const f = (target - lengths[i - 1]) / span;
-            const x = points[i - 1][0] + (points[i][0] - points[i - 1][0]) * f;
-            const y = points[i - 1][1] + (points[i][1] - points[i - 1][1]) * f;
-            if (x < area.x0 + PLOT.lineLabelMargin || x > area.x1 - PLOT.lineLabelMargin || y < area.y0 + 14 || y > area.y1 - 14) continue;
-            if (labels.some((other) => Math.hypot(other.x - x, other.y - y) < PLOT.lineLabelClearance)) continue;
-            let angle = Math.atan2(points[i][1] - points[i - 1][1], points[i][0] - points[i - 1][0]);
-            if (angle > Math.PI / 2) angle -= Math.PI;
-            else if (angle < -Math.PI / 2) angle += Math.PI;
-            labels.push({ x, y, angle, text: formatDisplay(line.edge, opts.scale) });
-        }
-    }
-    ctx.font = PLOT.lineLabelFont;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    for (const label of labels) {
-        ctx.save();
-        ctx.translate(label.x, label.y);
-        ctx.rotate(label.angle);
-        ctx.strokeStyle = PLOT.lineLabelHalo;
-        ctx.lineWidth = 3;
-        ctx.strokeText(label.text, 0, 0);
-        ctx.fillStyle = PLOT.lineLabel;
-        ctx.fillText(label.text, 0, 0);
-        ctx.restore();
-    }
-
-    // The ground, from the surface pressure down.
-    if (grid.surfaceP) {
-        ctx.beginPath();
-        ctx.moveTo(area.x0, area.y1);
-        grid.km.forEach((km, k) => ctx.lineTo(xOfKm(km), Math.min(area.y1, yOfPressure(Math.min(grid.surfaceP![k], bottomOf(grid)), grid, area))));
-        ctx.lineTo(area.x1, area.y1);
-        ctx.closePath();
-        ctx.fillStyle = PLOT.terrain;
-        ctx.fill();
-        ctx.strokeStyle = PLOT.terrainEdge;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-    }
+    drawLines(ctx, section, view, area);
+    drawGround(ctx, section.grid, view, area);
     ctx.restore();
 
-    // The plot frame separates the field from the chrome around it.
-    ctx.strokeStyle = PLOT.frame;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(area.x0, area.y0, plotW, plotH);
-
-    // Axes: pressure on the left, distance below.
-    ctx.font = PLOT.font;
-    ctx.fillStyle = PLOT.text;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    for (const tick of pressureTicks) {
-        ctx.fillText(opts.formatPressure(tick.p), area.x0 - 8, tick.y);
-    }
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    for (const tick of distanceTicks) {
-        ctx.fillText(opts.formatKm(tick.km), tick.x, area.y1 + 8);
-    }
-
-    // Colour bar on the right, with labels along its length.
-    if (opts.colormap) {
-        const [lo, hi] = opts.colormap.range;
-        const bx = area.x1 + PLOT.colorBarGap;
-        const bh = plotH;
-        for (let y = 0; y < bh; y++) {
-            const [cr, cg, cb] = mapValueToRgba(hi - ((hi - lo) * y) / bh, opts.colormap, [lo, hi]);
-            ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
-            ctx.fillRect(bx, area.y0 + y, PLOT.colorBarWidth, 1);
-        }
-        ctx.strokeStyle = PLOT.frame;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx, area.y0, PLOT.colorBarWidth, bh);
-        ctx.fillStyle = PLOT.text;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        for (let t = 0; t <= PLOT.colorBarTicks; t++) {
-            const f = t / PLOT.colorBarTicks;
-            const y = area.y0 + f * bh;
-            ctx.fillRect(bx + PLOT.colorBarWidth, Math.round(y), 4, 1);
-            ctx.fillText(formatDisplay(Math.round(opts.scale.toDisplay(hi - (hi - lo) * f) * 100) / 100, opts.scale), bx + PLOT.colorBarWidth + 8, y);
-        }
-    }
+    drawAxes(ctx, view, area, distance);
+    drawEnds(ctx, area);
+    drawColorBar(ctx, section.scale, area);
 }

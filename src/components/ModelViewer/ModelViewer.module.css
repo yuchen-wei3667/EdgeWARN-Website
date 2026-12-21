@@ -219,6 +219,17 @@
     --mv-section-touch: 2.75rem;
     --mv-section-time: 320ms;
     --mv-section-loading-opacity: 0.55;
+    /* pulls the readout back by its own size, to the left of or above the crosshair */
+    --mv-section-tip-back: -100%;
+    --mv-section-cross: #f8fafc;
+    --mv-section-cross-halo: rgba(6, 12, 26, 0.6);
+    /* the plot's frame and the crosshair in it, written by the panel in CSS pixels of the canvas */
+    --mv-plot-left: 0;
+    --mv-plot-top: 0;
+    --mv-plot-width: 100%;
+    --mv-plot-height: 100%;
+    --mv-cross-x: 0;
+    --mv-cross-y: 0;
 
     display: contents;
 }
@@ -1047,7 +1058,16 @@
 .sectionPlot { position: relative; flex: 1; min-height: 0; transition: opacity var(--mv-fast); }
 .sectionPlot[data-loading='true'] { opacity: var(--mv-section-loading-opacity); }
 .sectionCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
-.sectionReadout { position: absolute; top: var(--mv-space-2); left: var(--mv-center); transform: translateX(var(--mv-center-shift)); margin: 0; padding: var(--mv-space-1) var(--mv-space-2); border-radius: var(--mv-radius-md); background: var(--mv-glass); font-size: var(--mv-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+/* The crosshair fills the plot area; its two lines and the readout follow the pointer, the readout on the side with room. */
+.sectionCross { position: absolute; left: var(--mv-plot-left); top: var(--mv-plot-top); width: var(--mv-plot-width); height: var(--mv-plot-height); pointer-events: none; }
+.sectionCross::before, .sectionCross::after { content: ''; position: absolute; background: var(--mv-section-cross); box-shadow: 0 0 0 var(--mv-hairline) var(--mv-section-cross-halo); }
+.sectionCross::before { left: var(--mv-cross-x); top: 0; width: var(--mv-hairline); height: 100%; }
+.sectionCross::after { left: 0; top: var(--mv-cross-y); width: 100%; height: var(--mv-hairline); }
+.sectionReadout { position: absolute; z-index: 1; left: var(--mv-cross-x); top: var(--mv-cross-y); margin: 0; padding: var(--mv-space-1) var(--mv-space-2); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-glass); color: var(--mv-muted); font-size: var(--mv-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; transform: translate(var(--mv-space-3), calc(var(--mv-section-tip-back) - var(--mv-space-3))); }
+.sectionReadout[data-side='left'] { transform: translate(calc(var(--mv-section-tip-back) - var(--mv-space-3)), calc(var(--mv-section-tip-back) - var(--mv-space-3))); }
+.sectionReadout[data-edge='below'] { transform: translate(var(--mv-space-3), var(--mv-space-3)); }
+.sectionReadout[data-edge='below'][data-side='left'] { transform: translate(calc(var(--mv-section-tip-back) - var(--mv-space-3)), var(--mv-space-3)); }
+.sectionReadout strong { margin-right: var(--mv-space-1); font-size: var(--mv-text-sm); font-weight: var(--mv-weight-strong); color: var(--mv-text); }
 @media (prefers-reduced-motion: reduce) {
     .section { animation: none; }
     .sectionPlot, .sectionSelect, .sectionGrip::before { transition: none; }

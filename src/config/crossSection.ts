@@ -4,35 +4,64 @@
  */
 export const CROSS_SECTION_PLOT = {
     /** Plot margins inside the canvas, CSS px: room for the pressure and distance labels and the colour bar. */
-    margin: { left: 66, right: 88, top: 16, bottom: 36 },
+    margin: { left: 44, right: 72, top: 22, bottom: 28 },
     colorBarWidth: 12,
-    colorBarGap: 10,
-    /** Value labels on the colour bar (intervals, plus the two ends): at least four so the scale reads at a glance. */
-    colorBarTicks: 4,
+    colorBarGap: 12,
+    /** Closest two colour bar labels may sit, CSS px; edges between them keep their tick. */
+    colorBarLabelGap: 14,
     font: '500 12px Sora, system-ui, sans-serif',
     lineLabelFont: '600 11px Sora, system-ui, sans-serif',
     text: '#e2e8f0',
-    grid: 'rgba(148, 163, 184, 0.16)',
-    /** Opaque plot ground: the map behind the glass sheet must not show through the field or its gaps. */
+    unit: '#94a3b8',
+    /** Opaque plot ground, under gaps in the field. */
     background: '#0a1224',
     frame: 'rgba(148, 163, 184, 0.32)',
-    /** Minimum vertical gap between pressure labels, CSS px, so ticks never collide on shorter plots. */
-    pressureLabelGap: 22,
-    /** The ground under the surface pressure: the page's deep navy, opaque, so no field colour shows through it. */
+    tick: 'rgba(148, 163, 184, 0.6)',
+    tickLength: 4,
+    /** Closest two pressure labels and two distance labels may sit, CSS px. */
+    pressureLabelGap: 17,
+    distanceLabelGap: 88,
+    /** Pressure labels in the order they claim room: the standard levels first, then finer ones as the plot allows. */
+    pressureTicks: [[850, 700, 500, 300, 200, 100], [1000, 925, 400, 250, 150], [50, 70], [600, 800, 900, 950, 750, 650, 550, 450, 350]],
+    /** The A and B ends of the line, as the map marks them. */
+    end: { radius: 9, fill: '#22d3ee', ink: '#04101c', font: '600 11px Sora, system-ui, sans-serif', clearance: 40 },
+    /** The ground under the surface pressure: hatched, so it does not read as missing data. */
     terrain: '#060c1a',
-    terrainEdge: '#8a9bb0',
-    /** The field's own contour lines (`utils/models/sectionFields.ts` says where), the major ones heavier and labelled. */
-    line: 'rgba(226, 232, 240, 0.78)',
-    lineHalo: 'rgba(6, 12, 26, 0.6)',
-    lineLabel: '#e2e8f0',
-    lineLabelHalo: '#0a1224',
-    lineHaloWidth: 1.75,
+    terrainHatch: '#334155',
+    terrainHatchGap: 6,
+    terrainEdge: '#cbd5e1',
+    terrainEdgeWidth: 1.5,
+    /** Lines on the band edges: dark over bright bands and light over dark ones; the major ones white in a dark halo. */
+    lineOnBright: 'rgba(6, 12, 26, 0.75)',
+    lineOnDark: 'rgba(203, 213, 225, 0.75)',
+    lineBrightLuminance: 0.14,
     lineWidth: 1,
-    lineMajorWidth: 1.75,
+    ink: '#f8fafc',
+    halo: '#060c1a',
+    haloWidth: 1.75,
+    lineMajorWidth: 1.25,
+    lineStrongWidth: 2,
     /** CSS px between labels along a major line, and how close a label may sit to another. */
     lineLabelSpacing: 200,
     lineLabelMargin: 28,
     lineLabelClearance: 38,
-    /** Pressure labels drawn on the left axis when inside the section's range. */
-    pressureTicks: [1000, 925, 850, 700, 500, 400, 300, 250, 200, 150, 100, 70, 50],
+} as const;
+
+/**
+ * One colour per band, lowest first: a scale with N edges has N + 1, the end ones open. Each runs through hues whose
+ * neighbours stay apart for colour-blind readers and none glares on the dark page, which the map's own scales do at
+ * their pale ends. Temperature turns green at freezing, as on the map.
+ */
+export const SECTION_PALETTES = {
+    temperature: [
+        '#a9cfc8', '#86b3ae', '#659796', '#4a7a7e', '#355e66', '#28434f', '#46407c', '#5f4d86', '#8259a8', '#a87cc6', '#c4b2e6', '#4a86e0',
+        '#1c4fb8', '#5aaaf8', '#1b6630', '#2f9a40', '#78d050', '#e2e24a', '#f0a834', '#e0662c', '#a82424', '#d0508c', '#f0a4d0',
+    ],
+    humidity: ['#b07c40', '#90622f', '#6f4a28', '#523824', '#352a28', '#1f3f42', '#1f5c50', '#26805c', '#42aa70', '#8ae0a0'],
+    wind: ['#1c2a44', '#2f4468', '#35649c', '#3f8bd0', '#6fc0ee', '#1f8a78', '#46b45a', '#a4d24a', '#f0dc50', '#f0a23c', '#dc5a2c', '#a8243c', '#d0509c', '#eca6dc'],
+    /** Sinking blue, rising orange, the calm middle dark. */
+    vertical: [
+        '#e0f4fd', '#b2def8', '#86c6f4', '#5ca8ee', '#3b88dc', '#2a68b8', '#1f4c8c', '#1b3560', '#232b3a',
+        '#542a22', '#7c3420', '#a8441e', '#d25c22', '#ec8034', '#f6a658', '#fac88c', '#fdebcc',
+    ],
 } as const;

@@ -285,7 +285,6 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
                             initMs={viewer.selected?.initMs ?? null}
                             validMs={viewer.validMs}
                             nextValidMs={viewer.steps.find((step) => step.published && step.validMs > (viewer.validMs ?? Infinity))?.validMs ?? null}
-                            colormaps={colormaps}
                             tempUnit={tempUnit}
                             windSpeedUnit={windSpeedUnit}
                             onClose={() => setSectionLine(null)}

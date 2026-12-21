@@ -14,7 +14,7 @@ type CrossSectionState =
     | { kind: 'unsupported'; message: string }
     /** `grid`: the same line and field at the hour just left, to look at until the new one is in. */
     | { kind: 'loading'; model: string; step: SectionLoadStep; grid: SectionGrid | null }
-    | { kind: 'ready'; grid: SectionGrid; kb: number; requests: number }
+    | { kind: 'ready'; grid: SectionGrid }
     | { kind: 'error'; message: string };
 
 interface Args {
@@ -45,7 +45,7 @@ export function useCrossSection({ line, model, initMs, validMs, nextValidMs, fie
     }, [line, target, samples, initMs, validMs, field]);
     const [step, setStep] = useState<{ request: unknown; step: SectionLoadStep } | null>(null);
     const [failure, setFailure] = useState<{ request: unknown; message: string } | null>(null);
-    const [drawn, setDrawn] = useState<{ request: unknown; samples: unknown; field: SectionFieldId; grid: SectionGrid; kb: number; requests: number } | null>(null);
+    const [drawn, setDrawn] = useState<{ request: unknown; samples: unknown; field: SectionFieldId; grid: SectionGrid } | null>(null);
 
     useEffect(() => {
         if (plan.kind !== 'read' || !target || !samples) return;
@@ -55,7 +55,7 @@ export function useCrossSection({ line, model, initMs, validMs, nextValidMs, fie
         const controller = new AbortController();
         const def = sectionField(field);
         client.section(request, controller.signal, ({ stage, done, total, bytes }) => setStep({ request, step: { stage, done, total, bytes } })).then((done) => {
-            setDrawn({ request, samples, field, grid: sectionGrid(done, target.levels, samples.km, def), kb: Math.round(done.bytesFetched / 1024), requests: done.requests });
+            setDrawn({ request, samples, field, grid: sectionGrid(done, target.levels, samples.km, def) });
         }, (error: unknown) => {
             if (controller.signal.aborted) return;
             setFailure({ request, message: error instanceof Error ? error.message : String(error) });
@@ -74,7 +74,7 @@ export function useCrossSection({ line, model, initMs, validMs, nextValidMs, fie
 
     if (plan.kind !== 'read') return plan;
     if (typeof Worker === 'undefined') return { kind: 'error', message: 'This browser cannot run the section reader.' };
-    if (drawn && isDrawn) return { kind: 'ready', grid: drawn.grid, kb: drawn.kb, requests: drawn.requests };
+    if (drawn && isDrawn) return { kind: 'ready', grid: drawn.grid };
     if (failure?.request === plan.request) return { kind: 'error', message: failure.message };
     return {
         kind: 'loading', model: target!.label, step: step?.request === plan.request ? step.step : { stage: 'starting' },
