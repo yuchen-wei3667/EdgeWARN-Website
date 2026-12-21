@@ -29,6 +29,8 @@ interface Props {
     model: string;
     initMs: number | null;
     validMs: number | null;
+    /** The next published hour, read ahead; null at the end of the run. */
+    nextValidMs: number | null;
     colormaps: Colormap[];
     tempUnit: 'C' | 'F';
     windSpeedUnit: WindSpeedUnit;
@@ -46,7 +48,7 @@ function formatter(field: SectionField, tempUnit: 'C' | 'F', windSpeedUnit: Wind
 }
 
 /** What the read is doing, in words: which stage, how far through the level grids, and how much has come down. */
-export function loadingText(model: string, field: SectionField, step: SectionLoadStep): string {
+function loadingText(model: string, field: SectionField, step: SectionLoadStep): string {
     switch (step.stage) {
         case 'waiting': return `Waiting for a ${model} run to be picked`;
         case 'starting': return `Starting the ${model} section reader`;
@@ -67,9 +69,9 @@ function keepLineInView(map: MapLibreMap | null, line: SectionLine) {
 }
 
 /** The section docked under the map: a grip to resize it, field picker, the plot, and what the pointer is over. */
-export function CrossSectionPanel({ map, line, model, initMs, validMs, colormaps, tempUnit, windSpeedUnit, onClose }: Props) {
+export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValidMs, colormaps, tempUnit, windSpeedUnit, onClose }: Props) {
     const [fieldId, setFieldId] = useState<SectionFieldId>('temperature');
-    const state = useCrossSection({ line, model, initMs, validMs, field: fieldId });
+    const state = useCrossSection({ line, model, initMs, validMs, nextValidMs, field: fieldId });
     const field = sectionField(fieldId);
     const plotRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -77,7 +79,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, colormaps
     const [readout, setReadout] = useState<string | null>(null);
     const format = formatter(field, tempUnit, windSpeedUnit);
     const colormap = findColormapByKey(colormaps, field.colormap);
-    const grid = state.kind === 'ready' ? state.grid : null;
+    const grid = state.kind === 'ready' || state.kind === 'loading' ? state.grid : null;
     const sectionRef = useRef<HTMLElement>(null);
     const [height, setHeight] = useState<number | null>(null);
     const [dragging, setDragging] = useState(false);

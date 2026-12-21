@@ -2,6 +2,7 @@ import { OmDataType, OmFileReader } from '@openmeteo/file-reader';
 import { ExpiringMap } from '../../helpers/expiringMap.ts';
 import type { PointSectionDone, PointSectionRequest, PointSeriesDone, PointSeriesMessage, PointSeriesRequest, PointSeriesVariable, PointStaticRequest, PointWorkerResponse, SectionStage } from '../pointSeriesProtocol.ts';
 import { ModelHttpError, ModelMissing, RangeSource, type RangeReadStats } from '@edgewarn/web-utils/models';
+import { mergingBackend } from './mergingBackend.ts';
 import { OmSpatialChildren, pool } from './spatialChildren.ts';
 
 /**
@@ -26,8 +27,17 @@ const STEP_CONCURRENCY = 6;
  * from the end (HRRR, measured), so 4 KB left two more round trips per file.
  */
 const SPATIAL_TAIL_BYTES = 8192;
-/** Variables of one cross section read at once. Each is one small index read and a read per chunk row the line crosses. */
-const SECTION_VARIABLE_CONCURRENCY = 12;
+/**
+ * A cross section reads all of its variables at once, so their index entries are asked for together and merge: across
+ * this gap (index entries sit about 14 KB apart, chunk rows about 12 KB) into requests of at most this size.
+ */
+const SECTION_VARIABLE_CONCURRENCY = 256;
+const SECTION_MERGE_GAP_BYTES = 16 * 1024;
+const SECTION_MERGE_MAX_BYTES = 128 * 1024;
+/** The end of a step file read when a section opens it: HRRR's root and all 263 variable headers sit in the last 40 KB. */
+const SECTION_TAIL_BYTES = 48 * 1024;
+/** Lines at one valid time whose sampled levels are kept, so going back to a field or an hour reads and decodes nothing. */
+const SECTION_LINES_KEPT = 24;
 
 /** What a run's `meta.json` says: the write it is at, whether the run is finished, its variables and its listed valid times (ms). */
 export interface RunMeta { version: string; complete: boolean; variables: ReadonlySet<string>; validTimes: readonly number[] }
@@ -96,6 +106,8 @@ export class OmPointRunner {
     private meta = new ExpiringMap<string, Promise<RunMeta>>();
     private children = new OmSpatialChildren();
     private active = new Map<number, AbortController>();
+    private sections = new ExpiringMap<string, Map<string, Float32Array>>();
+    private terrain: { key: string; values: Float32Array } | null = null;
 
     constructor(options: { post: (message: PointWorkerResponse) => void; fetch?: typeof fetch; cacheBytes?: number }) {
         this.post = options.post;
@@ -161,44 +173,78 @@ export class OmPointRunner {
     /**
      * A cross section: each quantity's variables at every level, sampled along the line from the valid time's
      * `data_spatial/` file, and the terrain along the same line. `meta.json` says which variables the copy has, so a
-     * quantity can fall back to another family (a wind speed where the copy has no u and v) without a failed read.
+     * quantity can fall back to another family (a wind speed where the copy has no u and v) without a failed read. The
+     * step file and the terrain open while `meta.json` is still on its way, since nearly every read needs all three.
      */
     private async readSection(req: PointSectionRequest, stats: RangeReadStats, signal: AbortSignal): Promise<Pick<PointSectionDone, 'families' | 'values' | 'terrain'>> {
         const report = (stage: SectionStage, done: number, total: number) => {
             if (!signal.aborted) this.post({ type: 'section-progress', id: req.id, stage, done, total, bytes: stats.bytesFetched });
         };
         report('run', 0, 1);
-        const meta = await this.describeRun(req.spatialUrl, stats);
-        if (!meta.validTimes.includes(req.validMs)) throw new ModelMissing(`Open-Meteo has no ${new Date(req.validMs).toISOString().slice(0, 16)}Z step in this run yet`);
-        const name = (family: string, p: number) => `${family}_${p}hPa`;
-        const families = req.quantities.map((sets) => sets.find((set) => set.every((f) => req.levels.some((p) => meta.variables.has(name(f, p))))));
-        const lacking = families.findIndex((set) => !set);
-        if (lacking >= 0) throw new ModelMissing(`Open-Meteo's copy has no ${req.quantities[lacking].map((set) => set.join(' and ')).join(' or ')} on pressure levels`);
-        const chosen = families as string[][];
-        const names = [...new Set(chosen.flat().flatMap((f) => req.levels.map((p) => name(f, p))))].filter((v) => meta.variables.has(v));
-        const values: Record<string, Float32Array> = {};
         const url = `${req.spatialUrl}/${spatialFileName(req.validMs)}`;
-        const reader = await OmFileReader.create(this.source.backend(url, 'listed', stats, signal, SPATIAL_TAIL_BYTES));
-        let read = 0;
-        report('levels', read, names.length);
+        const line = `${req.i.join()}|${req.j.join()}`;
+        const sampled = this.sampledLine(`${url}|${line}`);
+        const terrainRead = req.terrainUrl ? this.readTerrain(req.terrainUrl, line, req, stats, signal) : Promise.resolve(null);
+        const step = OmFileReader.create(mergingBackend(this.source.backend(url, 'listed', stats, signal, SECTION_TAIL_BYTES), SECTION_MERGE_GAP_BYTES, SECTION_MERGE_MAX_BYTES));
+        // Both are awaited below, but a run without this step fails on `meta.json` first, and they must not go unhandled then.
+        terrainRead.catch(() => {});
+        step.catch(() => {});
         try {
-            await pool(names, SECTION_VARIABLE_CONCURRENCY, async (variable) => {
-                const child = await this.children.find(reader, req.model, variable);
-                if (child) {
-                    try { values[variable] = await sampleAlong(child, req.i, req.j, signal); } finally { child.dispose(); }
-                }
-                report('levels', ++read, names.length);
-            });
+            const meta = await this.describeRun(req.spatialUrl, stats);
+            if (!meta.validTimes.includes(req.validMs)) throw new ModelMissing(`Open-Meteo has no ${new Date(req.validMs).toISOString().slice(0, 16)}Z step in this run yet`);
+            const name = (family: string, p: number) => `${family}_${p}hPa`;
+            const families = req.quantities.map((sets) => sets.find((set) => set.every((f) => req.levels.some((p) => meta.variables.has(name(f, p))))));
+            const lacking = families.findIndex((set) => !set);
+            if (lacking >= 0) throw new ModelMissing(`Open-Meteo's copy has no ${req.quantities[lacking].map((set) => set.join(' and ')).join(' or ')} on pressure levels`);
+            const chosen = families as string[][];
+            const names = [...new Set(chosen.flat().flatMap((f) => req.levels.map((p) => name(f, p))))].filter((v) => meta.variables.has(v));
+            const missing = names.filter((variable) => !sampled.has(variable));
+            let read = names.length - missing.length;
+            report('levels', read, names.length);
+            if (missing.length) {
+                const reader = await step;
+                await pool(missing, SECTION_VARIABLE_CONCURRENCY, async (variable) => {
+                    const child = await this.children.find(reader, req.model, variable);
+                    if (child) {
+                        try { sampled.set(variable, await sampleAlong(child, req.i, req.j, signal)); } finally { child.dispose(); }
+                    }
+                    report('levels', ++read, names.length);
+                });
+            }
+            report('terrain', 0, 1);
+            const terrain = await terrainRead;
+            const values = Object.fromEntries(names.flatMap((variable) => (sampled.has(variable) ? [[variable, sampled.get(variable)!]] : [])));
+            return { families: chosen, values, terrain };
+        } finally {
+            void step.then((reader) => reader.dispose(), () => {});
+        }
+    }
+
+    /** What has been sampled along a line from one step file, by variable; the least recently used line goes first. */
+    private sampledLine(key: string): Map<string, Float32Array> {
+        const kept = this.sections.get(key);
+        if (kept) { this.sections.touch(key); return kept; }
+        const fresh = new Map<string, Float32Array>();
+        this.sections.set(key, fresh);
+        for (const old of this.sections.keys()) {
+            if (this.sections.size <= SECTION_LINES_KEPT) break;
+            this.sections.delete(old);
+        }
+        return fresh;
+    }
+
+    /** Terrain height along a section's line. It never changes, so the last line's is kept while the hour and field do. */
+    private async readTerrain(url: string, line: string, req: PointSectionRequest, stats: RangeReadStats, signal: AbortSignal): Promise<Float32Array> {
+        const key = `${url}|${line}`;
+        if (this.terrain?.key === key) return this.terrain.values;
+        const reader = await OmFileReader.create(mergingBackend(this.source.backend(url, 'static', stats, signal, SPATIAL_TAIL_BYTES), SECTION_MERGE_GAP_BYTES, SECTION_MERGE_MAX_BYTES));
+        try {
+            const values = await sampleAlong(reader, req.i, req.j, signal);
+            this.terrain = { key, values };
+            return values;
         } finally {
             reader.dispose();
         }
-        let terrain: Float32Array | null = null;
-        if (req.terrainUrl) {
-            report('terrain', 0, 1);
-            const terrainReader = await OmFileReader.create(this.source.backend(req.terrainUrl, 'static', stats, signal, SPATIAL_TAIL_BYTES));
-            try { terrain = await sampleAlong(terrainReader, req.i, req.j, signal); } finally { terrainReader.dispose(); }
-        }
-        return { families: chosen, values, terrain };
     }
 
     /**
