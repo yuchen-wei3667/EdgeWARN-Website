@@ -44,7 +44,7 @@ export function useGoesSectorStatus({ bandId, sector, setSector, enabled }: {
                     if (newest && (!last || (last.key !== newest.band.key && Date.now() - last.at > REGION_REFRESH_MS))) {
                         const wire = await getGoesPipeline().meta({
                             url: goesUrl(newest.band.key), size: newest.band.size, variable: 'CMI', headBytes: GOES_HEAD_BYTES.cmip,
-                        });
+                        }, { gridOnly: true });
                         const centre = ringCentre(gridFootprint(pyramidFromWire(wire)));
                         region = centre ? regionName(centre.lon, centre.lat) : null;
                         regionReadAt.set(id, { at: Date.now(), key: newest.band.key, region });

@@ -37,7 +37,16 @@ export interface GoesDecodeRequest {
     /** Keep the decoded tiles on disk and serve them from there next time (off for composite components). */
     persist: boolean;
 }
-export interface GoesMetaRequest { type: 'meta'; reqId: number; url: string; size: number; variable: string; headBytes: number }
+export interface GoesMetaRequest {
+    type: 'meta';
+    reqId: number;
+    url: string;
+    size: number;
+    variable: string;
+    headBytes: number;
+    /** The file's tiles are wanted next, so a small file is read whole now. */
+    whole: boolean;
+}
 export interface GoesCancelRequest { type: 'cancel'; jobId: number }
 export interface GoesConfigRequest {
     type: 'config';
