@@ -35,6 +35,8 @@ export const clampReliefScale = (scale: number): number =>
 /** The field families the 3D view is limited to, by label: geopotential height, snowfall, 1-h precipitation and precipitation rate, wind. */
 const GEOPOTENTIAL_HEIGHT = /^\d+ mb (Geopotential )?Height$/i;
 const SNOWFALL = /snowfall/i;
+/** Snow on the ground, matched on its own so it does not ride on the snowfall pattern. */
+const SNOW_COVER = /^Snow (Depth|Water Equivalent|Cover)$/i;
 const PRECIPITATION = /^1-h Precipitation|Precipitation Rate|^Rain Rate/i;
 const WIND = /\bwind\b/i;
 
@@ -46,7 +48,7 @@ const WIND = /\bwind\b/i;
 export function supportsRelief(field: ModelFieldDef | null, colormap: Colormap | null = null): boolean {
     if (!field || field.kind === 'categorical' || isPackedTypeField(field)) return false;
     const label = field.label;
-    const inFamily = GEOPOTENTIAL_HEIGHT.test(label) || SNOWFALL.test(label) || PRECIPITATION.test(label)
+    const inFamily = GEOPOTENTIAL_HEIGHT.test(label) || SNOWFALL.test(label) || SNOW_COVER.test(label) || PRECIPITATION.test(label)
         || (field.quantity === 'speed' && WIND.test(label));
     return inFamily && !/probability/i.test(label) && !(colormap?.segments?.length);
 }

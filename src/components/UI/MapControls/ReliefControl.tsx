@@ -8,14 +8,14 @@ import styles from './ReliefControl.module.css';
 
 interface Props {
     view: ReliefView;
-    /** The field on screen can stand as heights: only geopotential height, snowfall, 1-h precipitation, precipitation rate and wind can. */
+    /** The field on screen can stand as heights: only geopotential height, snowfall, snow depth, snow water equivalent, snow cover, 1-h precipitation, precipitation rate and wind can. */
     supported: boolean;
     onChange: (patch: Partial<ReliefView>) => void;
     /** `bar`: one line in a header row. `row`: a labelled row in a window or sheet. */
     layout?: 'bar' | 'row';
 }
 
-const UNSUPPORTED = '3D shows geopotential height, snowfall, 1-h precipitation, precipitation rate and wind';
+const UNSUPPORTED = '3D shows geopotential height, snowfall, snow depth, snow water equivalent, snow cover, 1-h precipitation, precipitation rate and wind';
 
 /**
  * Switches a model field between the bird's-eye map (2D) and the 3D height view, where the field stands as a surface

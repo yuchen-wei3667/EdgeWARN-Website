@@ -9,10 +9,10 @@ import {
 import { MODEL_RELIEF_UNIFORMS, modelReliefFragmentShader, modelReliefVertexShader } from '../../src/components/Map/maplibre/modelsShader.ts';
 
 test('only geopotential height, snowfall, 1-h precipitation, precipitation rate and wind stand as heights', () => {
-    for (const id of ['HRRR_HGT_500MB', 'HRRR_WIND_10M', 'HRRR_WIND_500MB', 'HRRR_ASNOW_TOTAL', 'HRRR_SNOWFALL_WE_1H', 'HRRR_APCP_1H', 'HRRR_PRATE']) {
+    for (const id of ['HRRR_HGT_500MB', 'HRRR_WIND_10M', 'HRRR_WIND_500MB', 'HRRR_ASNOW_TOTAL', 'HRRR_SNOWFALL_WE_1H', 'HRRR_SNOD', 'HRRR_WEASD', 'RRFS_SNOWC', 'HRRR_APCP_1H', 'HRRR_PRATE']) {
         assert.equal(supportsRelief(getModelField(id)), true, id);
     }
-    for (const id of ['HRRR_TMP_2M', 'HRRR_REFC', 'HRRR_SNOD', 'HRRR_PWAT', 'APCP_TOTAL', 'HRRR_SHEAR_06KM', 'HRRR_FRZLVL', 'REFS_PROB_ASNOW25', 'REFS_PROB_WIND10M31']) {
+    for (const id of ['HRRR_TMP_2M', 'HRRR_REFC', 'HRRR_PWAT', 'APCP_TOTAL', 'HRRR_SHEAR_06KM', 'HRRR_FRZLVL', 'REFS_PROB_ASNOW25', 'REFS_PROB_WIND10M31']) {
         assert.equal(supportsRelief(getModelField(id)), false, id);
     }
     assert.equal(supportsRelief(getModelField('HRRR_PTYPE')), false);
