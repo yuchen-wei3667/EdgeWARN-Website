@@ -5,7 +5,7 @@ import type { OpenedSource } from '@edgewarn/web-utils/mrms';
 import type { DecodeRequest, ExtendRequest, MrmsRequest, MrmsResponse, WindowRequest, WireGridInfo } from './protocol.ts';
 import { fusePrecipTypeTile, PRECIP_TYPE_PACKING } from './precipType.ts';
 import { TileSink } from './tiling/TileSink.ts';
-import type { EncodedTile } from './tiling/types.ts';
+import { dropBlankTexels, type EncodedTile } from './tiling/types.ts';
 import type { VolumeGrid } from '@edgewarn/web-utils/mrms';
 import { WindowSink } from './volume/WindowSink.ts';
 import { isRetryableFetchError } from '../helpers/http.ts';
@@ -88,7 +88,7 @@ export class MrmsJobRunner {
             onTile: (decoded) => { if (fused && !flag) held.push(decoded); else post(decoded); },
         });
         const post = (decoded: EncodedTile): void => {
-            const tile = fused ? fusePrecipTypeTile(decoded, sink.currentGrid, flag?.tiles.get(tileId(decoded.key)), flag?.grid ?? null) : decoded;
+            const tile = dropBlankTexels(fused ? fusePrecipTypeTile(decoded, sink.currentGrid, flag?.tiles.get(tileId(decoded.key)), flag?.grid ?? null) : decoded);
             const grid = fused ? { ...toWire(sink.currentGrid), ...PRECIP_TYPE_PACKING, nbits: 16 } : toWire(sink.currentGrid);
             this.deps.post({
                 type: 'tile', jobId: request.jobId, key: tile.key, grid,

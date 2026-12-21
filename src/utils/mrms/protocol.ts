@@ -47,7 +47,7 @@ export interface TileMessage {
     jobId: number;
     key: TileKey;
     grid: WireGridInfo;
-    /** Includes the 1-texel halo on each side. */
+    /** Includes the 1-texel halo on each side. 1 x 1 for a tile with nothing to draw (`isBlankTile`). */
     width: number;
     height: number;
     codeBits: 8 | 16 | 32;

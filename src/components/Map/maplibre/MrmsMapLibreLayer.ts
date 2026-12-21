@@ -17,6 +17,7 @@ import { tileUniforms, valueOfCode } from '../layers/mrms/mrmsVisibility';
 import { MRMS_VERTEX_SHADER, mrmsFragmentShader } from './mrmsShader';
 import { linkGlProgram } from './glProgram';
 import { ringTiles } from '@/utils/helpers/tiles';
+import { isBlankTile } from '@/utils/mrms/tiling/types';
 import { MapLayerEvents } from '../layers/tiles/layerEvents';
 
 interface MrmsRawSample {
@@ -176,7 +177,7 @@ export class MrmsMapLibreLayer implements CustomLayerInterface {
 
         this.draws.forEach((draw, index) => {
             const record = this.store.get(this.product.id, this.shownTimestamp, draw.tile);
-            if (!record) return;
+            if (!record || isBlankTile(record.tile)) return;
             const u = tileUniforms(this.product, record.tile.grid, record.tile.base);
             const span = 2 ** draw.tile.level;
             gl.bindTexture(gl.TEXTURE_2D, record.texture);
@@ -297,6 +298,7 @@ export class MrmsMapLibreLayer implements CustomLayerInterface {
             if (!tile?.data) continue;
             const { i, j, inside } = tileTexelAt(key, g, lon, latlng.lat);
             if (!inside) continue;
+            if (isBlankTile(tile)) return null;
             const index = (j + 1) * tile.width + (i + 1);
             const codes = tile.codeBits === 8 ? new Uint8Array(tile.data) : tile.codeBits === 16 ? new Uint16Array(tile.data) : new Uint32Array(tile.data);
             const value = valueOfCode(codes[index], tile.grid, tile.base, this.product.displayScale);

@@ -110,3 +110,18 @@ test('when one file fails, the job reports that once and stops reading the other
     assert.deepEqual(posted.map((m) => m.type), ['error']);
     assert.equal(runner.activeJobs, 0);
 });
+
+test('a tile with nothing to draw is sent as one no-coverage texel, fused or not', async () => {
+    // Packed over a reference of -999: -20 dBZ under the first pixel, no coverage elsewhere.
+    const calm = buildPngGrib({ values: grid({ 0: 9790 }), ni: NI, nj: NJ, D: 1, R: -9990 });
+    const sent = async (refl, over = {}) => {
+        const posted = [];
+        await new MrmsJobRunner({ post: (m) => posted.push(m), open: serve({ refl, flag: FLAG }), now: () => 0 }).handle({ ...FUSED, ...over });
+        return posted.find((m) => m.type === 'tile');
+    };
+    const blank = await sent(calm);
+    assert.deepEqual([blank.width, blank.height, blank.codeBits, [...new Uint8Array(blank.data)]], [1, 1, 8, [0]]);
+    assert.equal((await sent(REFL)).width, W, 'one echo is enough to keep the tile whole');
+    const outside = await sent(REFL, { precipFlagUrls: undefined, tiles: [{ level: 0, tx: 5, ty: 5 }] });
+    assert.equal(outside.width, 1, 'outside the grid');
+});
