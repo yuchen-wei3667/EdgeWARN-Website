@@ -19,6 +19,7 @@ import { goesSectorStore } from '../layers/goes/goesSectorStore';
 import type { LonLat } from '@edgewarn/web-utils/goes';
 import { getGoesBudgets } from '@/config/goes';
 import { resolveProductColormap } from '../utils/colormapResolution';
+import { isStyleReady } from './geojsonUtils';
 import { getBeforeId, LAYER_SLOT } from './layerOrder';
 import type { LatLng } from './engine';
 import { isPhoneClass, readDeviceEnv } from '@/utils/helpers/device';
@@ -106,14 +107,6 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
                 for (const [product, layer] of layersRef.current) removeLayer(product, layer);
                 return;
             }
-            if (!map.isStyleLoaded()) {
-                // Custom layers can't be added before the style finishes loading. This is also false
-                // for a moment while any source updates (alerts swapping data), long after 'load'
-                // fired, so retry on the next frame rather than leave the layers on the old frame.
-                window.cancelAnimationFrame(retry);
-                retry = window.requestAnimationFrame(sync);
-                return;
-            }
             const desired = new Set<string>();
             const ordered: string[] = [];
             for (const [product, state] of Object.entries(activeLayers)) {
@@ -135,6 +128,9 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
                 ordered.push(product);
                 let layer = layersRef.current.get(product);
                 if (!layer) {
+                    // A layer can be added once the style is parsed (`style.load`). `isStyleLoaded()` also waits for every
+                    // basemap tile, glyph and sprite, which held the first radar request behind the whole basemap.
+                    if (!isStyleReady(map)) continue;
                     const onFirstContent = () => {
                         if (!readyRef.current.has(product)) {
                             readyRef.current.add(product);
@@ -262,7 +258,6 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
             if (changed) publishShown();
         };
 
-        let retry = 0;
         const handleZoom = () => sync();
         const handleStyle = () => {
             // A style replacement drops custom layers from the map. Forget
@@ -289,11 +284,12 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
 
         sync();
         map.on('zoom', handleZoom);
+        map.on('style.load', handleStyle);
         const stopStyleRecovery = subscribeStyleRecovery(map, handleStyle);
         map.on('load', handleLoad);
         return () => {
-            window.cancelAnimationFrame(retry);
             map.off('zoom', handleZoom);
+            map.off('style.load', handleStyle);
             stopStyleRecovery();
             map.off('load', handleLoad);
         };
