@@ -20,7 +20,7 @@ import { MRMS_PRODUCTS } from '@edgewarn/web-utils/mrms';
 import { parseTimestampUTC } from '@edgewarn/web-utils/time';
 import { fillTimelineGaps } from '@/utils/helpers/timelineGaps';
 import { archiveTimestamps, type ArchiveSpan } from '../archive/archiveModel';
-import { DEFAULT_LIVE_CLOCK, fetchLiveClockFrames, liveClockKey, refreshLiveClockFrames, type LiveClock } from './liveClock';
+import { DEFAULT_LIVE_CLOCK, fetchLiveClockFrames, liveClockKey, refreshLiveClockFrames, warmLiveClock, type LiveClock } from './liveClock';
 import { nearestIndexByTime } from '../ui/timeline/timelineModel';
 import { CORE_AVAILABILITY_TEXT, probeCoreAvailability, withTimeout, type CoreAvailability } from '@/utils/api/coreStatus';
 
@@ -233,11 +233,13 @@ export function useMapConnection(): UseMapConnectionReturn {
     /**
      * Run the map on the latest scans of the product it shows: Core could not give it frames. The layers, colormaps
      * and picker need nothing from Core; storm cells, StormProb and Core's alert feed stay off until it connects.
+     * Why Core is missing is only said, so the map does not wait for the health check that finds out.
      */
-    const runWithoutCore = useCallback(async (availability: CoreAvailability) => {
+    const runWithoutCore = useCallback(async (reason: CoreAvailability | Promise<CoreAvailability>) => {
         apiRef.current = null;
         liveSourceRef.current = null;
-        setCoreAvailability(availability);
+        const availability = Promise.resolve(reason);
+        void availability.then((known) => { if (liveSourceRef.current !== 'core') setCoreAvailability(known); });
         setIsConnected(false);
         setLiveLoading('noaa');
         try {
@@ -256,8 +258,8 @@ export function useMapConnection(): UseMapConnectionReturn {
         } catch (e) {
             console.warn('NOAA scans are unavailable without EdgeWARN Core', e);
             liveFramesRef.current = [];
-            const reason = liveClockRef.current.kind === 'goes' ? GOES_UNAVAILABLE_REASON : MRMS_UNAVAILABLE_REASON;
-            setError(`${CORE_AVAILABILITY_TEXT[availability]}, and ${reason}.`);
+            const unavailable = liveClockRef.current.kind === 'goes' ? GOES_UNAVAILABLE_REASON : MRMS_UNAVAILABLE_REASON;
+            setError(`${CORE_AVAILABILITY_TEXT[await availability]}, and ${unavailable}.`);
             setConnectionStatus('offline');
         } finally {
             setLiveLoading(null);
@@ -282,6 +284,10 @@ export function useMapConnection(): UseMapConnectionReturn {
         if (!archiveRef.current) setDegradedReasons([]);
         setConnectionStatus('connecting');
         setLiveLoading('core');
+        // The map needs these whether Core answers or not, so they load while it is asked. Whoever needs them next
+        // (`loadCatalog`, the frame list, the layers) shares these requests.
+        void loadBundledColormaps().catch(() => {});
+        if (routeRunsWithoutCore(pathname)) warmLiveClock(liveClockRef.current);
 
         try {
             // Protocol validation
@@ -387,8 +393,7 @@ export function useMapConnection(): UseMapConnectionReturn {
             setIsConnected(false);
             // With the network down, NOAA is out of reach too; the offline listener below takes it from here.
             if (routeRunsWithoutCore(pathname) && navigator.onLine !== false) {
-                setLiveLoading('core');
-                await runWithoutCore(await probeCoreAvailability(finalApiUrl));
+                await runWithoutCore(probeCoreAvailability(finalApiUrl));
             } else {
                 liveSourceRef.current = null;
                 setError(message);
