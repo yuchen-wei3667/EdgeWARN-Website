@@ -14,7 +14,7 @@ import { niceStep } from '../layers/panelLayers';
  * are pure so the hover readout and the tests use the same mapping as the picture.
  */
 
-interface PlotArea { x0: number; x1: number; y0: number; y1: number }
+export interface PlotArea { x0: number; x1: number; y0: number; y1: number }
 /** The part of the section on screen: distances at the left and right, pressures at the bottom and top. */
 export interface SectionView { km0: number; km1: number; p0: number; p1: number }
 
@@ -22,8 +22,6 @@ export function plotArea(width: number, height: number): PlotArea {
     const m = PLOT.margin;
     return { x0: m.left, x1: Math.max(m.left + 1, width - m.right), y0: m.top, y1: Math.max(m.top + 1, height - m.bottom) };
 }
-
-export const fullView = (grid: SectionGrid): SectionView => ({ km0: 0, km1: grid.km[grid.km.length - 1] || 1, p0: grid.levels[0], p1: grid.levels[grid.levels.length - 1] });
 
 /** Screen y of a pressure (log scale, highest pressure at the bottom). */
 export function yOfPressure(p: number, view: SectionView, area: PlotArea): number {
@@ -147,7 +145,7 @@ export function pressureTicks(view: SectionView, area: PlotArea): { p: number; y
     const every = (step: number) => Array.from({ length: Math.floor(view.p0 / step) }, (_, k) => (k + 1) * step);
     for (const tier of [...PLOT.pressureTicks, every(50), every(25), every(10)]) {
         for (const p of tier) {
-            if (p > view.p0 || p < view.p1) continue;
+            if (p > view.p0 + 1e-6 || p < view.p1 - 1e-6) continue;
             const y = yOfPressure(p, view, area);
             if (placed.every((tick) => Math.abs(tick.y - y) >= PLOT.pressureLabelGap)) placed.push({ p, y });
         }
@@ -155,14 +153,19 @@ export function pressureTicks(view: SectionView, area: PlotArea): { p: number; y
     return placed.sort((a, b) => b.p - a.p);
 }
 
-/** Round distances in the display unit, clear of the A and B badges at the plot's corners. */
-export function distanceTicks(view: SectionView, area: PlotArea, perKm: number): { value: number; x: number }[] {
+/** Which ends of the line the view reaches. */
+const endsIn = (view: SectionView, totalKm: number) => ({ a: view.km0 <= 1e-6, b: view.km1 >= totalKm - 1e-6 });
+
+/** Round distances in the display unit, clear of the A and B badges where the view shows them. */
+export function distanceTicks(view: SectionView, area: PlotArea, perKm: number, totalKm: number): { value: number; x: number }[] {
+    const ends = endsIn(view, totalKm);
+    const left = ends.a ? PLOT.end.clearance : 0, right = ends.b ? PLOT.end.clearance : 0;
     const from = view.km0 * perKm, to = view.km1 * perKm;
     const step = niceStep(((to - from) * PLOT.distanceLabelGap) / (area.x1 - area.x0));
     const ticks: { value: number; x: number }[] = [];
     for (let k = Math.ceil(from / step); k * step <= to; k++) {
         const x = xOfKm((k * step) / perKm, view, area);
-        if (x - area.x0 >= PLOT.end.clearance && area.x1 - x >= PLOT.end.clearance) ticks.push({ value: Number((k * step).toPrecision(6)), x });
+        if (x - area.x0 >= left && area.x1 - x >= right) ticks.push({ value: Number((k * step).toPrecision(6)), x });
     }
     return ticks;
 }
@@ -383,7 +386,7 @@ function drawGround(ctx: CanvasRenderingContext2D, grid: SectionGrid, view: Sect
     ctx.stroke();
 }
 
-function drawAxes(ctx: CanvasRenderingContext2D, view: SectionView, area: PlotArea, distance: DrawOptions['distance']): void {
+function drawAxes(ctx: CanvasRenderingContext2D, view: SectionView, area: PlotArea, distance: DrawOptions['distance'], totalKm: number): void {
     const text = (label: string, x: number, y: number, align: CanvasTextAlign, color: string = PLOT.text) => {
         ctx.textAlign = align;
         ctx.fillStyle = color;
@@ -402,7 +405,7 @@ function drawAxes(ctx: CanvasRenderingContext2D, view: SectionView, area: PlotAr
     }
     text('hPa', area.x0 - 8, area.y0 / 2 - 2, 'right', PLOT.unit);
     const labelY = area.y1 + PLOT.margin.bottom / 2 + 1;
-    const ticks = distanceTicks(view, area, distance.perKm);
+    const ticks = distanceTicks(view, area, distance.perKm, totalKm);
     ticks.forEach(({ value, x }, k) => {
         ctx.fillStyle = PLOT.tick;
         ctx.fillRect(Math.round(x), area.y1, 1, PLOT.tickLength);
@@ -410,12 +413,14 @@ function drawAxes(ctx: CanvasRenderingContext2D, view: SectionView, area: PlotAr
     });
 }
 
-/** The line's ends under the plot's corners, as the map letters them. */
-function drawEnds(ctx: CanvasRenderingContext2D, area: PlotArea): void {
+/** The line's ends under the plot's corners, as the map letters them, while the view reaches them. */
+function drawEnds(ctx: CanvasRenderingContext2D, view: SectionView, area: PlotArea, totalKm: number): void {
+    const ends = endsIn(view, totalKm);
     ctx.font = PLOT.end.font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const [letter, x] of [['A', area.x0], ['B', area.x1]] as const) {
+    for (const [letter, x, isShown] of [['A', area.x0, ends.a], ['B', area.x1, ends.b]] as const) {
+        if (!isShown) continue;
         const y = area.y1 + PLOT.margin.bottom / 2 + 1;
         ctx.beginPath();
         ctx.arc(x, y, PLOT.end.radius, 0, Math.PI * 2);
@@ -480,12 +485,14 @@ export function drawSection(ctx: CanvasRenderingContext2D, section: PreparedSect
     ctx.rect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
     ctx.clip();
     drawLines(ctx, section, view, area);
+    drawGround(ctx, section.grid, view, area);
+    // Over the ground: a glyph just above it reaches below its point, and half a barb misreads.
     if (section.overlay === 'barbs') drawBarbs(ctx, section.grid, view, area);
     if (section.overlay === 'arrows') drawArrows(ctx, section, view, area);
-    drawGround(ctx, section.grid, view, area);
     ctx.restore();
 
-    drawAxes(ctx, view, area, distance);
-    drawEnds(ctx, area);
+    const totalKm = section.grid.km[section.grid.km.length - 1];
+    drawAxes(ctx, view, area, distance, totalKm);
+    drawEnds(ctx, view, area, totalKm);
     drawColorBar(ctx, section.scale, area);
 }

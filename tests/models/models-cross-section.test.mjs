@@ -6,8 +6,9 @@ import {
 } from '../../src/utils/models/crossSection.ts';
 import { bandPosition, SECTION_FIELDS, sectionField } from '../../src/utils/models/sectionFields.ts';
 import {
-    barLabels, distanceTicks, drawSection, formatDisplay, formatReading, fullView, plotArea, prepareSection, pressureOfY, pressureTicks, rowOfPressure, sampleOfX, smoothAlong, valueAt, yOfPressure,
+    barLabels, distanceTicks, drawSection, formatDisplay, formatReading, plotArea, prepareSection, pressureOfY, pressureTicks, rowOfPressure, sampleOfX, smoothAlong, valueAt, yOfPressure,
 } from '../../src/components/ModelViewer/crossSection/sectionDraw.ts';
+import { FULL_WINDOW, isClosest, isFull, MAX_ZOOM, panBy, viewOf, wheelFactor, zoneAt, zoomAbout } from '../../src/components/ModelViewer/crossSection/sectionZoom.ts';
 import { sampleAlong } from '../../src/utils/models/om/pointRunner.ts';
 
 /**
@@ -200,15 +201,16 @@ test('sampleAlong reads only the chunks the line touches and interpolates biline
 });
 
 const LEVELS = [1000, 850, 500, 100];
+const fullView = (grid) => viewOf(FULL_WINDOW, grid);
 const rising = (n, levels, at) => Float32Array.from({ length: n * levels.length }, (_, i) => at(Math.floor(i / n), i % n));
 const PLAIN = { unit: 'u', decimals: 0, toDisplay: (v) => v, edges: [3, 6, 9, 12], colors: ['#000001', '#000002', '#000003', '#000004', '#000005'], isLined: true, isMajor: (edge) => edge % 6 === 0, isSmoothed: false };
 
 test('plot geometry maps pressure on a log scale and samples by distance, over the whole section or a part of it', () => {
     const grid = { levels: LEVELS, km: [0, 50, 100], values: rising(3, LEVELS, (r, k) => r * 3 + k + 1), wind: null, surfaceP: null };
     const area = plotArea(600, 300), full = fullView(grid);
-    assert.deepEqual(full, { km0: 0, km1: 100, p0: 1000, p1: 100 });
+    assert.deepEqual([full.km0, full.km1, full.p0, Math.round(full.p1 * 1e6) / 1e6], [0, 100, 1000, 100]);
     assert.equal(yOfPressure(1000, full, area), area.y1);
-    assert.equal(yOfPressure(100, full, area), area.y0);
+    assert.ok(Math.abs(yOfPressure(100, full, area) - area.y0) < 1e-6);
     assert.ok(Math.abs(yOfPressure(316.2, full, area) - (area.y0 + area.y1) / 2) < 0.1, 'half way up a log axis from 1000 to 100 hPa is about 316 hPa');
     assert.ok(Math.abs(pressureOfY(yOfPressure(700, full, area), full, area) - 700) < 1e-6);
     assert.equal(rowOfPressure(1000, grid.levels), 0);
@@ -233,10 +235,47 @@ test('axis labels are standard levels and round distances that never collide, fi
     const near = pressureTicks({ ...full, p1: 750 }, area).map((tick) => tick.p);
     assert.ok(near.includes(950) && near.includes(900) && near.includes(800), near.join());
 
-    const miles = distanceTicks(full, area, 0.621371);
+    const miles = distanceTicks(full, area, 0.621371, 924);
     assert.deepEqual(miles.map((tick) => tick.value), [100, 200, 300, 400, 500]);
     assert.ok(miles.every((tick) => tick.x - area.x0 >= 40 && area.x1 - tick.x >= 40), 'clear of the A and B badges');
-    assert.deepEqual(distanceTicks({ ...full, km0: 400, km1: 460 }, area, 1).map((tick) => tick.value), [410, 420, 430, 440, 450]);
+    // Away from the ends there are no badges to keep clear of.
+    assert.deepEqual(distanceTicks({ ...full, km0: 400, km1: 460 }, area, 1, 924).map((tick) => tick.value), [400, 410, 420, 430, 440, 450, 460]);
+});
+
+test('zooming keeps the point under the pointer still, stops at both limits and never leaves the section', () => {
+    const at = (w, ax, ay) => [w.x0 + ax * (w.x1 - w.x0), w.y0 + ay * (w.y1 - w.y0)];
+    const close = (a, b) => a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 1e-9, `${a} against ${b}`));
+    let w = FULL_WINDOW;
+    for (let k = 0; k < 3; k++) {
+        const held = at(w, 0.7, 0.2);
+        w = zoomAbout(w, 1.5, 1.5, 0.7, 0.2);
+        close(at(w, 0.7, 0.2), held);
+    }
+    for (let k = 0; k < 20; k++) w = zoomAbout(w, 2, 2, 0.5, 0);
+    assert.ok(isClosest(w) && Math.abs(w.x1 - w.x0 - 1 / MAX_ZOOM) < 1e-9);
+    for (let k = 0; k < 20; k++) w = zoomAbout(w, 0.5, 0.5, 0.1, 0.9);
+    assert.ok(isFull(w));
+    close([w.x0, w.x1, w.y0, w.y1], [0, 1, 0, 1]);
+
+    const height = zoomAbout(FULL_WINDOW, 1, 4, 0.5, 0);
+    assert.deepEqual(height, { x0: 0, x1: 1, y0: 0, y1: 0.25 });
+    assert.ok(!isFull(height) && !isClosest(height));
+    // Dragging past an edge stops there with the zoom unchanged.
+    assert.deepEqual(panBy(height, -3, -3), height);
+    const up = panBy(height, 0, 9);
+    assert.deepEqual([up.y0, up.y1], [0.75, 1]);
+
+    const view = viewOf(zoomAbout(FULL_WINDOW, 8, 8, 0.5, 0), { levels: [1000, 100], km: [0, 800] });
+    assert.ok(view.p0 === 1000 && Math.abs(view.p1 - 750) < 1, 'closest at the ground is about 1000 to 750 hPa');
+});
+
+test('a wheel notch, a line-stepping wheel and a trackpad pinch zoom at a sane rate, and the axis labels are their own zones', () => {
+    assert.ok(Math.abs(wheelFactor({ deltaY: -100, deltaMode: 0, ctrlKey: false }, 235) - 1.22) < 0.01);
+    assert.ok(Math.abs(wheelFactor({ deltaY: 3, deltaMode: 1, ctrlKey: false }, 235) - Math.exp(-0.096)) < 1e-9);
+    assert.ok(wheelFactor({ deltaY: -5, deltaMode: 0, ctrlKey: true }, 235) > 1.05);
+    assert.equal(wheelFactor({ deltaY: -9000, deltaMode: 0, ctrlKey: false }, 235), Math.exp(0.4));
+    const area = plotArea(970, 280);
+    assert.deepEqual([[400, 100], [10, 100], [400, 270], [10, 270], [960, 100]].map(([x, y]) => zoneAt(x, y, area)), ['plot', 'pressure', 'distance', null, null]);
 });
 
 test('the colour bar labels freezing and the lines the plot labels before other edges', () => {
@@ -292,6 +331,16 @@ test('every pixel of the field has the colour of the band its value is in', () =
             }
         }
     }
+});
+
+test('the end badges show only while the view reaches the ends', () => {
+    const grid = { levels: LEVELS, km: [0, 75, 150, 225, 300], values: rising(5, LEVELS, (r) => r), wind: null, surfaceP: null };
+    const badges = (x0, x1) => {
+        const { ctx, calls } = recorder({ width: 800, height: 300 });
+        drawSection(ctx, prepareSection(grid, PLAIN), { width: 800, height: 300, dpr: 1, view: viewOf({ x0, x1, y0: 0, y1: 1 }, grid), distance: { unit: 'km', perKm: 1 } });
+        return calls.filter((call) => call[0] === 'fillText' && /^[AB]$/.test(call[1])).map((call) => call[1]).join('');
+    };
+    assert.deepEqual([badges(0, 1), badges(0, 0.5), badges(0.5, 1), badges(0.2, 0.6)], ['AB', 'A', 'B', '']);
 });
 
 test('a wind section carries barbs above the ground only, from the right side, with its lines thin and unlabelled', (t) => {

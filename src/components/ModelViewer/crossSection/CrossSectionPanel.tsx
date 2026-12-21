@@ -2,17 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, Minus, Plus, RotateCcw, X } from 'lucide-react';
 import { rootFontSizePx } from '@/utils/helpers/dom';
 import { compassPoint } from '@/utils/helpers/geo';
 import { clampToRange } from '@/utils/helpers/math';
 import { windFromComponents, type WindSpeedUnit } from '@edgewarn/web-utils/met';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { getSettings } from '@/hooks/useSettings';
 import { convertMeters, formatDistanceMeters, formatHeightFeet } from '@/utils/units/displayUnits';
 import { standardHeight, type SectionLine } from '@/utils/models/crossSection';
 import { SECTION_FIELDS, sectionField, type SectionField, type SectionFieldId } from '@/utils/models/sectionFields';
-import { belowGround, drawSection, formatReading, fullView, plotArea, prepareSection, pressureOfY, rowOfPressure, sampleOfX, valueAt, type PreparedSection, type SectionView } from './sectionDraw';
+import { belowGround, drawSection, formatReading, plotArea, prepareSection, pressureOfY, rowOfPressure, sampleOfX, valueAt, type PreparedSection, type SectionView } from './sectionDraw';
+import { isClosest, isFull, viewOf } from './sectionZoom';
 import { useCrossSection, type SectionLoadStep } from './useCrossSection';
+import { useSectionZoom } from './useSectionZoom';
 import styles from '../ModelViewer.module.css';
 
 /** The strip's shortest height, and the map height it always leaves above it, in rem. */
@@ -25,6 +28,11 @@ const FIT_PADDING_REM = 3;
 /** The readout sits below the crosshair rather than above it within this much of the plot's top, in rem. */
 const READOUT_CLEARANCE_REM = 3.5;
 const FEET_PER_METER = 3.280839895;
+/** The view is read out this long after it stops changing, ms. */
+const ANNOUNCE_AFTER_MS = 500;
+/** Set once the plot has been zoomed or moved, so the hint that says how is not needed again. */
+const ZOOM_USED_KEY = 'ew-section-zoom-used';
+const readZoomUsed = (): boolean => { try { return localStorage.getItem(ZOOM_USED_KEY) !== null; } catch { return false; } };
 
 interface Props {
     map: MapLibreMap | null;
@@ -93,7 +101,26 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
     const scale = useMemo(() => field.scale({ tempUnit, windSpeedUnit }), [field, tempUnit, windSpeedUnit]);
     const grid = state.kind === 'ready' || state.kind === 'loading' ? state.grid : null;
     const section = useMemo(() => grid && prepareSection(grid, scale, field.overlay), [grid, scale, field]);
-    const view = useMemo(() => grid && fullView(grid), [grid]);
+    const [isZoomKnown, setZoomKnown] = useState(readZoomUsed);
+    const onZoomUsed = useCallback(() => {
+        setZoomKnown(true);
+        try { localStorage.setItem(ZOOM_USED_KEY, '1'); } catch { /* storage unavailable */ }
+    }, []);
+    const zoom = useSectionZoom({ canvasRef, size, enabled: grid !== null, onUsed: onZoomUsed });
+    const view = useMemo(() => grid && viewOf(zoom.view, grid), [grid, zoom.view]);
+    // The view stays through hours and fields; another line or model is another section.
+    const clearZoom = zoom.clear;
+    useEffect(() => clearZoom(), [clearZoom, line, model]);
+    const isCoarse = useMediaQuery('(pointer: coarse)');
+    const [isKeyed, setKeyed] = useState(false);
+    const [announcement, setAnnouncement] = useState('');
+    const isWhole = isFull(zoom.view), isNearest = isClosest(zoom.view);
+    const span = view && !isWhole ? `Showing ${Math.round(view.p0)} to ${Math.round(view.p1)} hPa, ${formatKm(view.km0)} to ${formatKm(view.km1)} from A` : 'Showing the full section';
+    useEffect(() => {
+        if (!isZoomKnown) return;
+        const timer = setTimeout(() => setAnnouncement(span), ANNOUNCE_AFTER_MS);
+        return () => clearTimeout(timer);
+    }, [span, isZoomKnown]);
     const { distanceUnit } = getSettings();
     const sectionRef = useRef<HTMLElement>(null);
     const [height, setHeight] = useState<number | null>(null);
@@ -176,6 +203,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
 
     const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
         if (!size) return;
+        zoom.onPointerMove(event);
         const rect = event.currentTarget.getBoundingClientRect();
         const x = event.clientX - rect.left, y = event.clientY - rect.top;
         const area = plotArea(size.width, size.height);
@@ -187,6 +215,13 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
     const total = grid ? formatKm(grid.km[grid.km.length - 1]) : null;
     const status = state.kind === 'loading' ? loadingText(state.model, field, state.step)
         : state.kind === 'error' || state.kind === 'unsupported' ? state.message : '';
+    const hint = !grid || status ? '' : zoom.zone === 'pressure' ? 'Scroll here to zoom height only' : zoom.zone === 'distance' ? 'Scroll here to zoom distance only'
+        : isKeyed ? '+ and - zoom, arrows move, 0 resets' : isZoomKnown ? '' : isCoarse ? 'Pinch to zoom, drag to move' : 'Scroll to zoom, drag to move';
+    const zoomButtons = [
+        { label: 'Zoom out', keys: '-', icon: <Minus aria-hidden="true" />, isOff: isWhole, onClick: zoom.zoomOut },
+        { label: 'Zoom in', keys: '+', icon: <Plus aria-hidden="true" />, isOff: isNearest, onClick: zoom.zoomIn },
+        { label: 'Reset view', keys: '0', icon: <RotateCcw aria-hidden="true" />, isOff: isWhole, onClick: zoom.reset },
+    ];
 
     return (
         <section ref={sectionRef} className={styles.section} aria-label="Cross section" onAnimationEnd={showLine}
@@ -208,10 +243,21 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
                 </span>
                 {field.overlay && <p className={styles.sectionKey}>{OVERLAY_KEYS[field.overlay]}</p>}
                 <p className={styles.sectionStatus} data-kind={state.kind} role="status">{status}</p>
+                {hint && <p className={styles.sectionHint}>{hint}</p>}
+                <p className="sr-only" role="status">{announcement}</p>
+                <div className={styles.sectionZoom} role="group" aria-label="Zoom">
+                    {/* Off, not disabled: a disabled button drops the focus of whoever just pressed it to its limit. */}
+                    {zoomButtons.map(({ label, keys, icon, isOff, onClick }) => (
+                        <button key={label} type="button" className={styles.close} aria-label={label} title={`${label} (${keys})`} aria-disabled={isOff || !grid}
+                            onClick={() => { if (!isOff && grid) onClick(); }}>{icon}</button>
+                    ))}
+                </div>
                 <button type="button" className={styles.close} aria-label="Close cross section" onClick={onClose}><X aria-hidden="true" /></button>
             </div>
-            <div ref={plotRef} className={styles.sectionPlot} data-loading={state.kind === 'loading'}>
-                <canvas ref={canvasRef} className={styles.sectionCanvas} onPointerMove={onPointerMove} onPointerLeave={() => setCursor(null)} role="img"
+            <div ref={plotRef} className={styles.sectionPlot} data-loading={state.kind === 'loading'} role="group" aria-label="Cross section plot" tabIndex={0}
+                onKeyDown={zoom.onKeyDown} onFocus={(event) => setKeyed(event.currentTarget.matches(':focus-visible'))} onBlur={() => setKeyed(false)}>
+                <canvas ref={canvasRef} className={styles.sectionCanvas} data-zone={zoom.zone} data-dragging={zoom.isDragging} {...zoom.canvasHandlers}
+                    onPointerMove={onPointerMove} onPointerLeave={() => { setCursor(null); zoom.onPointerLeave(); }} role="img"
                     aria-label={`${field.label} cross section${total ? `, ${total} from A to B` : ''}`} />
                 {reading && cursor && area && (
                     <div className={styles.sectionCross} style={{

@@ -1038,7 +1038,8 @@
 .sectionGrip:focus-visible { outline: none; }
 .sectionGrip:focus-visible::before { background: var(--mv-accent); }
 .sectionHead { display: flex; align-items: center; gap: var(--mv-space-3); padding: var(--mv-space-1) var(--mv-space-1) 0 var(--mv-space-3); }
-.sectionTitle { margin: 0; font-size: var(--mv-text-sm); font-weight: var(--mv-weight-strong); white-space: nowrap; }
+/* In a narrow strip the notes give way first, then the title; the field menu and the buttons always fit. */
+.sectionTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: var(--mv-text-sm); font-weight: var(--mv-weight-strong); white-space: nowrap; }
 .sectionEnds { margin-left: var(--mv-space-1); font-weight: var(--mv-weight-medium); color: var(--mv-faint); }
 .sectionPicker { position: relative; display: flex; flex: none; }
 .sectionSelect { appearance: none; min-height: var(--mv-section-select-height); padding: 0 var(--mv-section-select-pad) 0 var(--mv-space-3); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); color: var(--mv-text); font: inherit; font-size: var(--mv-text-sm); font-weight: var(--mv-weight-medium); cursor: pointer; transition: border-color var(--mv-fast); }
@@ -1048,17 +1049,30 @@
 .sectionChevron { position: absolute; top: var(--mv-center); right: var(--mv-space-2); width: var(--mv-section-chevron); height: var(--mv-section-chevron); transform: translateY(var(--mv-center-shift)); color: var(--mv-muted); pointer-events: none; }
 @media (hover: hover) and (pointer: fine) {
     .sectionSelect:hover { border-color: var(--mv-accent); }
+    .sectionZoom button:hover:not([aria-disabled='true']) { color: var(--mv-text); }
 }
 @media (pointer: coarse) {
     .sectionSelect { min-height: var(--mv-section-touch); }
+    .sectionZoom button { width: var(--mv-section-touch); height: var(--mv-section-touch); }
 }
-.sectionKey { flex: none; margin: 0; font-size: var(--mv-text-xs); color: var(--mv-faint); white-space: nowrap; }
+.sectionKey { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: var(--mv-text-xs); color: var(--mv-faint); white-space: nowrap; }
+.sectionHint { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: var(--mv-text-xs); color: var(--mv-muted); white-space: nowrap; }
+.sectionZoom, .sectionHead > .close { flex: none; }
+.sectionZoom { display: flex; }
+.sectionZoom button { transition: color var(--mv-fast), background var(--mv-fast), transform var(--mv-fast); }
+.sectionZoom button:active:not([aria-disabled='true']) { background: var(--mv-surface-2); color: var(--mv-text); transform: scale(var(--mv-loc-press)); }
+.sectionZoom button[aria-disabled='true'] { opacity: var(--mv-disabled-opacity); cursor: default; }
 .sectionStatus { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: var(--mv-text-xs); font-variant-numeric: tabular-nums; color: var(--mv-faint); }
 .sectionStatus[data-kind='loading'] { color: var(--mv-warn); }
 .sectionStatus[data-kind='error'], .sectionStatus[data-kind='unsupported'] { color: var(--mv-bad); }
 .sectionPlot { position: relative; flex: 1; min-height: 0; transition: opacity var(--mv-fast); }
+.sectionPlot:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: calc(var(--mv-focus-width) * -1); }
 .sectionPlot[data-loading='true'] { opacity: var(--mv-section-loading-opacity); }
-.sectionCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.sectionCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default; touch-action: none; }
+.sectionCanvas[data-zone='plot'] { cursor: crosshair; }
+.sectionCanvas[data-zone='pressure'] { cursor: ns-resize; }
+.sectionCanvas[data-zone='distance'] { cursor: ew-resize; }
+.sectionCanvas[data-dragging='true'] { cursor: grabbing; }
 /* The crosshair fills the plot area; its two lines and the readout follow the pointer, the readout on the side with room. */
 .sectionCross { position: absolute; left: var(--mv-plot-left); top: var(--mv-plot-top); width: var(--mv-plot-width); height: var(--mv-plot-height); pointer-events: none; }
 .sectionCross::before, .sectionCross::after { content: ''; position: absolute; background: var(--mv-section-cross); box-shadow: 0 0 0 var(--mv-hairline) var(--mv-section-cross-halo); }
@@ -1071,7 +1085,7 @@
 .sectionReadout strong { margin-right: var(--mv-space-1); font-size: var(--mv-text-sm); font-weight: var(--mv-weight-strong); color: var(--mv-text); }
 @media (prefers-reduced-motion: reduce) {
     .section { animation: none; }
-    .sectionPlot, .sectionSelect, .sectionGrip::before { transition: none; }
+    .sectionPlot, .sectionSelect, .sectionZoom button, .sectionGrip::before { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
     .sectionReadout { background: var(--mv-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
