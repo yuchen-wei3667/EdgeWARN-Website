@@ -1,5 +1,5 @@
 import { verticalOf, getModelField, inputsFor, getDataset, projectionFor } from '@edgewarn/web-utils/models';
-import type { PointSeriesDone, PointSeriesMessage, PointSeriesRequest, PointSeriesResponse } from '../../utils/models/pointSeriesProtocol.ts';
+import type { PointSectionDone, PointSectionRequest, PointSeriesDone, PointSeriesMessage, PointSeriesRequest, PointSeriesResponse } from '../../utils/models/pointSeriesProtocol.ts';
 import type { ModelFrameRef } from '../Map/layers/models/ModelTilePipeline.ts';
 import type { AnalysisPoint, PointResult } from './pointAnalysis.ts';
 
@@ -28,11 +28,20 @@ export class PointSeriesClient {
     private worker: PointSeriesWorkerLike | null = null;
     private broken = false;
     private nextId = 1;
-    private pending = new Map<number, { resolve: (done: PointSeriesDone) => void; reject: (error: Error) => void }>();
+    private pending = new Map<number, { resolve: (done: PointSeriesDone | PointSectionDone) => void; reject: (error: Error) => void }>();
     private readonly createWorker: () => PointSeriesWorkerLike;
     constructor(createWorker: () => PointSeriesWorkerLike) { this.createWorker = createWorker; }
 
     read(request: Omit<PointSeriesRequest, 'type' | 'id'>, signal: AbortSignal): Promise<PointSeriesDone> {
+        return this.send({ type: 'series', ...request }, signal) as Promise<PointSeriesDone>;
+    }
+
+    /** A vertical cross section along a line (see `utils/models/crossSection.ts`). */
+    section(request: Omit<PointSectionRequest, 'type' | 'id'>, signal: AbortSignal): Promise<PointSectionDone> {
+        return this.send({ type: 'section', ...request }, signal) as Promise<PointSectionDone>;
+    }
+
+    private send(request: Omit<PointSeriesRequest, 'id'> | Omit<PointSectionRequest, 'id'>, signal: AbortSignal): Promise<PointSeriesDone | PointSectionDone> {
         signal.throwIfAborted();
         if (this.broken) return Promise.reject(new PointSeriesFailed('The point worker did not start', false));
         const worker = this.worker ??= this.start();
@@ -46,7 +55,7 @@ export class PointSeriesClient {
             signal.addEventListener('abort', abort, { once: true });
             const settle = () => signal.removeEventListener('abort', abort);
             this.pending.set(id, { resolve: (done) => { settle(); resolve(done); }, reject: (error) => { settle(); reject(error); } });
-            worker.postMessage({ type: 'series', id, ...request });
+            worker.postMessage({ ...request, id } as PointSeriesMessage);
         });
     }
 
@@ -57,8 +66,8 @@ export class PointSeriesClient {
             const waiting = this.pending.get(message.id);
             if (!waiting) return;
             this.pending.delete(message.id);
-            if (message.type === 'series') waiting.resolve(message);
-            else waiting.reject(new PointSeriesFailed(message.message, message.missing));
+            if (message.type === 'error') waiting.reject(new PointSeriesFailed(message.message, message.missing));
+            else waiting.resolve(message);
         };
         worker.onerror = () => {
             this.broken = true;

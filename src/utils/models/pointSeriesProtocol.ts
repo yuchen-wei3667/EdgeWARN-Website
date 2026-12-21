@@ -37,8 +37,33 @@ export interface PointStaticRequest {
     i: number;
     j: number;
 }
+/**
+ * A vertical cross section at one valid time: the cells along a line, at every pressure level, out of one
+ * `data_spatial/` file. Only the 32 x 32 chunks the line crosses are read, not whole fields.
+ */
+export interface PointSectionRequest {
+    type: 'section';
+    id: number;
+    /** The provider's model name, which keys what the worker learns about its files. */
+    model: string;
+    /** The run's `data_spatial/` directory. */
+    spatialUrl: string;
+    validMs: number;
+    /** Pressure levels, hPa; a variable is named `<family>_<level>hPa`. */
+    levels: readonly number[];
+    /**
+     * One entry per quantity: sets of variable families to try in order (wind is u and v in one copy, a speed in
+     * another). The first set whose families the file has at some level is read; a level a family lacks is NaN.
+     */
+    quantities: readonly (readonly (readonly string[])[])[];
+    /** Fractional column and row of each sample along the line, rows south to north. */
+    i: readonly number[];
+    j: readonly number[];
+    /** The model's static terrain height file, read along the same line; null to skip it. */
+    terrainUrl: string | null;
+}
 export interface PointSeriesCancel { type: 'cancel'; id: number }
-export type PointSeriesMessage = PointSeriesRequest | PointStaticRequest | PointSeriesCancel;
+export type PointSeriesMessage = PointSeriesRequest | PointStaticRequest | PointSectionRequest | PointSeriesCancel;
 
 // worker -> main
 export interface PointSeriesVariable {
@@ -69,7 +94,20 @@ export interface PointSeriesError {
     /** The run or a variable is not in the copy: fall back without retrying. */
     missing: boolean;
 }
-export type PointSeriesResponse = PointSeriesDone | PointSeriesError;
+export interface PointSectionDone {
+    type: 'section';
+    id: number;
+    /** The family set chosen for each requested quantity, in order. */
+    families: string[][];
+    /** Bilinear values at each sample, keyed by variable name (`<family>_<level>hPa`); a variable the file lacks is absent. */
+    values: Record<string, Float32Array>;
+    /** Terrain height (m) at each sample, or null when none was asked for. */
+    terrain: Float32Array | null;
+    bytesFetched: number;
+    requests: number;
+    ms: number;
+}
+export type PointSeriesResponse = PointSeriesDone | PointSectionDone | PointSeriesError;
 
 // Worker -> main, for the callers that ask for them (the sounding source); the meteogram's client takes only `PointSeriesResponse`.
 export interface PointStaticDone { type: 'static'; id: number; value: number; bytesFetched: number; requests: number }

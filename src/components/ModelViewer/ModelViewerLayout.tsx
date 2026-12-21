@@ -38,6 +38,9 @@ import { StormPathTool } from '../UI/MapControls/StormPathTool';
 import { DistanceTool } from '../UI/MapControls/DistanceTool';
 import { CircleTool } from '../UI/MapControls/CircleTool';
 import { usePointPopup } from './usePointPopup';
+import { CrossSectionTool } from './crossSection/CrossSectionTool';
+import { CrossSectionPanel } from './crossSection/CrossSectionPanel';
+import type { SectionLine } from '@/utils/models/crossSection';
 import { MODEL_CONTOUR_STYLE } from '@/config/modelContourStyle';
 
 const ICONS: Record<ViewerWindowId, RailButtonDef<ViewerWindowId>['icon']> = {
@@ -73,6 +76,7 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
         isDrawable, colormaps, playing, windows, sheet,
     } = viewer;
     const [dismissed, setDismissed] = useState(false);
+    const [sectionLine, setSectionLine] = useState<SectionLine | null>(null);
     const runSetLegend = useRunSetLegend(viewer);
     usePointPopup(viewer, !viewer.runSet);
     const stack = viewer.layerStack;
@@ -230,7 +234,21 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
                                 <StormPathTool map={viewer.map} />
                                 <DistanceTool map={viewer.map} />
                                 <CircleTool map={viewer.map} />
+                                <CrossSectionTool map={viewer.map} line={sectionLine} onLine={setSectionLine} />
                             </MapToolbar>
+                        )}
+
+                        {!isPhone && !viewer.runSet && sectionLine && (
+                            <CrossSectionPanel
+                                line={sectionLine}
+                                model={model}
+                                initMs={viewer.selected?.initMs ?? null}
+                                validMs={viewer.validMs}
+                                colormaps={colormaps}
+                                tempUnit={tempUnit}
+                                windSpeedUnit={windSpeedUnit}
+                                onClose={() => setSectionLine(null)}
+                            />
                         )}
 
                         {pageNotes.length > 0 && !dismissed && (
