@@ -2,6 +2,7 @@ import { GOES_BUDGETS_DESKTOP } from '../config/goes';
 import { GoesBandCache } from '@edgewarn/web-utils/goes/feed';
 import { GoesJobRunner } from '../utils/goes/jobRunner';
 import { GoesTileCache } from '../utils/goes/tileCache';
+import { uncachedFetch } from '../utils/helpers/http';
 import { goesTileStore } from '../utils/helpers/sourceStores';
 import type { GoesRequest, GoesResponse } from '../utils/goes/protocol';
 
@@ -13,6 +14,7 @@ const runner = new GoesJobRunner({
     post: (message: GoesResponse, transfer?: Transferable[]) => (self as unknown as Worker).postMessage(message, transfer ?? []),
     cache,
     tiles,
+    fetcher: uncachedFetch,
     metaCacheFiles: GOES_BUDGETS_DESKTOP.metaCacheFiles,
     fetchConcurrency: GOES_BUDGETS_DESKTOP.fetchConcurrency,
 });
