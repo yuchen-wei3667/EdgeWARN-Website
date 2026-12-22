@@ -7,6 +7,7 @@ import { ToolButton } from '../../UI/MapControls/MapToolbar';
 import { useExclusiveMapTool } from '../../UI/MapControls/activeMapTool';
 import { createToolMarker, ensureToolLineLayer, removeToolLayer, setToolLineData, toLngLat, type ToolLatLng } from '../../Map/maplibre/mapTools';
 import type { SectionLine } from '@/utils/models/crossSection';
+import { wrap180 } from '@/utils/helpers/geo';
 
 const LINE_SOURCE_ID = 'cross-section-line';
 const LINE_LAYER_ID = 'cross-section-line';
@@ -73,7 +74,8 @@ export function CrossSectionTool({ map, line, onLine }: Props) {
         const a = startRef.current;
         clearPick();
         setActive(false);
-        onLine({ a, b: point });
+        // The shorter way round the world, as the section is cut, so the line on the map matches it.
+        onLine({ a, b: { lat: point.lat, lng: a.lng + wrap180(point.lng - a.lng) } });
     }, [map, onLine, clearPick]);
 
     const handleMove = useCallback((event: { lngLat: { lat: number; lng: number } }) => {

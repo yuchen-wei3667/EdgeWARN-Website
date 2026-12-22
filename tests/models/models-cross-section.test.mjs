@@ -52,6 +52,19 @@ test('sectionSamples spaces about one sample per grid cell, measures distance fr
     assert.equal(sectionSamples(projection, { a: DENVER, b: { lat: 51.5, lng: -0.1 } }), null);
 });
 
+test('a section over the antimeridian on a global model goes the short way, in columns of the grid', () => {
+    const { projection } = sectionTarget('gfs');
+    for (const [a, b] of [[170, -170], [170, 190], [-170, 170], [179.9, -179.9]]) {
+        const s = sectionSamples(projection, { a: { lat: 50, lng: a }, b: { lat: 50, lng: b } });
+        assert.ok(s.i.length <= 82, `${a} to ${b} took ${s.i.length} samples`);
+        assert.ok(s.i.every((i) => i >= 0 && i < projection.nx));
+        assert.ok(s.km.every((km, k) => k === 0 || km > s.km[k - 1]), `${a} to ${b}: distance only grows`);
+        assert.ok(s.toward.every(([east]) => (a > 0 ? east > 0.99 : east < -0.99)));
+    }
+    // Away from the seam nothing changes: 20 degrees at 0.25 degrees a column.
+    assert.equal(sectionSamples(projection, { a: { lat: 50, lng: -100 }, b: { lat: 50, lng: -80 } }).i.length, 81);
+});
+
 test('sectionRequest asks only for what the field is worked out from, from the run directory, rounding a borrowed valid time', () => {
     const initMs = Date.UTC(2026, 11, 21, 12);
     const target = sectionTarget('hrrr');

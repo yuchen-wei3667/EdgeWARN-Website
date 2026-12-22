@@ -62,11 +62,17 @@ interface SectionSamples {
     rotation: number[];
 }
 
-/** Evenly spaced samples, straight in grid space, or null when an end lies outside the grid. */
+/**
+ * Evenly spaced samples, straight in grid space, or null when an end lies outside the grid. On a grid that closes around
+ * the globe the line goes the shorter way, across the seam between the last column and the first when that is shorter.
+ */
 export function sectionSamples(projection: GridProjection, line: SectionLine): SectionSamples | null {
     const [ia, ja] = projection.forward(line.a.lat, line.a.lng);
-    const [ib, jb] = projection.forward(line.b.lat, line.b.lng);
-    const inside = (i: number, j: number) => i >= 0 && j >= 0 && i <= projection.nx - 1 && j <= projection.ny - 1;
+    const [ibRaw, jb] = projection.forward(line.b.lat, line.b.lng);
+    const { nx, ny } = projection;
+    const closes = Math.abs(wrap180(projection.inverse(nx, ja)[1] - projection.inverse(0, ja)[1])) < 1e-6;
+    const ib = closes ? ibRaw - nx * Math.round((ibRaw - ia) / nx) : ibRaw;
+    const inside = (i: number, j: number) => (closes || (i >= 0 && i <= nx - 1)) && j >= 0 && j <= ny - 1;
     if (!inside(ia, ja) || !inside(ib, jb)) return null;
     const n = Math.min(SECTION_MAX_SAMPLES, Math.max(2, Math.ceil(Math.hypot(ib - ia, jb - ja)) + 1));
     const out: SectionSamples = { i: [], j: [], km: [], toward: [], rotation: [] };
@@ -75,7 +81,7 @@ export function sectionSamples(projection: GridProjection, line: SectionLine): S
         const f = k / (n - 1);
         const i = ia + f * (ib - ia), j = ja + f * (jb - ja);
         const [lat, lng] = projection.inverse(i, j);
-        out.i.push(i);
+        out.i.push(closes ? ((i % nx) + nx) % nx : i);
         out.j.push(j);
         out.km.push(haversineMeters(line.a, { lat, lng }) / 1000);
         const [latAfter, lngAfter] = projection.inverse(i + step, j + rowStep);
