@@ -7,7 +7,7 @@ import { deriveRadarSource } from '@/types/layers';
 import type { NexradProduct } from '@/types/nexrad';
 import { resolveSpcConfig } from '@/utils/spcConfig';
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
-import { DEFAULT_GOES_SATELLITE, type GoesSatellite } from '@/config/goes';
+import type { GoesSatellite } from '@/config/goes';
 import { useSettings } from './useSettings';
 import { fieldsForModel, modelHasField, resolveModelFieldId } from '@edgewarn/web-utils/models';
 import { getDataset, initialModelFields, initialModelRuns, MAP_MODEL_IDS, type EnsembleProduct, type ModelId } from '@edgewarn/web-utils/models';
@@ -187,7 +187,7 @@ export function useLayerState(): LayerStateManager {
         setGoesOpacityRaw(opacity);
     }, []);
 
-    const [goesSatellite, setGoesSatelliteRaw] = useState<GoesSatellite>(DEFAULT_GOES_SATELLITE);
+    const [goesSatellite, setGoesSatelliteRaw] = useState<GoesSatellite>(() => settings.goesSatellite);
     const setGoesSatellite = useCallback((satellite: GoesSatellite) => {
         trackEvent('map_product_change', { product: `goes_satellite_${satellite}` });
         setGoesSatelliteRaw(satellite);
@@ -207,6 +207,11 @@ export function useLayerState(): LayerStateManager {
         if (defaults.stormProb !== seenDefaults.stormProb) setStormProbOpacityRaw(defaults.stormProb / 100);
         if (defaults.alertFill !== seenDefaults.alertFill) setNwsAlertOpacityRaw(defaults.alertFill / 100);
         if (defaults.satellite !== seenDefaults.satellite) setGoesOpacityRaw(defaults.satellite / 100);
+    }
+    const [seenSatellite, setSeenSatellite] = useState(settings.goesSatellite);
+    if (seenSatellite !== settings.goesSatellite) {
+        setSeenSatellite(settings.goesSatellite);
+        setGoesSatelliteRaw(settings.goesSatellite);
     }
     const [seenSector, setSeenSector] = useState(settings.goesSector);
     if (seenSector !== settings.goesSector) {

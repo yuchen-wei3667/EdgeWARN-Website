@@ -18,11 +18,13 @@ test('saved settings from before the new keys still load, and bad values fall ba
     assert.equal(old.warningFlash, true);
     assert.equal(old.distanceUnit, 'mi');
     assert.deepEqual(old.layerOpacity, DEFAULT_SETTINGS.layerOpacity);
-    const bad = sanitizeSettings({ alertVolume: 400, locationPollMs: 7, mapAlertSeverities: ['Severe', 'nope', 'Extreme'], goesSector: 'Z', volumeHideBelowDbz: -5, savedView: 3 });
+    const bad = sanitizeSettings({ alertVolume: 400, locationPollMs: 7, mapAlertSeverities: ['Severe', 'nope', 'Extreme'], goesSatellite: 'north', goesSector: 'Z', volumeHideBelowDbz: -5, savedView: 3 });
     assert.equal(bad.alertVolume, 100);
     assert.equal(bad.locationPollMs, DEFAULT_SETTINGS.locationPollMs);
     assert.deepEqual(bad.mapAlertSeverities, ['Extreme', 'Severe']);
+    assert.equal(bad.goesSatellite, 'east');
     assert.equal(bad.goesSector, 'C');
+    assert.equal(sanitizeSettings({ goesSatellite: 'west' }).goesSatellite, 'west');
     assert.equal(bad.volumeHideBelowDbz, 0);
     assert.equal(bad.savedView, null);
     assert.deepEqual(sanitizeSettings(null), sanitizeSettings({}));
@@ -78,6 +80,7 @@ test('search reaches rows a level down, leaves desktop rows off phones, and summ
     assert.deepEqual(labels('siren'), ['tone']);
     assert.ok(labels('velocity').includes('pal_vel'));
     assert.ok(labels('celsius').includes('temp'));
+    assert.deepEqual(labels('goes-west'), ['satellite']);
     assert.ok(labels('hover').includes('hover'));
     assert.ok(!labels('hover', true).includes('hover'));
     assert.deepEqual(labels(''), []);
