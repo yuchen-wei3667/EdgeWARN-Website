@@ -4,6 +4,9 @@ import type { NexradProduct } from './nexrad';
 import type { ObsLayerState } from './obsLayers';
 // Layer state types for the map overlay system
 
+/** The 3D height view of a model field, as a viewer keeps it: on or off, and the height scale it returns to when turned on again. */
+export interface ReliefView { on: boolean; scale: number }
+
 export interface SpcConfig {
     categorical: boolean;
     tornado: boolean;
@@ -65,6 +68,9 @@ export interface LayerStateManager extends ObsLayerState {
     showModelBarbs: boolean;
     /** Isobars and Highs/Lows from MSLP, over whatever field is on (or alone). */
     showModelIsobars: boolean;
+    /** The 3D height view of the model field: on or off, and its height scale. */
+    modelRelief: ReliefView;
+    setModelRelief: (patch: Partial<ReliefView>) => void;
     /**
      * Why a model asked for in the URL is not showing (an unknown model id), naming the id and the models
      * there are; null when nothing is wrong. The Models window shows it; the layer stays off meanwhile.

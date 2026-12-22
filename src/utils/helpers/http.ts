@@ -12,3 +12,10 @@ export function isRetryableFetchError(error: unknown, HttpError: abstract new (.
     if (error instanceof HttpError) return isRetryableStatus(error.status);
     return error instanceof TypeError;
 }
+
+/**
+ * `fetch` that neither reads nor writes the browser's HTTP cache, for NOAA files the map keeps in caches of its own.
+ * Chrome lets one request at a time write a URL's cache entry, so parallel range requests for one file would run one
+ * after another, and every file would be stored twice.
+ */
+export const uncachedFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: 'no-store' });

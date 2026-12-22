@@ -39,6 +39,14 @@ export function fetchLiveClockFrames(clock: LiveClock, now = new Date()): Promis
     return clock.kind === 'goes' ? fetchGoesLiveFrames(clock.product, clock.sector, now) : fetchMrmsLiveFrames(clock.product, now);
 }
 
+/**
+ * List the clock product's hours ahead of need. The answers are shared (`utils/helpers/listingFetch.ts`), so whichever
+ * of the frame list and the layer asks for them next finds them there. A failure is left to that caller to report.
+ */
+export function warmLiveClock(clock: LiveClock): void {
+    void fetchLiveClockFrames(clock).catch(() => {});
+}
+
 /** The 30 s refresh: newer scans added, frames older than 6 hours dropped. */
 export function refreshLiveClockFrames(clock: LiveClock, existing: readonly string[], now = new Date()): Promise<string[]> {
     return clock.kind === 'goes'

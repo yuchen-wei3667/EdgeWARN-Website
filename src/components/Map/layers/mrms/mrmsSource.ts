@@ -1,5 +1,6 @@
 import { MRMS_TIMELINE_FRAMES } from '@/config/mrms';
 import { getMrmsProduct, isMrmsProductId, resolveMrmsId } from '@edgewarn/web-utils/mrms';
+import { listingFetch } from '@/utils/helpers/listingFetch';
 import { mrmsSourceDir } from '@/utils/mrms/precipType';
 import { listDay, listHour, listNew, utcDay, type ListingOptions } from '@edgewarn/web-utils/mrms';
 import { parseTimestampUTC, framesForTimeline, nearestFrameWindow } from '@edgewarn/web-utils/time';
@@ -31,6 +32,14 @@ export const canonicalProductId = (id: string): string => resolveMrmsId(id) ?? i
 /** S3 directory listed for a product (a derived product lists its reflectivity input). */
 export const listingDir = (id: string): string => mrmsSourceDir(canonicalProductId(id));
 
+/** Scans of a product in the UTC hour of each date, sharing listings with whatever else lists the same hours. */
+export async function listHours(product: string, hours: readonly Date[], opts: ListingOptions = {}): Promise<string[]> {
+    const dir = listingDir(product), shared = { ...opts, fetcher: opts.fetcher ?? listingFetch };
+    const listed = await Promise.all(hours.map((hour) => listHour(dir, hour, shared)));
+    opts.signal?.throwIfAborted();
+    return listed.flat();
+}
+
 /** The newest `MRMS_TIMELINE_FRAMES` timestamps: list today, and yesterday only if today has too few. */
 export async function fetchMrmsTimeline(product: string, now = new Date(), fetcher?: typeof fetch): Promise<string[]> {
     const opts = { fetcher };
@@ -42,9 +51,7 @@ export async function fetchMrmsTimeline(product: string, now = new Date(), fetch
 /** Four nearby scans anchored to the timeline cursor, including the adjoining UTC hours. */
 export async function fetchMrmsTimelineNear(product: string, cursor: Date, opts: ListingOptions = {}): Promise<string[]> {
     const hours = [-1, 0, 1].map((offset) => new Date(cursor.getTime() + offset * 3_600_000));
-    const listed = await Promise.all(hours.map((hour) => listHour(listingDir(product), hour, opts)));
-    opts.signal?.throwIfAborted();
-    return nearestFrameWindow([...new Set(listed.flat())], cursor, MRMS_TIMELINE_FRAMES, (stamp) => stamp);
+    return nearestFrameWindow([...new Set(await listHours(product, hours, opts))], cursor, MRMS_TIMELINE_FRAMES, (stamp) => stamp);
 }
 
 /** Scans further than this from a timeline frame are not shown for it. */
@@ -58,9 +65,7 @@ export async function fetchMrmsTimelineFor(product: string, times: readonly Date
     const last = Math.floor((Math.max(...stamps) + MRMS_MAX_FRAME_GAP_MS) / 3_600_000);
     const hours: Date[] = [];
     for (let h = first; h <= last; h++) hours.push(new Date(h * 3_600_000));
-    const listed = await Promise.all(hours.map((hour) => listHour(listingDir(product), hour, opts)));
-    opts.signal?.throwIfAborted();
-    return framesForTimeline([...new Set(listed.flat())], times, (stamp) => stamp, MRMS_MAX_FRAME_GAP_MS);
+    return framesForTimeline([...new Set(await listHours(product, hours, opts))], times, (stamp) => stamp, MRMS_MAX_FRAME_GAP_MS);
 }
 
 /** Merge newly listed timestamps into the timeline, keeping only the newest frames. */

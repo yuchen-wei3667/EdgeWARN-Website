@@ -55,7 +55,7 @@ export function formatWindKnots(knots: number, units: Pick<DisplayUnits, 'windSp
 
 /* ─── Distance ─── */
 
-function convertMeters(meters: number, units: Pick<DisplayUnits, 'distanceUnit'>): number {
+export function convertMeters(meters: number, units: Pick<DisplayUnits, 'distanceUnit'>): number {
     return units.distanceUnit === 'km' ? meters / 1000 : units.distanceUnit === 'nm' ? meters / METERS_PER_NM : meters / METERS_PER_MILE;
 }
 

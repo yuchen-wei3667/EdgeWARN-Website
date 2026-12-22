@@ -15,6 +15,8 @@ import { familyFields, familyPanes, familyPickerIds, modelFamily } from '@edgewa
 import { ModelMenu } from './ModelMenu';
 import type { WindSpeedUnit } from '@edgewarn/web-utils/met';
 import { OpacityControl } from '../../../UI/Panels/layerPicker/OpacityControl';
+import { ReliefControl } from '../../../UI/MapControls/ReliefControl';
+import { supportsRelief } from '../../layers/models/modelRelief';
 import { modelDisplayUnits, resolveModelColormap } from '../../layers/models/modelColormap';
 import type { ModelLayerStatus } from '../../maplibre/ModelMapLibreLayer';
 import type { ModelFrameInfo } from '../../maplibre/useModelMapLibreLayer';
@@ -278,6 +280,7 @@ export function ModelsPanel({ layerState, runs, frame, status, colormaps, tempUn
                     Show {dataset.label} on the map
                 </label>
                 {on && <OpacityControl opacity={{ value: layerState.modelOpacity, set: layerState.setModelOpacity }} label={dataset.shortLabel} />}
+                {on && <ReliefControl layout="row" view={layerState.modelRelief} supported={supportsRelief(active)} onChange={layerState.setModelRelief} />}
                 <label className={styles.toggle}>
                     <input type="checkbox" checked={layerState.showModelBarbs && barbsAllowed} disabled={!on || !barbsAllowed} onChange={layerState.toggleModelBarbs} />
                     Wind barbs{on && !barbsAllowed ? ' (wind fields only)' : ''}

@@ -37,6 +37,12 @@ test('the divider has no resize handle: the split is always half and half', () =
     assert.doesNotMatch(css, /col-resize/);
 });
 
+test('the right map stands in 3D only while the camera does: both follow the main map\'s model', () => {
+    const map = readFileSync(new URL('../src/components/Map/InteractiveMap.tsx', import.meta.url), 'utf8');
+    assert.match(map, /useReliefCamera\(reliefMaps, mapLayers\.modelRelief\.on && mapLayers\.activeModelField !== null\)/);
+    assert.match(map, /modelRelief=\{mapLayers\.activeModelField !== null \? reliefScaleOf\(layers\.modelRelief\) : null\}/);
+});
+
 function fakeMap(ids) {
     return { getStyle: () => ({ layers: ids.map((id) => ({ id })) }), getLayer: (id) => ids.includes(id) };
 }

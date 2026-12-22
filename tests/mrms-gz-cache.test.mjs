@@ -104,7 +104,24 @@ test('per-file metadata survives a restart, so eviction and age keep working', a
     await new Promise((r) => setTimeout(r, 10));
     const two = make(storage);
     assert.equal((await two.open(A, { fetcher })).fromCache, true);
-    assert.equal(two.totalBytes, 700);
+    await until(() => two.totalBytes === 700); // the scan of stored files runs behind the first lookup
+});
+
+test('a lookup does not wait for another file being written', async () => {
+    const storage = new FakeCacheStorage();
+    const { fetcher } = makeFetch(new Map([[A, bytes(700)]]));
+    const cache = make(storage);
+    await read((await cache.open(A, { fetcher })).body);
+    await until(() => cache.stats.puts === 1);
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    // A lock nobody ever gets: whatever asks for it waits forever.
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: () => new Promise(() => {}) } } });
+    try {
+        assert.equal((await cache.open(A, { fetcher })).fromCache, true);
+        assert.equal((await make(storage).open(A, { fetcher })).fromCache, true, 'nor does the first lookup of a new worker');
+    } finally {
+        if (original) Object.defineProperty(globalThis, 'navigator', original); else delete globalThis.navigator;
+    }
 });
 
 test('a cache write failure falls back to network-only for that file', async () => {

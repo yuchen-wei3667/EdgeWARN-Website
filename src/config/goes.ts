@@ -17,8 +17,18 @@ export const GOES_TILE_WRITE_QUEUE_BYTES = 32 * 1024 * 1024;
 
 /** Files at most this size are read whole (one request, one cache entry). */
 export const GOES_WHOLE_FILE_BYTES = 8 * 1024 * 1024;
+/** Chunk ranges at most this far apart in a file are read in one request (index blocks of a few KB sit between them). */
+export const GOES_MERGE_GAP_BYTES = 32 * 1024;
+/** Merged requests stop growing here, so a large tile row still arrives over several connections. */
+export const GOES_MERGE_RUN_BYTES = 4 * 1024 * 1024;
 /** First metadata read per product family. MCMIP headers run to ~2.6 MB. */
 export const GOES_HEAD_BYTES = { cmip: 256 * 1024, mcmip: 3 * 1024 * 1024 } as const;
+
+/**
+ * Reads past the head are single chunk-index nodes (2.6 KB each, one every 4 MB of a 0.5 km file), so each fetches a
+ * small block: in blocks of 512 KB, the index of one C02 scan cost 9 MB.
+ */
+export const GOES_BLOCK_BYTES = 32 * 1024;
 
 /** Scans retained per sector in each cursor-centered timeline window. */
 export const GOES_TIMELINE_FRAMES = { C: 4, F: 4, M1: 4, M2: 4 } as const;

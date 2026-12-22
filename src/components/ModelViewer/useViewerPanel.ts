@@ -56,6 +56,8 @@ interface Options {
     /** The storm a hurricane model reads; ignored by every other model. */
     storm: string | null;
     look: PanelLook;
+    /** The 3D height view's scale for the panel's own field (its layers stay flat); null while the map is flat. */
+    relief?: number | null;
 }
 
 /** The spacing a field is contoured or banded at: the one set for it, or a round step of its colour scale. */
@@ -123,7 +125,7 @@ function useOverlaySlot({ slot, map, model, layer, frameAt, validMs, preloadTime
     return { layer, def, draw, interval, frame, fill, drawableAt, readyAt, legend: layer && showsFill(draw) ? fill.displayColormap : null };
 }
 
-export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, playing, storm, look }: Options) {
+export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, playing, storm, look, relief = null }: Options) {
     const { selection, selected, dataset, steps, runs, enabled, derived, aligned, operandRuns } = catalog;
     const { model, product, field, member, threshold, showIsobars, showBarbs } = selection;
     const index = latestPublishedStepIndex(steps, validMs);
@@ -180,7 +182,7 @@ export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps,
         isobars, opacity: showsFill(draw) ? look.opacity : 0, colormaps, tempUnit, windSpeedUnit,
         // A link from before the barbs style may still ask for barbs over the fill.
         showBarbs: (draw === 'barbs' || showBarbs) && dataset.capabilities.barbs, isPlaying: playing, backgroundPreload: true, strictFrames: true, retainPreviousFrame: true,
-        bands: draw === 'bands' ? interval : null, contourLook: look.contours, barbSpacingPx: look.wind.barbPx,
+        bands: draw === 'bands' ? interval : null, contourLook: look.contours, barbSpacingPx: look.wind.barbPx, relief,
     });
     useModelContours({
         kind: 'field', sourceId: 'model-field-contours-0', map: enabled ? map : null, enabled: enabled && draw === 'lines', frame: draw === 'lines' ? frame : null,

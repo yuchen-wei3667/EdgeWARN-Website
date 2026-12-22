@@ -37,8 +37,12 @@ import { MapToolbar } from '../UI/MapControls/MapToolbar';
 import { StormPathTool } from '../UI/MapControls/StormPathTool';
 import { DistanceTool } from '../UI/MapControls/DistanceTool';
 import { CircleTool } from '../UI/MapControls/CircleTool';
+import { ReliefControl } from '../UI/MapControls/ReliefControl';
 import { ViewerSettings } from './settings/ViewerSettings';
 import { usePointPopup } from './usePointPopup';
+import { CrossSectionTool } from './crossSection/CrossSectionTool';
+import { CrossSectionPanel } from './crossSection/CrossSectionPanel';
+import type { SectionLine } from '@/utils/models/crossSection';
 import { MODEL_CONTOUR_STYLE } from '@/config/modelContourStyle';
 
 const ICONS: Record<ViewerWindowId, RailButtonDef<ViewerWindowId>['icon']> = {
@@ -76,6 +80,7 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
         isDrawable, colormaps, playing, windows, sheet,
     } = viewer;
     const [dismissed, setDismissed] = useState(false);
+    const [sectionLine, setSectionLine] = useState<SectionLine | null>(null);
     const runSetLegend = useRunSetLegend(viewer);
     usePointPopup(viewer, !viewer.runSet);
     const stack = viewer.layerStack;
@@ -160,6 +165,7 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
             <CompareLauncher viewer={viewer} />
             <RunSetLauncher viewer={viewer} />
             <RaobLauncher viewer={viewer} />
+            {!viewer.runSet && <ReliefControl view={viewer.relief.view} supported={viewer.relief.supported} onChange={viewer.relief.set} />}
             {dataset.ensemble && !viewer.activeCompare && (
                 <button type="button" className={styles.layoutAction} disabled={viewer.compareOverBudget} title={viewer.compareOverBudget ? 'This comparison exceeds the member download budget. Choose two panels.' : undefined} onClick={() => viewer.compareMembers(viewer.layout === 4 ? 4 : 2)}>
                     Compare members
@@ -237,6 +243,7 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
                                 <StormPathTool map={viewer.map} />
                                 <DistanceTool map={viewer.map} />
                                 <CircleTool map={viewer.map} />
+                                <CrossSectionTool map={viewer.map} line={sectionLine} onLine={setSectionLine} />
                             </MapToolbar>
                         )}
 
@@ -272,12 +279,28 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
                                         <button type="button" className={styles.close} aria-label="Settings" onClick={() => viewer.toggleWindow('settings')}><Settings aria-hidden="true" /></button>
                                         <button type="button" className={styles.close} aria-label="Close menu" onClick={viewer.closeSheet}><X aria-hidden="true" /></button>
                                     </div>
-                                    {sheetItem === 'models' && <div className={styles.picks}>{modelPicker(false)}{runPicker}</div>}
+                                    {sheetItem === 'models' && <div className={styles.picks}>{modelPicker(false)}{runPicker}<ReliefControl layout="row" view={viewer.relief.view} supported={viewer.relief.supported} onChange={viewer.relief.set} /></div>}
                                     <div className={styles.sheetBody}>{sheetItem === 'models' && <EnsemblePanel viewer={viewer} />}{sheetItem === 'models' && hurricane}{bodies[sheetItem]}</div>
                                 </section>
                             </>
                         )}
                     </div>
+
+                    {/* Docked under the map, not over it: the map shrinks to make room and keeps the line in view. */}
+                    {!isPhone && !viewer.runSet && sectionLine && (
+                        <CrossSectionPanel
+                            map={viewer.map}
+                            line={sectionLine}
+                            model={model}
+                            initMs={viewer.selected?.initMs ?? null}
+                            validMs={viewer.validMs}
+                            nextValidMs={viewer.steps.find((step) => step.published && step.validMs > (viewer.validMs ?? Infinity))?.validMs ?? null}
+                            colormaps={colormaps}
+                            tempUnit={tempUnit}
+                            windSpeedUnit={windSpeedUnit}
+                            onClose={() => setSectionLine(null)}
+                        />
+                    )}
 
                     <ForecastStepBar
                         cells={cells}

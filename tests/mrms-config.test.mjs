@@ -21,7 +21,7 @@ test('budgets: fixed values per device class, and workers capped by core count',
     assert.equal(MRMS_BUDGETS_PHONE.gpuTileBytes, 64 * 1024 * 1024);
     assert.equal(MRMS_BUDGETS_DESKTOP.gzCacheMaxAgeMs, 6 * 3600_000);
     assert.equal(getMrmsBudgets({ hardwareConcurrency: 2 }).workerCount, 1);
-    assert.equal(getMrmsBudgets({ hardwareConcurrency: 8 }).workerCount, 2);
+    assert.equal(getMrmsBudgets({ hardwareConcurrency: 8 }).workerCount, 3);
     assert.equal(MRMS_BUDGETS_DESKTOP.prefetchFrames, 3);
     assert.equal(MRMS_BUDGETS_PHONE.prefetchFrames, 1);
 });

@@ -17,6 +17,7 @@ function fakeS3({ status = 206, delay = null } = {}) {
     const calls = [];
     let inFlight = 0, maxInFlight = 0;
     const fetcher = async (url, init) => {
+        init.signal?.throwIfAborted();
         const [, a, b] = /bytes=(\d+)-(\d*)/.exec(init.headers.Range);
         const call = { url, start: Number(a), end: Number(b) + 1, aborted: false };
         calls.push(call);
@@ -55,17 +56,21 @@ function fakeCaches({ failPuts = false } = {}) {
     };
 }
 
-function harness({ s3 = fakeS3(), storage = fakeCaches(), memoryBytes = 16 << 20, fetchConcurrency = 4 } = {}) {
+function harness({ s3 = fakeS3(), storage = fakeCaches(), memoryBytes = 16 << 20, fetchConcurrency = 4, wholeFileBytes } = {}) {
     const messages = [];
     const cache = new GoesBandCache({ store: null, memoryBytes });
     const tiles = new GoesTileCache(goesTileStore({ maxBytes: 1 << 30, maxAgeMs: 3600_000, storage }));
-    const runner = new GoesJobRunner({ post: (m) => messages.push(m), cache, tiles, fetcher: s3.fetcher, now: () => 0, fetchConcurrency });
+    const runner = new GoesJobRunner({ post: (m) => messages.push(m), cache, tiles, fetcher: s3.fetcher, now: () => 0, fetchConcurrency, wholeFileBytes });
     return { runner, messages, s3, storage, cache };
 }
 
 const decode = (jobId, extra = {}) => ({ type: 'decode', jobId, url: URL_A, size: FIXTURE.length, variable: 'Rad', headBytes: 256 * 1024, level: 0, ty: 0, txs: [0], persist: false, ...extra });
 const payloads = (storage) => [...storage.stores.values()].flatMap((m) => [...m.entries()]).filter(([url]) => url.startsWith('https://edgewarn-goes-tiles.invalid/'));
-const dataCalls = (s3) => s3.calls.filter((c) => !(c.start === 0 && c.end === 256 * 1024));
+/** As if the file were too large to read whole, with only its first bytes read as the head. */
+const LARGE = { wholeFileBytes: 0 };
+const HEAD = 4096;
+/** Requests for chunks: the head and the blocks metadata is read in all start on a 32 KB boundary. */
+const chunkCalls = (s3) => s3.calls.filter((c) => c.start % (32 * 1024) !== 0);
 
 function checkTile(tile, level = 0) {
     const s = 2 ** level;
@@ -91,8 +96,7 @@ test('a small file is read whole once, cut into tiles, and later jobs need no ne
     assert.equal(tile.grid.width, W);
     assert.equal(tile.grid.fill, FILL);
     checkTile(tile);
-    const whole = dataCalls(s3);
-    assert.deepEqual(whole.map((c) => [c.start, c.end]), [[0, FIXTURE.length]], 'one request for the whole file');
+    assert.deepEqual(s3.calls.map((c) => [c.start, c.end]), [[0, FIXTURE.length]], 'one request for metadata and pixels alike');
     assert.deepEqual(messages.at(-1).type, 'done');
 
     const before = s3.calls.length;
@@ -102,15 +106,63 @@ test('a small file is read whole once, cut into tiles, and later jobs need no ne
     assert.equal(messages.at(-1).fromCache, true);
 });
 
-test('a large file is read by row band, and a pan back over the same rows makes no request', async () => {
-    const { runner, messages, s3 } = harness();
-    await runner.handle(decode(1, { size: 0 })); // size unknown: never read whole
+test('a large file is read by chunk, and a pan back over the same rows makes no request', async () => {
+    const { runner, messages, s3 } = harness(LARGE);
+    await runner.handle(decode(1, { headBytes: HEAD }));
     checkTile(messages.find((m) => m.type === 'tile'));
-    const first = dataCalls(s3).length;
-    assert.ok(first >= 1);
-    for (const c of dataCalls(s3)) assert.ok(c.start > 1000, 'row bands start at the chunks, not at byte 0');
-    await runner.handle(decode(2, { size: 0 }));
-    assert.equal(dataCalls(s3).length, first);
+    assert.ok(!s3.calls.some((c) => c.start === 0 && c.end === FIXTURE.length), 'never read whole');
+    assert.equal(chunkCalls(s3).length, 1, 'chunks next to each other share one request');
+    const first = s3.calls.length;
+    await runner.handle(decode(2, { headBytes: HEAD }));
+    assert.equal(s3.calls.length, first);
+});
+
+test('jobs that need the same bytes at the same time share one download', async () => {
+    for (const over of [{}, LARGE]) {
+        const { runner, messages, s3 } = harness({ s3: fakeS3({ delay: 5 }), storage: null, ...over });
+        await Promise.all([0, 1, 2].map((level) => runner.handle(decode(level + 1, { level, headBytes: HEAD }))));
+        assert.equal(messages.filter((m) => m.type === 'done').length, 3);
+        for (const tile of messages.filter((m) => m.type === 'tile')) checkTile(tile, tile.key.level);
+        const asked = s3.calls.map((c) => `${c.start}-${c.end}`);
+        assert.deepEqual(asked, [...new Set(asked)], 'no range is asked for twice');
+    }
+});
+
+test('cancelling one of two jobs on a download leaves the other its bytes; cancelling both aborts it', async () => {
+    const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    const s3 = fakeS3({ delay: 40 });
+    const { runner, messages } = harness({ s3, storage: null, ...LARGE, memoryBytes: 0 });
+    // Metadata first, so that only the pixels are left to download.
+    await runner.handle({ type: 'meta', reqId: 1, url: URL_A, size: FIXTURE.length, variable: 'Rad', headBytes: FIXTURE.length, whole: false });
+    const both = [runner.handle(decode(1)), runner.handle(decode(2, { level: 1 }))];
+    await pause(60);
+    runner.handle({ type: 'cancel', jobId: 1 });
+    await Promise.all(both);
+    assert.deepEqual(messages.filter((m) => m.type === 'done').map((m) => m.jobId), [2]);
+    assert.ok(!s3.calls.some((c) => c.aborted));
+
+    const alone = runner.handle(decode(3));
+    await pause(60);
+    runner.handle({ type: 'cancel', jobId: 3 });
+    // Asked for again straight after: the new job must not join the request being aborted.
+    const again = runner.handle(decode(4));
+    await Promise.all([alone, again]);
+    assert.equal(messages.filter((m) => m.type === 'error').length, 0);
+    assert.equal(messages.at(-1).jobId, 4);
+    assert.equal(messages.at(-1).type, 'done');
+});
+
+test('scrubbing past small files not opened yet aborts their downloads and keeps to the fetch limit', async () => {
+    const s3 = fakeS3({ delay: 40 });
+    const { runner, messages } = harness({ s3, storage: null, fetchConcurrency: 2 });
+    const passed = [1, 2, 3, 4, 5].map((id) => runner.handle(decode(id, { url: `https://noaa-goes19.example/f${id}.nc` })));
+    await new Promise((r) => setTimeout(r, 10));
+    for (const jobId of [1, 2, 3, 4, 5]) runner.handle({ type: 'cancel', jobId });
+    const shown = runner.handle(decode(6));
+    await Promise.all([...passed, shown]);
+    assert.ok(s3.maxInFlight <= 2, `${s3.maxInFlight} at once`);
+    assert.ok(s3.calls.every((c) => c.aborted === (c.url !== URL_A)), 'only the frame on screen finishes');
+    assert.deepEqual(messages.filter((m) => m.type === 'done').map((m) => m.jobId), [6]);
 });
 
 test('disk keeps decoded tiles, not file bytes, and a kept row needs no request at all', async () => {
@@ -195,15 +247,21 @@ test('cancel aborts the fetch and the job sends no reply; HTTP errors say whethe
     assert.deepEqual([busy.messages.at(-1).type, busy.messages.at(-1).retryable], ['error', true]);
 });
 
-test('metadata queries return the grid without reading pixels', async () => {
+test('metadata queries return the grid, reading a small file whole only when its tiles come next', async () => {
     const { runner, messages, s3 } = harness();
-    await runner.handle({ type: 'meta', reqId: 3, url: URL_A, size: FIXTURE.length, variable: 'Rad', headBytes: 256 * 1024 });
+    await runner.handle({ type: 'meta', reqId: 3, url: URL_A, size: FIXTURE.length, variable: 'Rad', headBytes: HEAD, whole: false });
     const reply = messages.at(-1);
     assert.equal(reply.type, 'meta');
     assert.equal(reply.error, null);
     assert.deepEqual([reply.grid.width, reply.grid.height, reply.grid.lon0], [W, H, -75]);
     assert.ok(Math.abs(reply.grid.dx - 5.6e-5) < 1e-9);
-    assert.equal(dataCalls(s3).length, 0);
-    await runner.handle({ type: 'meta', reqId: 4, url: URL_A, size: 1, variable: 'Nope', headBytes: 1024 });
+    assert.equal(chunkCalls(s3).length, 0);
+    assert.ok(!s3.calls.some((c) => c.start === 0 && c.end === FIXTURE.length));
+    await runner.handle({ type: 'meta', reqId: 4, url: URL_A, size: FIXTURE.length, variable: 'Nope', headBytes: HEAD, whole: false });
     assert.match(messages.at(-1).error, /not found/);
+
+    const next = harness();
+    await next.runner.handle({ type: 'meta', reqId: 5, url: URL_A, size: FIXTURE.length, variable: 'Rad', headBytes: HEAD, whole: true });
+    await next.runner.handle(decode(1));
+    assert.deepEqual(next.s3.calls.map((c) => [c.start, c.end]), [[0, FIXTURE.length]]);
 });

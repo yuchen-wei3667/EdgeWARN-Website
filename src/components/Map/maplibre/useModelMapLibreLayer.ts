@@ -44,6 +44,8 @@ interface Props {
     isPlaying: boolean;
     /** Timeline frames to load ahead (every frame while preloading for playback). */
     preloadTimestamps?: readonly string[];
+    /** Draw the field as a 3D surface with this height scale; null or absent draws it flat. */
+    relief?: number | null;
 }
 
 /**
@@ -51,7 +53,7 @@ interface Props {
  * shows it, then hands the frames to `useModelFieldLayer`, which draws them.
  */
 export function useModelMapLibreLayer({
-    map, model, product, fieldId, newest, selected, timestamp, observedEndMs, opacity, colormaps, tempUnit, windSpeedUnit, showBarbs, showIsobars, isPlaying, preloadTimestamps,
+    map, model, product, fieldId, newest, selected, timestamp, observedEndMs, opacity, colormaps, tempUnit, windSpeedUnit, showBarbs, showIsobars, isPlaying, preloadTimestamps, relief = null,
 }: Props) {
     const dataset = getDataset(model);
     const field = useMemo(() => getModelField(fieldId), [fieldId]);
@@ -100,7 +102,7 @@ export function useModelMapLibreLayer({
     );
 
     const layer = useModelFieldLayer({
-        map, model, fieldId, frame: currentFrame, preloadFrames, isobars, opacity, colormaps, tempUnit, windSpeedUnit, showBarbs, isPlaying,
+        map, model, fieldId, frame: currentFrame, preloadFrames, isobars, opacity, colormaps, tempUnit, windSpeedUnit, showBarbs, isPlaying, relief,
     });
     const { drawable, shownFrame } = layer;
 
@@ -125,6 +127,7 @@ export function useModelMapLibreLayer({
 
     return {
         field: layer.field,
+        reliefSupported: layer.reliefSupported,
         status: layer.status,
         displayColormap: layer.displayColormap,
         shownFrame,
