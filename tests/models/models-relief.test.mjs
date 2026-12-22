@@ -122,6 +122,9 @@ test('the height shaders read the uniforms the layer sets, and draw in both proj
     for (const name of MODEL_RELIEF_UNIFORMS) {
         assert.ok(vertex.includes(name) || modelReliefFragmentShader.includes(name), name);
     }
+    // The relief clears the depth buffer, so the globe's far side is left out by MapLibre's clipping plane.
+    assert.match(vertex, /v_front = dot\(raised, u_projection_clipping_plane\.xyz\) \+ u_projection_clipping_plane\.w;[\s\S]*#else[\s\S]*v_front = 1\.0;/);
+    assert.match(modelReliefFragmentShader, /if \(v_front < 0\.0\) discard;/);
     // The layer binds the mesh's two attributes in this order.
     const layer = readFileSync(new URL('../../src/components/Map/maplibre/ModelMapLibreLayer.ts', import.meta.url), 'utf8');
     assert.match(layer, /\['a_merc', 'a_ij'\]/);

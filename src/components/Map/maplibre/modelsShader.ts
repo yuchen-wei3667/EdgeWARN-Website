@@ -213,6 +213,8 @@ out float v_value;
 out float v_cover;
 /** Slope of the lift (0 to 1 up the colour scale) per grid cell, along i and j. */
 out vec2 v_slope;
+/** Below 0 on the side of the globe that faces away. */
+out float v_front;
 `;
 
 /** The field as a smooth surface: read by the vertex shader for the height, and by the fragment shader for where the field is and its colour, so the two never disagree. */
@@ -298,11 +300,14 @@ void main() {
     float radius = abs(a_merc.z) >= 90.0 ? 0.0 : cos(lat);
     vec3 sphere = vec3(sin(lon) * radius, sin(lat), cos(lon) * radius);
     // A world (1 in mercator) is 2 pi cos(lat) round the unit sphere at this latitude.
-    vec4 globe = u_projection_matrix * vec4(sphere * (1.0 + lift * 2.0 * PI * radius), 1.0);
+    vec3 raised = sphere * (1.0 + lift * 2.0 * PI * radius);
+    vec4 globe = u_projection_matrix * vec4(raised, 1.0);
+    v_front = dot(raised, u_projection_clipping_plane.xyz) + u_projection_clipping_plane.w;
     if (u_projection_transition > 0.999) gl_Position = globe;
     else gl_Position = mix(u_projection_fallback_matrix * vec4(a_merc.xy, lift, 1.0), globe, u_projection_transition);
 #else
     gl_Position = u_projection_matrix * vec4(a_merc.xy + vec2(u_worldShift, 0.0), lift, 1.0);
+    v_front = 1.0;
 #endif
 }
 `;
@@ -336,11 +341,14 @@ uniform int u_skipCount;
 in vec2 v_merc;
 in vec2 v_ij;
 in vec2 v_slope;
+in float v_front;
 out vec4 fragColor;
 ${RELIEF_FIELD}
 // Towards the light: north-west (mercator y grows southward) and well above the horizon.
 const vec3 LIGHT = vec3(-0.45, -0.55, 0.70);
 void main() {
+    // The far side of the globe: the depth buffer holds only this surface, so nothing else hides it.
+    if (v_front < 0.0) discard;
     vec2 ij = v_ij;
     if (ij.x < -0.5 || ij.y < -0.5 || ij.x > u_gridSize.x - 0.5 || ij.y > u_gridSize.y - 0.5) discard;
     vec2 cell = floor(ij + 0.5);
