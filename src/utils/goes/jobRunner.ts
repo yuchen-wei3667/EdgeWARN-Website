@@ -337,6 +337,11 @@ export class GoesJobRunner {
                     return;
                 }
             }
+            // Small files: one request for everything, one cache entry, every tile row served from it. It is read before the
+            // file is opened, so the download counts against the fetch limit and stops with its jobs; the metadata then
+            // comes from memory.
+            const whole = this.isSmall(request.size) ? wholePart(request.size) : null;
+            const file = whole ? await this.read(request.url, [whole], signal, true) : null;
             const open = await this.open(request, true);
             const info = await this.gridInfo(open, request.variable);
             const grid = toWireGrid(info);
@@ -355,13 +360,11 @@ export class GoesJobRunner {
             const ranges = (await open.file.bandRange(request.variable, sink.rowRange)).flatMap((range) => range.chunks.map(
                 (chunk): AbiByteRange => ({ start: chunk.address, end: chunk.address + chunk.size, chunks: [chunk], key: `c${chunk.address}` })));
 
-            // Small files: one request for everything, one cache entry, every tile row served from it. In a large file, the
-            // chunks inside the head (2.8 MB of an MCMIP file's first band) came with the metadata.
-            const whole = this.isSmall(request.size) ? wholePart(request.size) : null;
+            // In a large file, the chunks inside the head (2.8 MB of an MCMIP file's first band) came with the metadata.
             const { head } = open.source;
             const partOf = (r: AbiByteRange): FilePart => whole ?? (r.end <= head.end ? head : r);
-            const parts = [...new Set(ranges.map(partOf))];
-            const { pieces: got, cached } = await this.read(request.url, parts, signal, true);
+            const parts = whole ? [whole] : [...new Set(ranges.map(partOf))];
+            const { pieces: got, cached } = file ?? await this.read(request.url, parts, signal, true);
             const bytesOf = new Map(parts.map((part, i) => [part, got[i]]));
             const bytesRead = got.reduce((n, piece) => n + piece.byteLength, 0);
             const pieces = new Map(ranges.map((r) => { const part = partOf(r); return [r, bytesOf.get(part)!.subarray(r.start - part.start, r.end - part.start)]; }));

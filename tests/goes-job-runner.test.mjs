@@ -17,6 +17,7 @@ function fakeS3({ status = 206, delay = null } = {}) {
     const calls = [];
     let inFlight = 0, maxInFlight = 0;
     const fetcher = async (url, init) => {
+        init.signal?.throwIfAborted();
         const [, a, b] = /bytes=(\d+)-(\d*)/.exec(init.headers.Range);
         const call = { url, start: Number(a), end: Number(b) + 1, aborted: false };
         calls.push(call);
@@ -149,6 +150,19 @@ test('cancelling one of two jobs on a download leaves the other its bytes; cance
     assert.equal(messages.filter((m) => m.type === 'error').length, 0);
     assert.equal(messages.at(-1).jobId, 4);
     assert.equal(messages.at(-1).type, 'done');
+});
+
+test('scrubbing past small files not opened yet aborts their downloads and keeps to the fetch limit', async () => {
+    const s3 = fakeS3({ delay: 40 });
+    const { runner, messages } = harness({ s3, storage: null, fetchConcurrency: 2 });
+    const passed = [1, 2, 3, 4, 5].map((id) => runner.handle(decode(id, { url: `https://noaa-goes19.example/f${id}.nc` })));
+    await new Promise((r) => setTimeout(r, 10));
+    for (const jobId of [1, 2, 3, 4, 5]) runner.handle({ type: 'cancel', jobId });
+    const shown = runner.handle(decode(6));
+    await Promise.all([...passed, shown]);
+    assert.ok(s3.maxInFlight <= 2, `${s3.maxInFlight} at once`);
+    assert.ok(s3.calls.every((c) => c.aborted === (c.url !== URL_A)), 'only the frame on screen finishes');
+    assert.deepEqual(messages.filter((m) => m.type === 'done').map((m) => m.jobId), [6]);
 });
 
 test('disk keeps decoded tiles, not file bytes, and a kept row needs no request at all', async () => {
