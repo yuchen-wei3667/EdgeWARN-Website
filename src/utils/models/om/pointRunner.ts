@@ -221,7 +221,8 @@ export class OmPointRunner {
                 });
             }
             report('terrain', 0, 1);
-            const terrain = await terrainRead;
+            // The levels are worth drawing without their ground. The failure is not kept, so the next section reads it again.
+            const terrain = await terrainRead.catch(() => null);
             const values = Object.fromEntries(names.flatMap((variable) => (sampled.has(variable) ? [[variable, sampled.get(variable)!]] : [])));
             return { families: chosen, values, terrain };
         } finally {

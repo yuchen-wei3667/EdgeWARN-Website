@@ -82,6 +82,17 @@ test('a copy without a terrain file still gives its section, and a run not copie
     assert.deepEqual([late.type, late.missing, late.message], ['error', true, 'Open-Meteo has not copied this run yet. Pick an earlier run.']);
 });
 
+test('a terrain read that fails leaves the section without its ground, and the next one reads it again', async () => {
+    let down = true;
+    const { read } = section({}, (all, url, range) => (down && url.endsWith('HSURF.om') ? new Response('', { status: 500 }) : replayOmResponse(all, url, range)));
+    const done = await read();
+    assert.equal(done.type, 'section', done.message);
+    assert.equal(done.terrain, null);
+    assert.ok(done.values.temperature_700hPa.every(Number.isFinite));
+    down = false;
+    assert.ok((await read()).terrain[0] > 1500);
+});
+
 test('a field the copy lacks is named in plain words', async () => {
     const done = await section({ quantities: [[['wind_gust_component']]] }).read();
     assert.deepEqual([done.type, done.missing, done.message], ['error', true, "Open-Meteo's copy of this model has no wind gust component on pressure levels."]);
