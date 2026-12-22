@@ -73,6 +73,8 @@ const MASK_FEATHER = 0.01;
 interface QuadMesh { buffer: WebGLBuffer; vertices: number }
 /** A tile's 3D surface: its vertex and index buffers, or null where the tile cannot be laid as one (a pole). */
 interface ReliefMesh { vertices: WebGLBuffer; indices: WebGLBuffer; count: number }
+/** 3D surfaces kept on the GPU, about 2 MB each; a view that needs more keeps the ones it draws. */
+const RELIEF_MESHES_KEPT = 24;
 
 /**
  * Grid cells between the lines of a grid-space mesh: the largest power-of-two share of a full-detail tile whose
@@ -509,6 +511,7 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
     setRelief(scale: number | null): this {
         const relief = scale && scale > 0 ? scale : 0;
         if (relief !== this.relief) { this.relief = relief; this.map?.triggerRepaint(); }
+        if (!relief) this.trimReliefMeshes(0);
         return this;
     }
 
@@ -973,6 +976,7 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
             const mesh = this.reliefMeshFor(gl, tile.key, drawCtx);
             return mesh ? [{ tile, texture, mesh, skip: finerRects.get(tileId(tile.key)) }] : [];
         });
+        this.trimReliefMeshes(Math.max(RELIEF_MESHES_KEPT, records.length));
         // The basemap's own polygons (water, land cover) left depth in the buffer that the flat surface at ground level
         // would lose to wherever they sit "nearer", cutting shard-shaped holes in the field. The relief is drawn over the
         // basemap, so it starts from an empty depth buffer and only its own surface orders its pixels.
@@ -1007,7 +1011,7 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
     private reliefMeshFor(gl: WebGL2RenderingContext, key: ModelTileKey, ctx: GridContext): ReliefMesh | null {
         const id = `${ctx.model}${ctx.moving ? `@${movingGridKey(ctx.grid)}` : ''}/${key.level}/${key.tx}/${key.ty}`;
         const cached = this.reliefMeshes.get(id);
-        if (cached !== undefined) return cached;
+        if (cached !== undefined) { this.reliefMeshes.touch(id); return cached; }
         const data = reliefMeshData(ctx.grid, ctx.proj, ctx.factors, key);
         const vertices = data ? gl.createBuffer() : null;
         const indices = data ? gl.createBuffer() : null;
@@ -1027,6 +1031,15 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         }
         this.reliefMeshes.set(id, mesh);
         return mesh;
+    }
+
+    /** Free the surfaces drawn longest ago until `keep` are left. */
+    private trimReliefMeshes(keep: number): void {
+        for (const [id, mesh] of this.reliefMeshes) {
+            if (this.reliefMeshes.size <= keep) return;
+            if (mesh) { this.quadGl?.deleteBuffer(mesh.vertices); this.quadGl?.deleteBuffer(mesh.indices); }
+            this.reliefMeshes.delete(id);
+        }
     }
 
     private initializeReliefProgram(gl: WebGL2RenderingContext, shader: ModelProjectionShader & { variantName: string }): void {
