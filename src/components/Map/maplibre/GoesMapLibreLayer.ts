@@ -13,9 +13,11 @@ import { GoesGpuTileStore } from '../layers/goes/GoesGpuTileStore';
 import { GOES_PRIORITY } from '../layers/goes/GoesTilePipeline';
 import type { GoesPipelineTile, GoesSubscription, GoesTilePipeline } from '../layers/goes/GoesTilePipeline';
 import { goesLoadStore } from '../layers/goes/goesLoadStore';
+import { nominalGoesGrid } from '../layers/goes/goesNominalGrid';
 import { getGoesFrame, sourceForLevel } from '../layers/goes/goesSource';
 import { GOES_VERTEX_SHADER, goesFragmentShader, goesTileUniforms } from './goesShader';
 import { linkGlProgram } from './glProgram';
+import { ringTiles } from '@/utils/helpers/tiles';
 import { GoesMeshCache } from './goesMeshCache';
 import { MapLayerEvents } from '../layers/tiles/layerEvents';
 
@@ -83,7 +85,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
     private wanted: GoesTileKey[] = [];
     private draws: GoesDraw[] = [];
     private footprint: LonLat[] = [];
-    private sub: GoesSubscription | null = null;
+    private subs: GoesSubscription[] = [];
     private readonly prefetchSubs = new Map<string, GoesSubscription>();
     /** Level and tiles each prefetch was requested with, so an unchanged view does not re-request it. */
     private readonly prefetchSigs = new Map<string, string>();
@@ -307,23 +309,27 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
         });
         this.level = level;
         // A view that sees none of the sector requests nothing.
-        // Playback asks only for tiles in view, the same set preloading loaded; the margin is for panning.
-        this.wanted = level === null ? [] : viewportTiles(bounds, level, grid, this.playing ? 0 : 1);
+        // Playback asks only for tiles in view, the same set preloading loaded; the ring around them is for panning.
+        const visible = level === null ? [] : viewportTiles(bounds, level, grid, 0);
+        this.wanted = level === null || this.playing ? visible : viewportTiles(bounds, level, grid, 1);
         const sector = getGoesSector(this.sector);
-        const previous = this.sub;
-        this.sub = this.wanted.length ? this.pipeline.request({
+        const previous = this.subs;
+        const request = (tiles: GoesTileKey[], priority: number) => this.pipeline.request({
             frame: this.frame,
             source: (l) => sourceForLevel(this.band, sector, record, l),
-            tiles: this.wanted,
-            priority: GOES_PRIORITY.visible,
+            tiles,
+            priority,
         }, { onTile: this.handleTile, onError: (_keys, message, retryable) => {
             this.lastError = message;
             this.publishStatus();
             this.options.onError?.(message, retryable);
-        } }) : null;
-        // New request first, then cancel the old one, so shared tiles never lose their consumer.
-        previous?.cancel();
-        this.watchVisible(this.timestamp, this.wanted, [this.sub]);
+        } });
+        // The rows in view download first, and the frame is shown once they cover it; the ring arrives behind it.
+        const inView = request(visible, GOES_PRIORITY.visible);
+        this.subs = [inView, request(ringTiles(this.wanted, visible), GOES_PRIORITY.ring)];
+        // New requests first, then cancel the old ones, so shared tiles never lose their consumer.
+        for (const sub of previous) sub.cancel();
+        this.watchVisible(this.timestamp, visible, [inView]);
         this.requestPrefetch();
         this.rebuildDraws();
         this.publishStatus();
@@ -360,10 +366,16 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
 
     // --- internals --------------------------------------------------------------------------
 
-    /** A frame's pyramid grid, from the first tile or a metadata query (refreshes when it lands). */
+    /** A frame's pyramid grid: the sector's fixed one, or for a moving sector a metadata query (refreshes when it lands). */
     private gridFor(frame: string): PyramidGrid | null {
         const known = this.grids.get(frame);
         if (known) return known;
+        const nominal = nominalGoesGrid(this.sector, this.band.nativeKm);
+        if (nominal) {
+            this.rememberGrid(frame, nominal);
+            if (frame === this.frame) this.publishFootprint();
+            return nominal;
+        }
         if (this.gridLoads.has(frame)) return null;
         const timestamp = frame.slice(frame.indexOf('|') + 1);
         const record = getGoesFrame(this.frameKey, timestamp);
@@ -381,6 +393,14 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
             this.options.onError?.(error.message, true);
         });
         return null;
+    }
+
+    /** A tile brings its file's own grid. If tiles were chosen on another one, choose again. */
+    private learnGrid(frame: string, grid: PyramidGrid): void {
+        const known = this.grids.get(frame);
+        if (known?.id === grid.id) return;
+        this.rememberGrid(frame, grid);
+        if (known && frame === this.frame) { this.publishFootprint(); this.events.handleMove(); }
     }
 
     private rememberGrid(frame: string, grid: PyramidGrid): void {
@@ -402,7 +422,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
 
     private readonly handleTile = (tile: GoesPipelineTile): void => {
         if (this.disposed) return;
-        if (!this.grids.has(tile.frame)) this.rememberGrid(tile.frame, pyramidFromWire(tile.grid, tile.shift));
+        this.learnGrid(tile.frame, pyramidFromWire(tile.grid, tile.shift));
         this.store.enqueue(tile);
         this.map?.triggerRepaint();
     };
@@ -449,9 +469,8 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
     }
 
     /** Report the shown frame once every tile it asked for is drawable, so playback can step on. */
-    private watchVisible(timestamp: string, keys: readonly GoesTileKey[], subs: readonly (GoesSubscription | null)[]): void {
-        const live = subs.filter((sub): sub is GoesSubscription => sub !== null);
-        void Promise.all(live.map((sub) => sub.settled)).then(() => {
+    private watchVisible(timestamp: string, keys: readonly GoesTileKey[], subs: readonly GoesSubscription[]): void {
+        void Promise.all(subs.map((sub) => sub.settled)).then(() => {
             if (this.disposed || this.timestamp !== timestamp) return;
             this.awaitingGpu.set(timestamp, [...keys]);
             this.reportDrawable();
@@ -481,8 +500,8 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
     }
 
     private cancelRequests(): void {
-        this.sub?.cancel();
-        this.sub = null;
+        for (const sub of this.subs) sub.cancel();
+        this.subs = [];
         for (const sub of this.prefetchSubs.values()) sub.cancel();
         this.prefetchSubs.clear();
         this.prefetchSigs.clear();

@@ -21,6 +21,7 @@ const NEUTRAL = [
     EXPIRY_HELPER,
     ...walk(path.join(ROOT, 'components/Map/layers/tiles')),
     path.join(ROOT, 'components/Map/maplibre/glProgram.ts'),
+    path.join(ROOT, 'utils/helpers/listingFetch.ts'),
     // Small helpers the stacks share (tile ids, geo maths, formatting, retry policy, device class).
     ...['tiles', 'geo', 'format', 'math', 'http', 'device'].map((name) => path.join(ROOT, `utils/helpers/${name}.ts`)),
 ].filter((p) => /\.(ts|tsx)$/.test(p));

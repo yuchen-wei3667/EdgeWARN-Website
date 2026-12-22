@@ -15,7 +15,7 @@ const MRMS_FRAMES = ['20261011-114000', '20261011-115000', '20261011-120000'];
 const CORE_FRAMES = ['20261011-115800', '20261011-120000'];
 
 // Runs the real connection hook with a minimal React: state lives in slots, `read()` renders again to see it.
-function harness({ pathname = '/interactive-map', core, coreHealth = null, mrms = async () => MRMS_FRAMES, online = true } = {}) {
+function harness({ pathname = '/interactive-map', core, coreHealth = null, probe = null, mrms = async () => MRMS_FRAMES, online = true } = {}) {
     const slots = [];
     let position = 0;
     const react = {
@@ -31,6 +31,8 @@ function harness({ pathname = '/interactive-map', core, coreHealth = null, mrms 
     const probeUrls = [];
     // The products whose scans were listed for the frames.
     const listed = [];
+    // The products whose scans were listed ahead of need.
+    const warmed = [];
     const imports = {
         react,
         'next/navigation': { usePathname: () => pathname },
@@ -55,6 +57,7 @@ function harness({ pathname = '/interactive-map', core, coreHealth = null, mrms 
         './liveClock': {
             DEFAULT_LIVE_CLOCK, liveClockKey: (clock) => `${clock.kind}:${clock.product}`,
             fetchLiveClockFrames: (clock) => { listed.push(clock.product); return mrms(clock); },
+            warmLiveClock: (clock) => { warmed.push(clock.product); },
             refreshLiveClockFrames: async (clock, existing) => [...existing, '20261011-121000'],
         },
         '../ui/timeline/timelineModel': { nearestIndexByTime },
@@ -62,6 +65,7 @@ function harness({ pathname = '/interactive-map', core, coreHealth = null, mrms 
             CORE_AVAILABILITY_TEXT, withTimeout,
             probeCoreAvailability: (url) => {
                 probeUrls.push(url);
+                if (probe) return probe;
                 return probeCoreAvailability(url, async () => {
                     if (coreHealth === 'throws') throw new TypeError('Failed to fetch');
                     return new Response('Upstream unavailable', {
@@ -83,7 +87,7 @@ function harness({ pathname = '/interactive-map', core, coreHealth = null, mrms 
     });
     const render = () => { position = 0; return loaded.exports.useMapConnection(); };
     const first = render();
-    return { connect: (url) => first.handleConnect(url), read: render, probeUrls, listed, slots };
+    return { connect: (url) => first.handleConnect(url), read: render, probeUrls, listed, warmed, slots };
 }
 
 const unreachableCore = async () => { throw new Error('Failed to fetch'); };
@@ -144,6 +148,32 @@ test('a Core that never answers falls back once the connect timeout runs out', a
     await done;
     assert.equal(h.read().connectionStatus, 'standalone');
     assert.equal(h.read().coreAvailability, 'unreachable');
+});
+
+test('the scans are listed while Core is still being asked', async () => {
+    let answer;
+    const h = harness({ core: () => new Promise((resolve) => { answer = resolve; }) });
+    const done = h.connect();
+    assert.deepEqual(h.warmed, ['MergedReflectivityQCComposite_00.50']);
+    answer(CORE_FRAMES);
+    await done;
+    assert.equal(h.read().connectionStatus, 'online');
+
+    const home = harness({ pathname: '/', core: async () => CORE_FRAMES });
+    await home.connect();
+    assert.deepEqual(home.warmed, [], 'the homepage never runs without Core');
+});
+
+test('the map opens without waiting for the health check that says why Core is missing', async () => {
+    let answer;
+    const h = harness({ core: unreachableCore, probe: new Promise((resolve) => { answer = resolve; }) });
+    await h.connect();
+    assert.equal(h.read().connectionStatus, 'standalone');
+    assert.deepEqual(h.read().timestamps, MRMS_FRAMES);
+    assert.equal(h.read().coreAvailability, null, 'not known yet');
+    answer('not-configured');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(h.read().coreAvailability, 'not-configured');
 });
 
 test('the live refresh lists newer MRMS scans without Core, and Core\'s own frames once it connects', async () => {

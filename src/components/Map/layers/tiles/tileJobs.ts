@@ -110,6 +110,11 @@ interface TileWorkerPoolOptions<TWorker, TResponse, TJob> {
     /** The pipeline's own pump, run when a retry is due or a worker crashed. */
     pump: () => void;
     disposed: () => boolean;
+    /**
+     * Start no job while one of a more urgent band (the whole part of its priority) runs: the scan on screen then has the
+     * connection to itself, instead of sharing it with the frames loaded ahead.
+     */
+    urgentAlone?: boolean;
     setTimeout?: (callback: () => void, ms: number) => unknown;
     clearTimeout?: (handle: unknown) => void;
     maxRetries?: number;
@@ -142,7 +147,7 @@ export class TileWorkerPool<
     get jobsPerWorker(): number { return Math.max(1, this.opts.jobsPerWorker); }
     get canSpawn(): boolean { return this.slots.length < Math.max(1, this.opts.workerCount); }
 
-    /** Start queued jobs, most urgent first, while a worker has a free place. Empty jobs are dropped. */
+    /** Start queued jobs, most urgent first, while a worker has a free place (see `urgentAlone`). Empty jobs are dropped. */
     pump(priorityOf: (job: TJob) => number, start: (job: TJob, slot: TileWorkerSlot<TWorker, TJob>) => void): void {
         if (this.opts.disposed()) return;
         for (;;) {
@@ -151,8 +156,14 @@ export class TileWorkerPool<
             if (!slot) return;
             const job = takeNextJob(this.queue, priorityOf)!;
             if (job.pendings.size === 0) continue;
+            if (this.opts.urgentAlone && this.runsMoreUrgent(priorityOf(job), priorityOf)) { this.queue.push(job); return; }
             start(job, slot);
         }
+    }
+
+    private runsMoreUrgent(priority: number, priorityOf: (job: TJob) => number): boolean {
+        for (const job of this.jobs.values()) if (Math.floor(priorityOf(job)) < Math.floor(priority)) return true;
+        return false;
     }
 
     /** The first worker with a free place, else a new one while under the limit. */
