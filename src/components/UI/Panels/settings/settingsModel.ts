@@ -1,13 +1,14 @@
 /**
- * What the Settings window holds: five sections you drill into, two pages a level further down, and every row
- * with the words search matches on. The window (`SettingsDialog.tsx`) renders these; this file has no React.
+ * What the map's Settings window holds: five sections you drill into, two pages a level further down, and every row
+ * with the words search matches on. The window
+ * (`useSettingsPanes.tsx`) renders these; this file has no React. The search and counts also serve /models' own list.
  */
 import type { AppSettings } from '@/hooks/useSettings';
 import { DEFAULT_SETTINGS } from '@/hooks/useSettings';
 import type { DisplayUnits } from '@/utils/units/displayUnits';
 
 export type SectionId = 'map' | 'alerts' | 'units' | 'view' | 'data';
-export type PageId = 'pal' | 'server';
+type PageId = 'pal' | 'server';
 
 type Kind =
     | 'toggle' | 'segment' | 'range'
@@ -44,7 +45,9 @@ export interface SettingItem {
     step?: number;
     unit?: string;
     /** subpage */
-    page?: PageId;
+    page?: string;
+    /** saveView: the key that is set to `saved` when the view (`setting`) is kept. */
+    startup?: 'startupView' | 'modelsStartup';
     /** colorTable: the product whose table the row sets. */
     table?: ColorTableRow;
 }
@@ -54,23 +57,25 @@ export interface ColorTableRow {
     product: string;
 }
 
-interface Section {
-    id: SectionId;
+export interface Section {
+    id: string;
     name: string;
+    /** A line under the rows. */
+    note?: string;
     items: readonly SettingItem[];
 }
 
-interface Page {
-    id: PageId;
+export interface Page {
+    id: string;
     name: string;
-    parent: SectionId;
+    parent: string;
     items: readonly SettingItem[];
 }
 
-const toggle = (id: string, setting: keyof AppSettings, label: string, description: string | undefined, keywords: string, extra: Partial<SettingItem> = {}): SettingItem =>
+export const toggle = (id: string, setting: keyof AppSettings, label: string, description: string | undefined, keywords: string, extra: Partial<SettingItem> = {}): SettingItem =>
     ({ id, kind: 'toggle', setting, label, description, keywords, keys: [setting], ...extra });
 
-const segment = (id: string, setting: keyof AppSettings, label: string, options: readonly SegmentOption[], keywords: string, extra: Partial<SettingItem> = {}): SettingItem =>
+export const segment = (id: string, setting: keyof AppSettings, label: string, options: readonly SegmentOption[], keywords: string, extra: Partial<SettingItem> = {}): SettingItem =>
     ({ id, kind: 'segment', setting, label, options, keywords, keys: [setting], ...extra });
 
 const same = <V extends string>(...values: V[]): SegmentOption<V>[] => values.map((value) => ({ label: value, value }));
@@ -138,7 +143,7 @@ export const SECTIONS: readonly Section[] = [
             segment('startup', 'startupView', 'Open the map with', [
                 { label: 'Last session', value: 'last' }, { label: 'My view', value: 'saved' }, { label: 'Default', value: 'default' },
             ], 'startup launch home', { wide: true }),
-            { id: 'save', kind: 'saveView', label: 'My view', description: 'Layers, zoom and place', keywords: 'bookmark home position', keys: ['savedView'] },
+            { id: 'save', kind: 'saveView', setting: 'savedView', startup: 'startupView', label: 'My view', description: 'Layers, zoom and place', keywords: 'bookmark home position', keys: ['savedView'] },
             { id: 'ops', kind: 'opacities', label: 'Default opacity', wide: true, keywords: 'transparency fade layers', keys: ['layerOpacity'] },
             segment('sector', 'goesSector', 'Satellite sector', [
                 { label: 'CONUS', value: 'C' }, { label: 'Meso 1', value: 'M1' }, { label: 'Meso 2', value: 'M2' },
@@ -185,28 +190,31 @@ export const PAGES: Record<PageId, Page> = {
     },
 };
 
-export const sectionOf = (id: SectionId): Section => SECTIONS.find((section) => section.id === id)!;
+export const sectionOf = (id: string): Section => SECTIONS.find((section) => section.id === id)!;
 
 /** A searchable row and where it lives. */
-interface SearchHit {
+export interface SearchEntry {
     item: SettingItem;
     section: Section;
     page: Page | null;
 }
 
-const ALL: readonly SearchHit[] = [
-    ...SECTIONS.flatMap((section) => section.items.map((item) => ({ item, section, page: null }))),
-    ...Object.values(PAGES).filter((page) => page.id === 'pal')
-        .flatMap((page) => page.items.map((item) => ({ item, section: sectionOf(page.parent), page }))),
+export const searchIndex = (sections: readonly Section[]): SearchEntry[] =>
+    sections.flatMap((section) => section.items.map((item) => ({ item, section, page: null })));
+
+/** The map's searchable rows: every section's, and the colour tables a level down. */
+export const MAP_INDEX: readonly SearchEntry[] = [
+    ...searchIndex(SECTIONS),
+    ...PAGES.pal.items.map((item) => ({ item, section: sectionOf(PAGES.pal.parent), page: PAGES.pal })),
 ];
 
 /** The search words, lower case. */
 export const searchTerms = (query: string): string[] => query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
 /** Rows whose label, description, section, options or keywords hold every term. */
-export function searchSettings(terms: readonly string[], phone: boolean): SearchHit[] {
+export function searchSettings(terms: readonly string[], phone: boolean, index: readonly SearchEntry[] = MAP_INDEX): SearchEntry[] {
     if (terms.length === 0) return [];
-    return ALL.filter(({ item, section, page }) => {
+    return index.filter(({ item, section, page }) => {
         if (phone && item.desktopOnly) return false;
         const hay = [item.label, item.description, section.name, page?.name, ...(item.options ?? []).map((o) => o.label), item.keywords]
             .filter(Boolean).join(' ').toLowerCase();
@@ -215,8 +223,8 @@ export function searchSettings(terms: readonly string[], phone: boolean): Search
 }
 
 /** Hits grouped under their section, or "Section › Page" for a page a level down. */
-export function groupHits(hits: readonly SearchHit[]): Array<{ label: string; hits: SearchHit[] }> {
-    const groups: Array<{ label: string; hits: SearchHit[] }> = [];
+export function groupHits(hits: readonly SearchEntry[]): Array<{ label: string; hits: SearchEntry[] }> {
+    const groups: Array<{ label: string; hits: SearchEntry[] }> = [];
     for (const hit of hits) {
         const label = hit.page ? `${hit.section.name} › ${hit.page.name}` : hit.section.name;
         let group = groups.find((g) => g.label === label);

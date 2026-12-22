@@ -1,7 +1,7 @@
 import type { RailBadge } from '../Map/ui/railBadges';
 
-/** The windows the `/models` rail opens: a subset of the map's floating window ids, plus the export studio overlay. */
-export type ViewerWindowId = 'models' | 'locations' | 'connection' | 'help' | 'point' | 'export';
+/** The windows the `/models` rail opens: a subset of the map's floating window ids, plus the export studio overlay and the docked Settings panel. */
+export type ViewerWindowId = 'models' | 'locations' | 'connection' | 'help' | 'point' | 'export' | 'settings';
 
 interface ViewerRailEntry {
     item: ViewerWindowId;
@@ -25,7 +25,7 @@ const COUNT_MAX = 99;
 
 const KEYS: Partial<Record<ViewerWindowId, string>> = { models: 'M', locations: 'L', export: 'E', help: '?' };
 
-/** Buttons above the spacer, in order; the last (Help) sits below it. */
+/** Buttons above the spacer, in order; Shortcuts and Settings sit below it, Settings last as on the map. */
 export function viewerRailEntries(): { top: ViewerRailEntry[]; bottom: ViewerRailEntry[] } {
     return {
         top: [
@@ -35,7 +35,7 @@ export function viewerRailEntries(): { top: ViewerRailEntry[]; bottom: ViewerRai
             { item: 'export', label: 'Export' },
             { item: 'connection', label: 'Data host' },
         ],
-        bottom: [{ item: 'help', label: 'Shortcuts' }],
+        bottom: [{ item: 'help', label: 'Shortcuts' }, { item: 'settings', label: 'Settings' }],
     };
 }
 
@@ -55,6 +55,7 @@ const DETAIL: Record<ViewerWindowId, (state: ViewerRailState) => string | null> 
     help: () => null,
     point: () => null,
     export: () => null,
+    settings: () => null,
 };
 
 export function viewerRailDetail(item: ViewerWindowId, state: ViewerRailState): string | null {

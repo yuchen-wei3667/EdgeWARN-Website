@@ -15,7 +15,7 @@ import { getBeforeId, LAYER_SLOT, trackLayer, unregisterLayerSlot } from './laye
 import { subscribeStyleRecovery } from './styleRecovery';
 import { ModelMapLibreLayer, type ModelLayerStatus } from './ModelMapLibreLayer';
 import { useModelBarbs } from './useModelBarbs';
-import { useModelContours } from './useModelContours';
+import { useModelContours, type ContourLook } from './useModelContours';
 
 /** A value under the cursor, for the map tooltip. */
 export interface ModelSample {
@@ -75,6 +75,10 @@ interface Props {
     bands?: number | null;
     /** Add the field's automatic height contours (off for a field drawn over another). */
     autoHeightContours?: boolean;
+    /** Weight and labels of the isobars and height contours. */
+    contourLook?: ContourLook;
+    /** Screen spacing between wind barbs, CSS pixels. */
+    barbSpacingPx?: number;
 }
 
 /**
@@ -84,7 +88,7 @@ interface Props {
  */
 export function useModelFieldLayer({
     map, model, fieldId, frame, preloadFrames, isobars, opacity, colormaps, tempUnit, windSpeedUnit, showBarbs, isPlaying, backgroundPreload = false, strictFrames = false, retainPreviousFrame = false,
-    layerId, bands = null, autoHeightContours = true,
+    layerId, bands = null, autoHeightContours = true, contourLook, barbSpacingPx,
 }: Props) {
     const dataset = getDataset(model);
     const field = useMemo(() => getModelField(fieldId), [fieldId]);
@@ -110,7 +114,7 @@ export function useModelFieldLayer({
         return { ...resolved, display: { ...resolved.display, name } };
     }, [field, colormaps, units, product, member, thresholdOp, thresholdValue]);
 
-    useModelContours({ kind: 'pressure', map, enabled: isobars !== null, frame: isobars?.frame ?? null, preloadFrames: isobars?.preload ?? [], strictFrames: strictFrames && !retainPreviousFrame });
+    useModelContours({ kind: 'pressure', map, enabled: isobars !== null, frame: isobars?.frame ?? null, preloadFrames: isobars?.preload ?? [], strictFrames: strictFrames && !retainPreviousFrame, look: contourLook });
     // Fields with automatic GPH contours share the height overlay, independent of MSLP.
     const heightField = autoHeightContours ? heightContourFieldForModel(fieldId, model, product) : null;
     const heightFrame = frame && heightField ? { ...frame, fieldId: heightField.id } : null;
@@ -118,7 +122,7 @@ export function useModelFieldLayer({
         const height = heightContourFieldForModel(f.fieldId, f.model, f.product);
         return height ? [{ ...f, fieldId: height.id }] : [];
     });
-    useModelContours({ kind: 'height', map, enabled: heightField !== null, frame: heightFrame, preloadFrames: heightPreload, strictFrames: strictFrames && !retainPreviousFrame });
+    useModelContours({ kind: 'height', map, enabled: heightField !== null, frame: heightFrame, preloadFrames: heightPreload, strictFrames: strictFrames && !retainPreviousFrame, look: contourLook });
     const frameKey = frame ? modelFrameId(frame) : null;
 
     // A computed ensemble product reads many members: how far along it is, and how many it found once done.
@@ -258,7 +262,7 @@ export function useModelFieldLayer({
     }, [dataset.shortLabel, field, colormap, model, units, strictFrames, frameKey]);
 
     const barbsOn = showBarbs && field !== null && isVectorField(field, model) && (!strictFrames || retainPreviousFrame || shownFrame === frameKey);
-    const barbsFrame = useModelBarbs({ map, layerRef, enabled: barbsOn, shownFrame, readoutVersion, ...(layerId ? { id: `${layerId}-barbs` } : {}) });
+    const barbsFrame = useModelBarbs({ map, layerRef, enabled: barbsOn, shownFrame, readoutVersion, spacingPx: barbSpacingPx, ...(layerId ? { id: `${layerId}-barbs` } : {}) });
     // Barbs are drawn from the shown frame's readout data a moment after the frame is shown; an export waits for them.
     const barbsDrawn = !barbsOn || (shownFrame !== null && barbsFrame === shownFrame);
 

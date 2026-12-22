@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronDown, Copy, Download, Plus, X } from 'lucide-react';
 import { EXPORT_LIMITS, EXPORT_REGION_GROUPS, EXPORT_REGIONS, EXPORT_SIZES, type ExportFormat, type ExportRegionId, type ExportSizeId } from '@/config/models/export';
-import { defaultFormat, defaultSettings, exportSize, formatsFor, type ExportSettings } from '@/utils/models/export/settings';
+import { defaultFormat, defaultSettings, exportSize, formatsFor, type ExportPreferences, type ExportSettings } from '@/utils/models/export/settings';
 import { parseExportSettings, serializeExportSettings } from '@/utils/models/export/settingsParams';
 import { toAutomationQuery } from '@/utils/models/export/automation';
 import { extendsPastDomain, projectionReason } from '@/utils/models/export/projection';
@@ -36,6 +36,8 @@ type BlendSource = Extract<ExportSettings['source'], { kind: 'blend' }>;
 interface Props {
     viewer: Viewer;
     quality: MapRenderQuality;
+    /** What a new export starts with. */
+    prefer: ExportPreferences;
     isPhone: boolean;
     onClose: () => void;
 }
@@ -157,7 +159,7 @@ function FieldSelect({ id, model, product, fields, value, onChange }: {
 }
 
 /** The export studio: settings on the left; the region map, the progress or the result on the right. */
-export function ExportStudio({ viewer, quality, isPhone, onClose }: Props) {
+export function ExportStudio({ viewer, quality, prefer, isPhone, onClose }: Props) {
     const uid = useId();
     const [seed] = useState(() => {
         const p = viewer.panels[viewer.active];
@@ -166,7 +168,7 @@ export function ExportStudio({ viewer, quality, isPhone, onClose }: Props) {
     });
     // A reload or a shared link brings the studio back as it was left.
     const [settings, setSettings] = useState<ExportSettings>(() => {
-        const defaults = defaultSettings(seed);
+        const defaults = defaultSettings(seed, prefer);
         return viewer.exportText ? parseExportSettings(viewer.exportText, defaults) : defaults;
     });
     const setExportText = viewer.setExportText;
@@ -544,7 +546,7 @@ export function ExportStudio({ viewer, quality, isPhone, onClose }: Props) {
             <div className={styles.grid}>
                 <div className={styles.left}>
                     <fieldset className={styles.form} disabled={running} aria-label="Export settings">
-                        <Segmented<Mode> label="Mode" value={settings.mode} onChange={mode => update({ mode, format: defaultFormat(mode) })} options={[{ value: 'image', label: 'Image' }, { value: 'video', label: 'Video' }]} />
+                        <Segmented<Mode> label="Mode" value={settings.mode} onChange={mode => update({ mode, format: mode === 'image' ? prefer.format : defaultFormat(mode) })} options={[{ value: 'image', label: 'Image' }, { value: 'video', label: 'Video' }]} />
                         {sourceSection}
                         {timeSection}
                         {mapSection}

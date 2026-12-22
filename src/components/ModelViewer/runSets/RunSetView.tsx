@@ -13,6 +13,7 @@ import { isobarFrameRef, useModelFieldLayer } from '../../Map/maplibre/useModelF
 import ColormapTooltip from '../../UI/DataDisplay/ColormapTooltip';
 import type { useModelViewer } from '../useModelViewer';
 import { runRows } from '../viewerRuns';
+import { panelLook } from '../settings/panelLook';
 import { DataCredit } from '../ViewerWindows';
 import {
     DPROGDT_MAX, DPROGDT_MIN, RUN_SET_TITLES, STAMPS_PER_PAGE, dprogdtLimit, gridColumns, runSetUnavailable, stampPage, stampsFor, type RunSetMode,
@@ -24,8 +25,6 @@ import styles from './RunSets.module.css';
 type Viewer = ReturnType<typeof useModelViewer>;
 const NO_FRAMES: readonly ModelFrameRef[] = [];
 const NO_LAYERS: [] = [];
-/** The panels' field opacity, so a set reads like the panels it stands in for. */
-const FIELD_OPACITY = 0.7;
 const COUNTS = Array.from({ length: DPROGDT_MAX - DPROGDT_MIN + 1 }, (_, i) => DPROGDT_MIN + i);
 
 /** `12/02 | 18Z`, as the panels write a valid time. */
@@ -180,9 +179,11 @@ interface TileProps extends SetProps {
 function SetTile({ viewer, settings, bind, slot, frame, isobars = null, name, label, small = false }: TileProps) {
     const { mapContainerRef, mapInstance } = useMapLibreMapInstance(settings.mapRenderQuality, small ? { globe: true, pixelRatio: 1 } : { globe: true });
     useEffect(() => { bind(slot, mapInstance); return () => bind(slot, null); }, [bind, slot, mapInstance]);
+    // The panels' look, so a set reads like the panels it stands in for.
+    const look = panelLook(settings);
     const layer = useModelFieldLayer({
         map: mapInstance, model: frame.model, fieldId: frame.fieldId, frame, preloadFrames: NO_FRAMES, isobars,
-        opacity: FIELD_OPACITY, colormaps: viewer.colormaps, tempUnit: viewer.units.tempUnit, windSpeedUnit: viewer.units.windSpeedUnit,
+        opacity: look.opacity, autoHeightContours: look.heightContours, contourLook: look.contours, colormaps: viewer.colormaps, tempUnit: viewer.units.tempUnit, windSpeedUnit: viewer.units.windSpeedUnit,
         showBarbs: false, isPlaying: false, strictFrames: true, retainPreviousFrame: true,
     });
     const id = modelFrameId(frame);

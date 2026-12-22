@@ -44,13 +44,15 @@ interface Props {
     enabled: boolean;
     /** The wind to trace (`streamlineFrame`), or null when the field is not one. */
     frame: ModelFrameRef | null;
+    /** Distance between neighbouring lines, CSS pixels. */
+    spacingPx: number;
 }
 
 /**
  * Streamlines of one wind field, traced in the models worker over the visible map and redrawn when the frame
  * changes or the map settles. The lines of the last view stay until the new ones arrive.
  */
-export function useStreamlines({ map, slot, enabled, frame }: Props): void {
+export function useStreamlines({ map, slot, enabled, frame, spacingPx }: Props): void {
     const frameRef = useRef(frame);
     const scheduleRef = useRef<(() => void) | null>(null);
     const frameKey = frame ? modelFrameId(frame) : null;
@@ -82,7 +84,7 @@ export function useStreamlines({ map, slot, enabled, frame }: Props): void {
             // Another wind or no wind: the old lines say nothing about the new field.
             if (scope !== drawnScope) { drawnScope = scope; draw(EMPTY); }
             const bounds = map.getBounds();
-            const view = current ? streamlineView({ west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() }, map.getZoom(), streamlineCoverage(current.model)) : null;
+            const view = current ? streamlineView({ west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() }, map.getZoom(), streamlineCoverage(current.model), spacingPx) : null;
             const id = current && view ? `${modelFrameId(current)}|${view.key}` : '';
             if (id === wanted) return;
             wanted = id;
@@ -123,7 +125,7 @@ export function useStreamlines({ map, slot, enabled, frame }: Props): void {
             // The arrow image is shared by every set on the map, so it stays.
             for (const id of LAYERS) unregisterLayerSlot(map, id);
         };
-    }, [map, enabled, slot]);
+    }, [map, enabled, slot, spacingPx]);
 
     useEffect(() => {
         frameRef.current = frame;

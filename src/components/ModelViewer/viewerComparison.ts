@@ -49,12 +49,12 @@ export function plainPanel(panel: PanelEntry): PanelSelection {
     return isComparisonPanel(panel) ? selectionOf(panel.compare.operands[0]) : panel;
 }
 
-const panelSelection = (state: ViewerState): PanelSelection => {
+const panelSelection = (state: ViewerState, isobars = true): PanelSelection => {
     const ens = getDataset(state.model).ensemble;
     // The member product always has a member; a link that names none opens on the first.
     const member = state.member ?? (state.product === 'member' && ens ? firstMember(ens) : undefined);
     return {
-        model: state.model, product: state.product, run: state.run, field: state.field, showIsobars: isobarsDefault(state.field), showBarbs: false,
+        model: state.model, product: state.product, run: state.run, field: state.field, showIsobars: isobars && isobarsDefault(state.field), showBarbs: false,
         ...(member !== undefined ? { member } : {}),
         ...(state.threshold ? { threshold: state.threshold } : {}),
     };
@@ -80,10 +80,11 @@ export function memberPreset(base: PanelSelection, count: 2 | 4): PanelSelection
     return set.slice(0, count).map(({ member, threshold, ...rest }) => ({ ...rest, ...(member !== undefined ? { member } : {}), ...(threshold ? { threshold } : {}) }));
 }
 
-export function parseComparison(query: URLSearchParams, initial: ViewerState) {
+/** `isobars` false (a setting) opens the top-level selection without them; a panel's own link always says what it had. */
+export function parseComparison(query: URLSearchParams, initial: ViewerState, isobars = true) {
     const layout: PanelCount = query.get('layout') === '4' ? 4 : query.get('layout') === '2' ? 2 : 1;
     // One panel's draw style and layers sit in the top-level link; more panels carry their own.
-    const panels: PanelEntry[] = [{ ...panelSelection(initial), ...readLayerParams(query) }];
+    const panels: PanelEntry[] = [{ ...panelSelection(initial, isobars), ...readLayerParams(query) }];
     const notes: string[] = [];
     if (layout > 1) {
         for (let i = 0; i < 4; i++) {

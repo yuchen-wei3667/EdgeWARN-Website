@@ -58,7 +58,7 @@ function harness() {
     const layer = { hasPendingFrame: false, shownFrame: 'f', readoutPending: false, sampler: () => () => null };
     const layerRef = { current: layer };
     return {
-        timers, idle, layer,
+        timers, idle, layer, map,
         render: props => { position = 0; return context.exports.useModelBarbs({ map, layerRef, enabled: true, shownFrame: 'f', ...props }); },
     };
 }
@@ -87,6 +87,18 @@ test('the hook reports the frame its barbs are on screen for: not while the read
     assert.equal(env.render({ readoutVersion: 1 }), null, 'drawn, but the source has not loaded the data yet');
     env.idle.at(-1)();
     assert.equal(env.render({ readoutVersion: 1 }), 'f', 'on screen at the next idle');
+});
+
+test('a draw that finds the style still loading is made again once the map settles', () => {
+    const env = harness();
+    env.map.isStyleLoaded = () => false;
+    env.render({ readoutVersion: 0, spacingPx: 36 });
+    env.timers.at(-1).fn();
+    assert.equal(env.idle.length, 1, 'it waits for the map');
+    env.map.isStyleLoaded = () => true;
+    const before = env.timers.length;
+    env.idle.at(-1)();
+    assert.equal(env.timers.length, before + 1, 'and draws again');
 });
 
 test('the export waits for the barbs of a frame before it draws it', () => {

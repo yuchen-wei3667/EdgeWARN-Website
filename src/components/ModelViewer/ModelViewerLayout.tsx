@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Camera, CloudSun, Crosshair, Database, Keyboard, MapPin, Menu, X } from 'lucide-react';
+import { Camera, CloudSun, Crosshair, Database, Keyboard, MapPin, Menu, Settings, X } from 'lucide-react';
 import { fieldsForModel, getModelField, VIEWER_MODEL_IDS, type ModelFieldDef } from '@edgewarn/web-utils/models';
 import type { WindSpeedUnit } from '@edgewarn/web-utils/met';
 import { SideRail, type RailButtonDef, type RailLook } from '../Map/ui/SideRail';
@@ -37,6 +37,7 @@ import { MapToolbar } from '../UI/MapControls/MapToolbar';
 import { StormPathTool } from '../UI/MapControls/StormPathTool';
 import { DistanceTool } from '../UI/MapControls/DistanceTool';
 import { CircleTool } from '../UI/MapControls/CircleTool';
+import { ViewerSettings } from './settings/ViewerSettings';
 import { usePointPopup } from './usePointPopup';
 import { MODEL_CONTOUR_STYLE } from '@/config/modelContourStyle';
 
@@ -47,6 +48,7 @@ const ICONS: Record<ViewerWindowId, RailButtonDef<ViewerWindowId>['icon']> = {
     help: Keyboard,
     point: Crosshair,
     export: Camera,
+    settings: Settings,
 };
 
 const TITLES: Record<ViewerWindowId, string> = {
@@ -56,6 +58,7 @@ const TITLES: Record<ViewerWindowId, string> = {
     help: 'Keyboard shortcuts',
     point: 'Meteogram',
     export: 'Export',
+    settings: 'Settings',
 };
 
 interface Props {
@@ -118,6 +121,8 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
         point: <PointAnalysisPanel viewer={viewer} tempUnit={tempUnit} windSpeedUnit={windSpeedUnit} />,
         // The studio is an overlay of its own, never a window or sheet body.
         export: null,
+        // Nor is Settings: a docked panel on a desktop, a sheet of its own on a phone.
+        settings: null,
     };
 
     const modelPicker = (inline: boolean) => (
@@ -215,6 +220,8 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
                     </aside>
                 )}
 
+                <ViewerSettings open={viewer.isWindowOpen('settings')} onClose={() => viewer.toggleWindow('settings')} phone={isPhone} />
+
                 <div className="flex flex-col flex-1 relative overflow-hidden min-w-0 ew-map-main">
                     <div className={styles.mapArea}>
                         {viewer.runSet ? <RunSetView viewer={viewer} settings={settings} /> : <>
@@ -244,7 +251,7 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
 
                         {!isPhone && <FloatingWindowLayer windows={windows} definitions={definitions} mapShortcuts={false} />}
 
-                        {viewer.exportOpen && <ExportStudio viewer={viewer} quality={settings.mapRenderQuality} isPhone={isPhone} onClose={viewer.closeExport} />}
+                        {viewer.exportOpen && <ExportStudio viewer={viewer} quality={settings.mapRenderQuality} prefer={{ format: settings.modelsExportFormat, sizeId: settings.modelsExportSize, fps: settings.modelsExportFps }} isPhone={isPhone} onClose={viewer.closeExport} />}
 
                         {isPhone && (
                             <>
@@ -262,6 +269,7 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
                                                 </button>
                                             ))}
                                         </div>
+                                        <button type="button" className={styles.close} aria-label="Settings" onClick={() => viewer.toggleWindow('settings')}><Settings aria-hidden="true" /></button>
                                         <button type="button" className={styles.close} aria-label="Close menu" onClick={viewer.closeSheet}><X aria-hidden="true" /></button>
                                     </div>
                                     {sheetItem === 'models' && <div className={styles.picks}>{modelPicker(false)}{runPicker}</div>}
@@ -279,6 +287,7 @@ export function ModelViewerLayout({ viewer, settings, isPhone, tempUnit, windSpe
                         lastPublished={lastPublished}
                         chip={chip}
                         validMs={viewer.validMs}
+                        localClock={viewer.localClock}
                         statusText={viewer.playNote}
                         onSeek={viewer.seek}
                         onStep={viewer.stepBy}

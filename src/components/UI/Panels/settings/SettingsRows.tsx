@@ -19,8 +19,16 @@ import type { LocationTrackingStatus } from '@/components/Map/hooks/useLocationA
 import type { SettingItem } from './settingsModel';
 import styles from './settings.module.css';
 
-/** What the window needs from the map that is not a setting. */
-export interface SettingsEnv {
+/** What every page's rows need that is not a setting. */
+export interface PageEnv {
+    /** The page's query to keep as "My view". */
+    currentView: () => string;
+    /** Runs the first-visit tour (desktop); it starts once the window has closed. */
+    onReplayTour?: () => void;
+}
+
+/** What the map's own rows (location, alerts, servers, colour tables) also need. */
+export interface SettingsEnv extends PageEnv {
     location: {
         manual: boolean;
         name: string;
@@ -29,10 +37,6 @@ export interface SettingsEnv {
     };
     dismissedCount: number;
     onRestoreDismissed: () => void;
-    /** The map query to keep as "My view". */
-    currentView: () => string;
-    /** Runs the first-visit tour (desktop); it starts once the window has closed. */
-    onReplayTour?: () => void;
     connection: {
         apiUrl: string;
         status: ConnectionStatus;
@@ -43,21 +47,26 @@ export interface SettingsEnv {
     colormaps: Colormap[];
 }
 
-export interface RowContext {
+export interface RowContext<E extends PageEnv = PageEnv> {
     settings: AppSettings;
-    env: SettingsEnv;
+    env: E;
     phone: boolean;
     terms: readonly string[];
     /** The footer says "Saved" for a moment. */
     saved: () => void;
     /** Opens a page a level further down. */
     openPage: (page: string, opener: HTMLElement) => void;
+    /** The line under a page's link. */
+    pageSummary: (page: string) => string;
     /** The tour runs when the window closes. */
     queueTour: () => void;
     /** Facts the section summaries share: the cache size and the server name. */
     cacheMb: number | null;
     setCacheMb: (mb: number | null) => void;
 }
+
+type MapRowContext = RowContext<SettingsEnv>;
+const isMapContext = (ctx: RowContext): ctx is MapRowContext => 'connection' in ctx.env;
 
 const TRANSIENT_MS = 1600;
 const MB = 1024 * 1024;
@@ -189,7 +198,7 @@ function ChipsRow({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
     );
 }
 
-function LocationRow({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
+function LocationRow({ item, ctx }: { item: SettingItem; ctx: MapRowContext }) {
     const { manual, name, status, onUseGps } = ctx.env.location;
     const [transient, show] = useTransient();
     const error = !manual && (status.error || status.permission === 'denied');
@@ -230,7 +239,7 @@ function ToneRow({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
     );
 }
 
-function DismissedRow({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
+function DismissedRow({ item, ctx }: { item: SettingItem; ctx: MapRowContext }) {
     const n = ctx.env.dismissedCount;
     return (
         <Row item={item} ctx={ctx} description={n ? `${n} hidden until they expire or for an hour` : 'None hidden'}>
@@ -240,11 +249,12 @@ function DismissedRow({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
 }
 
 function SaveViewRow({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
-    const savedOnce = ctx.settings.savedView !== null;
+    const key = item.setting!;
+    const savedOnce = ctx.settings[key] !== null;
     return (
         <Row item={item} ctx={ctx}>
             <button type="button" className={styles.button}
-                onClick={() => updateSettings({ savedView: ctx.env.currentView(), startupView: 'saved' })}>
+                onClick={() => updateSettings({ [key]: ctx.env.currentView(), [item.startup!]: 'saved' })}>
                 {savedOnce ? 'Save again' : 'Save this view'}
             </button>
         </Row>
@@ -272,19 +282,19 @@ function OpacitiesRow({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
     );
 }
 
-function SubpageRow({ item, ctx, summary }: { item: SettingItem; ctx: RowContext; summary: string }) {
+function SubpageRow({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
     return (
         <button type="button" className={styles.subRow} onClick={(event) => ctx.openPage(item.page!, event.currentTarget)}>
             <span className={styles.label}>
                 <Highlight text={item.label} terms={ctx.terms} />
-                <span className={styles.description}>{summary}</span>
+                <span className={styles.description}>{ctx.pageSummary(item.page!)}</span>
             </span>
             <ChevronRight className={`${styles.icon} ${styles.chevron}`} aria-hidden="true" />
         </button>
     );
 }
 
-function ColorTableRowView({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
+function ColorTableRowView({ item, ctx }: { item: SettingItem; ctx: MapRowContext }) {
     const { source, product } = item.table!;
     const key = colorTableKey(source, product);
     const setting = useColorTableSettings()[key];
@@ -322,7 +332,7 @@ function ColorTableRowView({ item, ctx }: { item: SettingItem; ctx: RowContext }
     );
 }
 
-function RangeTextRow({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
+function RangeTextRow({ item, ctx }: { item: SettingItem; ctx: MapRowContext }) {
     const [min, max] = getNexradValueRange('DBZH', tableColormap('nexrad', 'DBZH', ctx.env.colormaps));
     return (
         <Row item={item} ctx={ctx}>
@@ -410,7 +420,7 @@ export function serverNameFor(apiUrl: string): string {
     return serverList().find((s) => s.url === apiUrl)?.name ?? 'Custom server';
 }
 
-function ServersRow({ ctx }: { ctx: RowContext }) {
+function ServersRow({ ctx }: { ctx: MapRowContext }) {
     const { apiUrl, status, error, connect } = ctx.env.connection;
     const [servers, setServers] = useState<Server[]>(serverList);
     const [ms, setMs] = useState<Record<string, number | null | 'probing'>>({});
@@ -488,25 +498,33 @@ function ServersRow({ ctx }: { ctx: RowContext }) {
     );
 }
 
-/** One row, by kind. `summaries` holds the line under each page link. */
-export function SettingRowView({ item, ctx, summaries }: { item: SettingItem; ctx: RowContext; summaries: Record<string, string> }) {
+/** The rows only the map has, which read the map's own environment. */
+function MapRowView({ item, ctx }: { item: SettingItem; ctx: MapRowContext }) {
+    switch (item.kind) {
+        case 'location': return <LocationRow item={item} ctx={ctx} />;
+        case 'dismissed': return <DismissedRow item={item} ctx={ctx} />;
+        case 'colorTable': return <ColorTableRowView item={item} ctx={ctx} />;
+        case 'rangeText': return <RangeTextRow item={item} ctx={ctx} />;
+        case 'servers': return <ServersRow ctx={ctx} />;
+        default: return null;
+    }
+}
+
+/** One row, by kind. */
+export function SettingRowView({ item, ctx }: { item: SettingItem; ctx: RowContext }) {
     if (ctx.phone && item.desktopOnly) return null;
     switch (item.kind) {
         case 'toggle': return <ToggleRow item={item} ctx={ctx} />;
         case 'segment': return <SegmentRow item={item} ctx={ctx} />;
         case 'range': return <RangeRow item={item} ctx={ctx} />;
         case 'chips': return <ChipsRow item={item} ctx={ctx} />;
-        case 'location': return <LocationRow item={item} ctx={ctx} />;
         case 'tone': return <ToneRow item={item} ctx={ctx} />;
-        case 'dismissed': return <DismissedRow item={item} ctx={ctx} />;
         case 'saveView': return <SaveViewRow item={item} ctx={ctx} />;
         case 'opacities': return <OpacitiesRow item={item} ctx={ctx} />;
-        case 'subpage': return <SubpageRow item={item} ctx={ctx} summary={summaries[item.page!] ?? ''} />;
-        case 'colorTable': return <ColorTableRowView item={item} ctx={ctx} />;
-        case 'rangeText': return <RangeTextRow item={item} ctx={ctx} />;
+        case 'subpage': return <SubpageRow item={item} ctx={ctx} />;
         case 'cache': return <CacheRow item={item} ctx={ctx} />;
         case 'tips': return <TipsRow item={item} ctx={ctx} />;
         case 'keys': return <KeysRow item={item} ctx={ctx} />;
-        case 'servers': return <ServersRow ctx={ctx} />;
+        default: return isMapContext(ctx) ? <MapRowView item={item} ctx={ctx} /> : null;
     }
 }

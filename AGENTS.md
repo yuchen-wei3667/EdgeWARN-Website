@@ -29,7 +29,8 @@ Next.js 16 (App Router), TypeScript, Tailwind CSS 4, MapLibre GL JS (every map, 
 - **Archive mode** (`archive/`): the calendar button (G) or the phone sheet's Archive tab picks a past time from 1 Jan 2021 and a 1/3/6/12 h window; `useMapConnection.enterArchive` swaps the timeline for that window's 2-minute frames (`fillTimelineGaps`), so playback, preload and the MRMS/GOES listings run unchanged and no EdgeWARN Core is needed. Live-only layers (EdgeWARN cells and alerts, outlooks, models, station plots, gauges...) are one list in `archive/liveOnly.ts`, read by the map (`archiveLayerView`) and the layer picker; NWS alerts come from the IEM archive (Warning Replay). GOES before GOES-19 took the East slot lists the older satellite's bucket; a NEXRAD station lists the window's Level III / Level II volumes (`utils/nexrad/archiveVolumes.ts`). URL: `archive`, `aw`.
 - **Radar mode:** opening a NEXRAD station (`nexradSiteId`) hides MRMS and makes the timeline the station's volumes.
 - **Layer picker** (`UI/Panels/layerPicker/`): rows built from the MRMS/GOES catalogs; `layerBindings` maps them onto `useLayerState` setters, where source exclusivity lives.
-- **Settings** (`UI/Panels/settings/`): a modal over the map on desktop and a sheet on phones (the sheet's gear opens it), with five sections you drill into and a search over every row (`settingsModel.ts`). Values live in `hooks/useSettings.ts`, one store per page shared by every caller and kept in step across tabs; new keys go through `sanitizeSettings`. Code outside React reads `getSettings()`. Every unit and clock on screen goes through `utils/units/displayUnits.ts`.
+- **Settings** (`UI/Panels/settings/`): a modal over the map on desktop and a sheet on phones (the sheet's gear opens it), with five sections you drill into and a search over every row (`settingsModel.ts`). Values live in `hooks/useSettings.ts`, one store per page shared by every caller and kept in step across tabs; new keys go through `sanitizeSettings`. Code outside React reads `getSettings()`. Every unit and clock on screen goes through `utils/units/displayUnits.ts`. The inside of the window (search, sections, pages) is `useSettingsPanes.tsx` and takes a page's `SettingsCatalog`; the map's is `mapCatalog.tsx`.
+- **/models settings** (`ModelViewer/settings/`): the same inside, docked beside the rail in the Models panel's place on desktop (no scrim, so changes show on the maps) and the map's Settings sheet on phones. Its own keys start with `models`; units, clock format, hover readout, render quality and motion are the map's rows and values (`shared()` in `modelsSettings.ts`). `panelLook.ts` turns the drawing settings into what panels, run sets and exports draw with; `startupView.ts` picks the view a bare `/models` opens on. A link always wins over a setting.
 
 ## What's new modal (`src/components/WhatsNew/`)
 The map, models and dashboard layouts render `WhatsNew`, which shows the releases missing from that page's `versionsLooked` list in localStorage (`ew-versions-looked`, one list per page). A first visit shows only the newest release; dismissing appends every version shown. Notes come from `CHANGELOG.md` (current version only) and `content/releases/<version>.md` (older ones), parsed by `utils/releases/releaseNotes.ts` and read on the server by `server/releases/releaseNotes.ts`, so each page gets only its newest few releases. On the map it waits for the first-visit tour (`ui/tour/tourSeen.ts`). Release flow: `CONTRIBUTING.md`, "Release notes".
@@ -59,3 +60,13 @@ The map, models and dashboard layouts render `WhatsNew`, which shows the release
 
 ## Getting started
 Node.js 22.18 or later, `npm ci`, then `npm run dev` and open http://localhost:3000. The backend is optional for UI work. Configuration is in `README.md` and `.env.example`.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

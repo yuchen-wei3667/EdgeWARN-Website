@@ -20,7 +20,9 @@ import { LocationTool } from '../UI/MapControls/LocationTool';
 import { StormPathTool } from '../UI/MapControls/StormPathTool';
 import ColormapLegend from '../UI/DataDisplay/ColormapLegend';
 import ColormapTooltip from '../UI/DataDisplay/ColormapTooltip';
-import { SettingsDialog, type SettingsEnv } from '../UI/Panels/settings/SettingsDialog';
+import { SettingsDialog } from '../UI/Panels/settings/SettingsDialog';
+import { MAP_CATALOG } from '../UI/Panels/settings/mapCatalog';
+import type { SettingsEnv } from '../UI/Panels/settings/SettingsRows';
 import { TopBar, SideRail, MapClickContentPicker, type RailItem } from './ui';
 import { TimelineBar } from './ui/timeline/TimelineBar';
 import type { FrameStatus, TimelineLamp } from './hooks/useTimelineFrameStatus';
@@ -562,7 +564,7 @@ export function MapLayout({
             </div>
             )}
 
-            <SettingsDialog open={isSettingsOpen} onClose={onCloseSettings} phone={isPhone} env={settingsEnv} />
+            <SettingsDialog open={isSettingsOpen} onClose={onCloseSettings} phone={isPhone} catalog={MAP_CATALOG} env={settingsEnv} />
 
             <div
                 id="map-container-inner"

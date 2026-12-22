@@ -9,7 +9,8 @@ import { TimelineLegendCard, type LegendLine } from '../Map/ui/timeline/Timeline
 import type { TimelineRailSlot } from '../Map/ui/timeline/slots';
 import { TimePicker } from '../Map/ui/timeline/TimePicker';
 import styles from '../Map/ui/timeline/TimelineBar.module.css';
-import { cellState, clockText, type StepCell } from './forecastStepBar';
+import type { ClockUnits } from '@/utils/units/displayUnits';
+import { cellState, clockText, localTimeText, type StepCell } from './forecastStepBar';
 import viewerStyles from './ModelViewer.module.css';
 
 interface ForecastStepBarProps {
@@ -38,6 +39,8 @@ interface ForecastStepBarProps {
     playBlocked?: string | null;
     /** Anchored above the controls: the heads-up before a comparison animates. */
     headsUp?: ReactNode;
+    /** Shows the valid time in this clock too, beside UTC. */
+    localClock?: ClockUnits | null;
     /** Leaves out the colour-scale card, for a page with no field on a map. */
     hideLegend?: boolean;
 }
@@ -50,9 +53,10 @@ const PAGE_CELLS = 12;
  * after a point (hourly, then 3-hourly) is drawn in true time.
  */
 export function ForecastStepBar({
-    cells, index, isDrawable, isPlaying, lastPublished, chip, validMs, statusText, onSeek, onStep, onTogglePlay, colormap, legends, lines, playBlocked = null, headsUp = null, hideLegend = false,
+    cells, index, isDrawable, isPlaying, lastPublished, chip, validMs, statusText, onSeek, onStep, onTogglePlay, colormap, legends, lines, playBlocked = null, headsUp = null, localClock = null, hideLegend = false,
 }:ForecastStepBarProps) {
     const { day, time } = clockText(validMs);
+    const local = localTimeText(validMs, localClock);
     // The picker reads timeline slots; a step is one forecast slot whose frame is its index.
     const slots = useMemo<TimelineRailSlot[]>(
         () => cells.map((cell) => ({ time: cell.hour.time, frame: cell.index, weight: cell.span, forecast: cell.hour })),
@@ -93,7 +97,7 @@ export function ForecastStepBar({
             {!hideLegend && <TimelineLegendCard colormap={legend} availableColormaps={[...scales]} selectedIndex={Math.max(0, scales.indexOf(legend as Colormap))} onSelect={(i) => setPicked(scales[i]?.name ?? null)} lines={lines} />}
             <div className={styles.bar} data-picker="true">
                 <div className={styles.clock} data-forecast="true">
-                    <span className={styles.clockDate}>{day}</span>
+                    <span className={styles.clockDate}><span>{day}</span>{local && <span>{local}</span>}</span>
                     <span className={styles.clockRow}>
                         <span className={styles.clockTime}>{time}</span>
                         <ModeChip chip={chip} />

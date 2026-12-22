@@ -36,10 +36,10 @@ const round = (value: number, decimals: number) => Number(value.toFixed(decimals
 /** Two significant figures: separations a zoom step apart differ, a pan does not. */
 const tidyKm = (km: number) => Number(km.toPrecision(2));
 
-/** Separation between lines at a zoom and latitude: a fixed spacing on screen. */
-export function separationAt(zoom: number, lat: number): number {
+/** Separation between lines at a zoom and latitude: a fixed spacing on screen, in CSS pixels. */
+export function separationAt(zoom: number, lat: number, spacingPx: number = STYLE.spacingPx): number {
     const metresPerPixel = METRES_PER_PIXEL_Z0 * Math.cos(Math.min(MAX_LAT, Math.abs(lat)) * Math.PI / 180) / 2 ** zoom;
-    const km = STYLE.spacingPx * metresPerPixel / 1000;
+    const km = spacingPx * metresPerPixel / 1000;
     return tidyKm(Math.min(STYLE.maxSeparationKm, Math.max(STYLE.minSeparationKm, km)));
 }
 
@@ -52,6 +52,7 @@ export function streamlineView(
     view: { west: number; south: number; east: number; north: number },
     zoom: number,
     coverage: readonly [number, number, number, number] | null,
+    spacingPx?: number,
 ): StreamlineView | null {
     let west = view.west;
     let east = view.east;
@@ -79,7 +80,7 @@ export function streamlineView(
     if (!(east > west && north > south)) return null;
     const bounds = { west: round(west, BOX_DECIMALS), south: round(south, BOX_DECIMALS), east: round(east, BOX_DECIMALS), north: round(north, BOX_DECIMALS) };
     if (!(bounds.east > bounds.west && bounds.north > bounds.south)) return null;
-    const separationKm = separationAt(zoom, (south + north) / 2);
+    const separationKm = separationAt(zoom, (south + north) / 2, spacingPx);
     return { bounds, separationKm, key: `${bounds.west},${bounds.south},${bounds.east},${bounds.north}@${separationKm}` };
 }
 

@@ -11,6 +11,8 @@ import { exportJobReducer, startExportJob, type ExportJobState } from '@/utils/m
 import type { MapRenderQuality } from '../../Map/maplibre/mapPixelRatio';
 import type { WindSpeedUnit } from '@edgewarn/web-utils/met';
 import { useMapLibreMapInstance } from '../../Map/maplibre/useMapLibreMapInstance';
+import { useSettings } from '@/hooks/useSettings';
+import { panelLook } from '../settings/panelLook';
 import { useViewerPanel, type usePanelCatalog } from '../useViewerPanel';
 import type { PanelEntry } from '../viewerComparison';
 import type { StormTrack } from '@edgewarn/web-utils/models';
@@ -56,6 +58,8 @@ const NO_CONTEXT = 'Not enough graphics memory; close other panels and try again
  * and frees its WebGL context.
  */
 export function ExportRenderer({ job, catalog, quality, colormaps, tempUnit, windSpeedUnit, storm, tracks, onState, onDone, onFail }: Props) {
+    // The studio and /automation/models both draw the way this device's /models does.
+    const { settings } = useSettings();
     const { mapContainerRef, mapInstance } = useMapLibreMapInstance(quality, { pixelRatio: 1, preserveDrawingBuffer: true });
     const [ready, setReady] = useState<MapLibreMap | null>(null);
 
@@ -90,7 +94,7 @@ export function ExportRenderer({ job, catalog, quality, colormaps, tempUnit, win
     const panel = useViewerPanel({
         catalog, map: ready, validMs: job.times[index] ?? null,
         preloadTimes: job.times.slice(index + 1, index + 1 + EXPORT_LIMITS.preloadAhead),
-        colormaps, tempUnit, windSpeedUnit, playing: false, storm,
+        colormaps, tempUnit, windSpeedUnit, playing: false, storm, look: panelLook(settings),
     });
     useStormTrackLayer(ready, tracks, job.times[index] ?? null);
     useExportJob({
