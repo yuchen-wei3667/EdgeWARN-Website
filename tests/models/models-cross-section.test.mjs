@@ -243,6 +243,13 @@ test('sampleAlong reads only the chunks the line touches and interpolates biline
     assert.deepEqual(reads.sort(), ['0,0', '0,32', '32,32', '32,64']);
 });
 
+test('sampleAlong counts an open-water cell of the terrain as sea level before blending it with the land', async () => {
+    const reader = { getDimensions: () => [2, 2], getChunkDimensions: () => [2, 2], read: async () => Float32Array.of(1000, 1000, 1000, -999) };
+    const at = (...nodata) => sampleAlong(reader, [0.5], [0.5], new AbortController().signal, false, ...nodata);
+    assert.deepEqual([...await at(-900)], [750]);
+    assert.deepEqual([...await at()], [500.25], 'other fields keep every value');
+});
+
 const LEVELS = [1000, 850, 500, 100];
 const fullView = (grid) => viewOf(FULL_WINDOW, grid);
 const rising = (n, levels, at) => Float32Array.from({ length: n * levels.length }, (_, i) => at(Math.floor(i / n), i % n));

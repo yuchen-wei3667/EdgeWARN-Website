@@ -1,4 +1,5 @@
 import { OmDataType, OmFileReader } from '@openmeteo/file-reader';
+import { SOUNDING_TERRAIN_NODATA_M } from '../../../config/sounding.ts';
 import { ExpiringMap } from '../../helpers/expiringMap.ts';
 import type { PointSectionDone, PointSectionRequest, PointSeriesDone, PointSeriesMessage, PointSeriesRequest, PointSeriesVariable, PointStaticRequest, PointWorkerResponse, SectionStage } from '../pointSeriesProtocol.ts';
 import { ModelHttpError, ModelMissing, RangeSource, type RangeReadStats } from '@edgewarn/web-utils/models';
@@ -64,9 +65,10 @@ export const spatialFileName = (ms: number): string => `${new Date(ms).toISOStri
 /**
  * Bilinear (or nearest) values of a `[row, column]` array at fractional positions, reading only the chunks those cells fall in (one
  * read per chunk; the byte source merges a chunk row's neighbours into one request). A line across a 3 km grid touches
- * a dozen or two of the 32 x 32 chunks, a few KB, where the whole field is about a megabyte.
+ * a dozen or two of the 32 x 32 chunks, a few KB, where the whole field is about a megabyte. A cell at or below
+ * `nodata` counts as 0, before it is blended with its neighbours.
  */
-export async function sampleAlong(reader: OmFileReader, is: readonly number[], js: readonly number[], signal: AbortSignal, nearest = false): Promise<Float32Array> {
+export async function sampleAlong(reader: OmFileReader, is: readonly number[], js: readonly number[], signal: AbortSignal, nearest = false, nodata = -Infinity): Promise<Float32Array> {
     const dims = reader.getDimensions();
     if (dims.length !== 2) throw new Error('A cross section needs a [row, column] array');
     const [ny, nx] = dims;
@@ -84,7 +86,8 @@ export async function sampleAlong(reader: OmFileReader, is: readonly number[], j
     }));
     const at = (x: number, y: number): number => {
         const b = blocks.get(chunkOf(x, y))!;
-        return b.data[(y - b.y0) * b.width + (x - b.x0)];
+        const value = b.data[(y - b.y0) * b.width + (x - b.x0)];
+        return value <= nodata ? 0 : value;
     };
     return Float32Array.from(cells, (c) => {
         let sum = 0, k = 0;
@@ -255,7 +258,7 @@ export class OmPointRunner {
             return null;
         }
         try {
-            const values = await sampleAlong(reader, req.i, req.j, signal);
+            const values = await sampleAlong(reader, req.i, req.j, signal, false, SOUNDING_TERRAIN_NODATA_M);
             this.terrain = { key, values };
             return values;
         } finally {
