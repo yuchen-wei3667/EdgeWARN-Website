@@ -1,10 +1,11 @@
 import { convertMetersPerSecond, dewpointFromRelativeHumidity, equivalentPotentialTemperature, mixingRatioHpa, thetaK, type WindSpeedUnit } from '@edgewarn/web-utils/met';
-import { SECTION_PALETTES } from '../../config/crossSection.ts';
+import { createColormapTextureData, findColormapByKey } from '@edgewarn/web-utils/colormap';
+import type { Colormap } from '../../types/index.ts';
 import { convertCelsius, tempLabel, windLabel } from '../units/displayUnits.ts';
 
 /**
- * What a cross section can show: the inputs each field is worked out from, its value at one sample, and the round
- * values, in the person's own units, where its colours change and its lines sit.
+ * What a cross section can show: the inputs each field is worked out from, its value at one sample, its colours, and
+ * the round values, in the person's own units, that its lines and colour bar mark.
  */
 
 export type SectionInput = 'temperature' | 'humidity' | 'wind' | 'vertical';
@@ -36,21 +37,19 @@ export interface SectionAir {
 
 export interface SectionUnits { tempUnit: 'C' | 'F'; windSpeedUnit: WindSpeedUnit }
 
-/** How a field is banded, in display units. */
+/** How a field is coloured and lined, in display units. */
 export interface SectionScale {
     unit: string;
     /** The field's own value in display units. */
     toDisplay: (value: number) => number;
     decimals: number;
-    /** Where one colour gives way to the next, ascending. */
-    edges: readonly number[];
-    /** One more than there are edges; the first and last are open-ended. */
-    colors: readonly string[];
-    /** Whether lines are drawn on the edges: not for a field so patchy that they would hide it. */
-    isLined: boolean;
-    /** Edges whose lines are heavier and labelled, and that the colour bar labels first. */
-    isMajor: (edge: number) => boolean;
-    /** The one edge drawn heaviest: freezing. */
+    /** The few values worth a labelled line, ascending; none for a field so patchy that lines would hide it. */
+    lines: readonly number[];
+    /** The colour bar's marks, ascending; the lines are among them. */
+    ticks: readonly number[];
+    /** The marks sit at even steps of the colours, whatever their values, instead of the colours running evenly with the value. */
+    isStepped?: boolean;
+    /** The one line drawn heaviest: freezing. */
     strong?: number;
     /** Whether rounding in the copy is smoothed out along the line; not for storm-sized features a cell or two wide. */
     isSmoothed: boolean;
@@ -66,7 +65,12 @@ export interface SectionField {
     inputs: readonly SectionInput[];
     value: (air: SectionAir) => number;
     scale: (units: SectionUnits) => SectionScale;
-    /** Glyphs over the bands: which way the wind blows, or whether the air rises or sinks. */
+    /**
+     * The bundled colormap (`public/colormaps.json`) the models map draws this quantity with: what to add to its values
+     * for the field's own units, or the range in those units it is stretched onto.
+     */
+    colormap: { name: string; offset?: number; range?: readonly [number, number] };
+    /** Glyphs over the colours: which way the wind blows, or whether the air rises or sinks. */
     overlay?: 'barbs' | 'arrows';
     /** What a positive and a negative value mean, for the readout to say in place of a sign. */
     ways?: readonly [positive: string, negative: string];
@@ -74,16 +78,15 @@ export interface SectionField {
 
 /** Every `step` from `low` to `high`. */
 const every = (step: number, low: number, high: number): number[] => Array.from({ length: Math.round((high - low) / step) + 1 }, (_, k) => low + k * step);
-const multipleOf = (step: number) => (edge: number): boolean => edge % step === 0;
-const mirrored = (edges: readonly number[]): number[] => [...edges.map((edge) => -edge).reverse(), ...edges];
+const mirrored = (values: readonly number[]): number[] => [...values.map((value) => -value).reverse(), ...values];
 
-/** Isotherms 5 °C or 10 °F apart, with freezing its own edge in either unit so the palette turns green there. */
+const KELVIN_TO_CELSIUS = -273.15;
+
 const temperatureScale = ({ tempUnit }: SectionUnits): SectionScale => ({
-    unit: tempLabel({ tempUnit }), decimals: 0, toDisplay: (celsius) => convertCelsius(celsius, { tempUnit }),
-    colors: SECTION_PALETTES.temperature, isLined: true, isSmoothed: true,
+    unit: tempLabel({ tempUnit }), decimals: 0, toDisplay: (celsius) => convertCelsius(celsius, { tempUnit }), isSmoothed: true,
     ...(tempUnit === 'C'
-        ? { edges: every(5, -65, 40), isMajor: multipleOf(10), strong: 0 }
-        : { edges: [...every(10, -100, 20), 32, ...every(10, 40, 110)], isMajor: multipleOf(20), strong: 32 }),
+        ? { ticks: every(10, -90, 50), lines: [-40, -20, 0, 20], strong: 0 }
+        : { ticks: [...every(20, -120, 20), 32, ...every(20, 40, 120)], lines: [-40, 0, 32, 60], strong: 32 }),
 });
 
 /** Dry air has no dewpoint; the driest air a copy stores as 0% is taken as this humid, which moves its θe by well under 1 K. */
@@ -91,83 +94,99 @@ const DRIEST_RH = 1;
 const dewpointOf = ({ t, rh }: SectionAir): number => dewpointFromRelativeHumidity(t, Math.max(DRIEST_RH, rh));
 
 const dewpointScale = ({ tempUnit }: SectionUnits): SectionScale => ({
-    unit: tempLabel({ tempUnit }), decimals: 0, toDisplay: (celsius) => convertCelsius(celsius, { tempUnit }), colors: SECTION_PALETTES.moisture,
-    edges: tempUnit === 'C' ? every(5, -35, 25) : every(10, -40, 80), isLined: true, isMajor: multipleOf(tempUnit === 'C' ? 10 : 20), isSmoothed: true,
+    unit: tempLabel({ tempUnit }), decimals: 0, toDisplay: (celsius) => convertCelsius(celsius, { tempUnit }), isSmoothed: true,
+    ...(tempUnit === 'C'
+        ? { ticks: every(10, -30, 30), lines: [-20, 0, 20] }
+        : { ticks: every(20, -20, 80), lines: [0, 40, 60] }),
 });
 
-/** 5 K apart through the troposphere, then wider: above it θ and θe climb so fast that even lines would be solid. */
+/** No lines above the troposphere, where θ and θe climb so fast that they would run together. */
 const potentialScale = (): SectionScale => ({
-    unit: 'K', decimals: 0, toDisplay: (v) => v, edges: [...every(5, 270, 340), 350, 360, 380], colors: SECTION_PALETTES.potential,
-    isLined: true, isMajor: multipleOf(20), isSmoothed: true,
+    unit: 'K', decimals: 0, toDisplay: (v) => v, ticks: every(20, 260, 380), lines: [280, 300, 320, 340], isSmoothed: true,
 });
+const POTENTIAL_COLORMAP = { name: 'RAP_ThetaE_Surface' };
 
-/** Ten apart where most winds are, wider in the jet: every unit has as many bands, so they share the palette. */
-const WIND_EDGES: Record<WindSpeedUnit, readonly number[]> = {
-    kts: [...every(10, 10, 100), 120, 140, 160],
-    mph: [...every(10, 10, 80), ...every(20, 100, 180)],
-    'km/h': [...every(20, 20, 200), 240, 280, 320],
+const WIND_MARKS: Record<WindSpeedUnit, { ticks: readonly number[]; lines: readonly number[] }> = {
+    kts: { ticks: every(20, 0, 140), lines: [40, 80, 120] },
+    mph: { ticks: every(20, 0, 160), lines: [40, 80, 120] },
+    'km/h': { ticks: every(40, 0, 240), lines: [80, 160, 240] },
 };
-/** One side of a wind that has two, for the parts along and across the line. */
-const PART_EDGES: Record<WindSpeedUnit, { edges: readonly number[]; major: readonly number[] }> = {
-    kts: { edges: [10, 20, 30, 50, 70, 100], major: [20, 50, 100] },
-    mph: { edges: [10, 20, 40, 60, 80, 120], major: [20, 60, 120] },
-    'km/h': { edges: [20, 40, 60, 100, 140, 200], major: [40, 100, 200] },
+/** The parts along and across the line, which have two ways. */
+const PART_MARKS: Record<WindSpeedUnit, { ticks: readonly number[]; lines: readonly number[] }> = {
+    kts: { ticks: every(25, -100, 100), lines: [-100, -50, 50, 100] },
+    mph: { ticks: every(25, -100, 100), lines: [-100, -50, 50, 100] },
+    'km/h': { ticks: every(50, -150, 150), lines: [-150, -100, 100, 150] },
 };
+/** Just over 100 kt either way, m/s. */
+const PART_COLORMAP = { name: 'Model_Difference', range: [-51.5, 51.5] } as const;
 const inWindUnit = ({ windSpeedUnit }: SectionUnits) => ({ unit: windLabel(windSpeedUnit), decimals: 0, toDisplay: (ms: number) => convertMetersPerSecond(ms, windSpeedUnit) });
 
-const windPartScale = (units: SectionUnits): SectionScale => ({
-    ...inWindUnit(units), edges: mirrored(PART_EDGES[units.windSpeedUnit].edges), colors: SECTION_PALETTES.windPart,
-    isLined: true, isMajor: (edge) => PART_EDGES[units.windSpeedUnit].major.includes(Math.abs(edge)), isSmoothed: true,
-});
+const windPartScale = (units: SectionUnits): SectionScale => ({ ...inWindUnit(units), ...PART_MARKS[units.windSpeedUnit], isSmoothed: true });
 
-/** In menu order, group by group. */
+/**
+ * In menu order, group by group. The map changes its temperature and wind scales with the level; a section shows every
+ * level at once, so it takes the temperature scale that spans them all and the mid-level wind scale.
+ */
 export const SECTION_FIELDS: readonly SectionField[] = [
-    { id: 'temperature', group: 'Temperature', label: 'Temperature', inputs: ['temperature'], value: ({ t }) => t, scale: temperatureScale },
-    { id: 'theta_e', group: 'Temperature', label: 'Theta-E', inputs: ['temperature', 'humidity'], value: (air) => equivalentPotentialTemperature(air.p, air.t, dewpointOf(air)), scale: potentialScale },
-    { id: 'theta', group: 'Temperature', label: 'Theta', inputs: ['temperature'], value: ({ p, t }) => thetaK(p, t), scale: potentialScale },
+    { id: 'temperature', group: 'Temperature', label: 'Temperature', inputs: ['temperature'], value: ({ t }) => t, scale: temperatureScale, colormap: { name: 'RAP_Temperature', offset: KELVIN_TO_CELSIUS } },
+    { id: 'theta_e', group: 'Temperature', label: 'Theta-E', inputs: ['temperature', 'humidity'], value: (air) => equivalentPotentialTemperature(air.p, air.t, dewpointOf(air)), scale: potentialScale, colormap: POTENTIAL_COLORMAP },
+    { id: 'theta', group: 'Temperature', label: 'Theta', inputs: ['temperature'], value: ({ p, t }) => thetaK(p, t), scale: potentialScale, colormap: POTENTIAL_COLORMAP },
     {
-        id: 'relative_humidity', group: 'Moisture', label: 'Humidity', inputs: ['humidity'], value: ({ rh }) => rh,
-        scale: () => ({
-            unit: '%', decimals: 0, toDisplay: (v) => v, edges: every(10, 10, 90), colors: SECTION_PALETTES.humidity,
-            isLined: true, isMajor: (edge) => edge === 50 || edge === 70 || edge === 90, isSmoothed: true,
-        }),
+        id: 'relative_humidity', group: 'Moisture', label: 'Humidity', inputs: ['humidity'], value: ({ rh }) => rh, colormap: { name: 'RAP_RelativeHumidity' },
+        scale: () => ({ unit: '%', decimals: 0, toDisplay: (v) => v, ticks: every(10, 0, 100), lines: [70, 90], isSmoothed: true }),
     },
-    { id: 'dewpoint', group: 'Moisture', label: 'Dewpoint', inputs: ['temperature', 'humidity'], value: dewpointOf, scale: dewpointScale },
+    { id: 'dewpoint', group: 'Moisture', label: 'Dewpoint', inputs: ['temperature', 'humidity'], value: dewpointOf, scale: dewpointScale, colormap: { name: 'RAP_Dewpoint_2m', offset: KELVIN_TO_CELSIUS } },
     {
-        id: 'mixing_ratio', group: 'Moisture', label: 'Mixing ratio', inputs: ['temperature', 'humidity'], value: (air) => mixingRatioHpa(air.p, dewpointOf(air)),
-        scale: () => ({
-            unit: 'g/kg', decimals: 1, toDisplay: (v) => v, edges: [0.5, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20], colors: SECTION_PALETTES.moisture,
-            isLined: true, isMajor: (edge) => [1, 4, 8, 12, 16, 20].includes(edge), isSmoothed: true,
-        }),
+        // The map has no mixing ratio of its own: the dewpoint's colours, from dry to the most humid air there is.
+        id: 'mixing_ratio', group: 'Moisture', label: 'Mixing ratio', inputs: ['temperature', 'humidity'], value: (air) => mixingRatioHpa(air.p, dewpointOf(air)), colormap: { name: 'RAP_Dewpoint_2m', range: [0, 24] },
+        scale: () => ({ unit: 'g/kg', decimals: 1, toDisplay: (v) => v, ticks: every(2, 0, 24), lines: [4, 8, 12, 16], isSmoothed: true }),
     },
     {
-        id: 'wind_speed', group: 'Motion', label: 'Wind', inputs: ['wind'], overlay: 'barbs', value: ({ u, v }) => Math.hypot(u, v),
-        scale: (units) => ({
-            ...inWindUnit(units), edges: WIND_EDGES[units.windSpeedUnit], colors: SECTION_PALETTES.wind,
-            isLined: true, isMajor: multipleOf(units.windSpeedUnit === 'km/h' ? 40 : 20), isSmoothed: true,
-        }),
+        id: 'wind_speed', group: 'Motion', label: 'Wind', inputs: ['wind'], overlay: 'barbs', value: ({ u, v }) => Math.hypot(u, v), colormap: { name: 'RAP_Wind_ML' },
+        scale: (units) => ({ ...inWindUnit(units), ...WIND_MARKS[units.windSpeedUnit], isSmoothed: true }),
     },
-    { id: 'wind_along', group: 'Motion', label: 'Wind along the line', inputs: ['wind'], overlay: 'barbs', value: ({ along }) => along, scale: windPartScale, ways: ['toward B', 'toward A'] },
-    { id: 'wind_across', group: 'Motion', label: 'Wind across the line', inputs: ['wind'], overlay: 'barbs', value: ({ across }) => across, scale: windPartScale, ways: ['into the page', 'out of the page'] },
+    { id: 'wind_along', group: 'Motion', label: 'Wind along the line', inputs: ['wind'], overlay: 'barbs', value: ({ along }) => along, scale: windPartScale, colormap: PART_COLORMAP, ways: ['toward B', 'toward A'] },
+    { id: 'wind_across', group: 'Motion', label: 'Wind across the line', inputs: ['wind'], overlay: 'barbs', value: ({ across }) => across, scale: windPartScale, colormap: PART_COLORMAP, ways: ['into the page', 'out of the page'] },
     {
-        id: 'vertical_velocity', group: 'Motion', label: 'Vertical motion', inputs: ['vertical'], overlay: 'arrows', value: ({ w }) => w, ways: ['up', 'down'],
-        scale: () => ({
-            // Uneven on purpose: a global model's broad ascent is a few cm/s, a storm in a 3 km model passes 5 m/s.
-            unit: 'm/s', decimals: 2, toDisplay: (v) => v, edges: mirrored([0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5]), colors: SECTION_PALETTES.vertical,
-            isLined: false, isMajor: (edge) => [0.05, 0.2, 1, 5].includes(Math.abs(edge)), isSmoothed: false,
-        }),
+        id: 'vertical_velocity', group: 'Motion', label: 'Vertical motion', inputs: ['vertical'], overlay: 'arrows', value: ({ w }) => w, ways: ['up', 'down'], colormap: { name: 'Model_Advection' },
+        // Stepped: a global model's broad ascent is a few cm/s, a storm in a 3 km model passes 5 m/s.
+        scale: () => ({ unit: 'm/s', decimals: 2, toDisplay: (v) => v, ticks: mirrored([0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5]), isStepped: true, lines: [], isSmoothed: false }),
     },
 ];
 
 export const sectionField = (id: SectionFieldId): SectionField => SECTION_FIELDS.find((f) => f.id === id)!;
 
-/**
- * Where a display value falls among a scale's edges: `k` on edge `k`, in between by share of the band. Lines at whole
- * numbers of this are lines on the edges, however unevenly the edges are spaced.
- */
-export function bandPosition(value: number, edges: readonly number[]): number {
+/** Colours in a field's ramp: enough that no step between two shows. */
+const RAMP_SIZE = 1024;
+const GREY: Colormap = {
+    name: 'Grey', description: 'Grey fallback', type: 'grey', units: '', interpolate: true,
+    range: [0, 1], thresholds: [{ value: 0, rgb: [32, 32, 32] }, { value: 1, rgb: [240, 240, 240] }],
+};
+
+/** A field's colours, blended between the colormap's own as the map blends them. */
+export interface SectionColors {
+    /** RGBA bytes, lowest value first. */
+    ramp: Uint8Array;
+    /** Where a display value falls on the ramp: 0 at its start and 1 at its end, beyond them outside its range. */
+    positionOf: (value: number) => number;
+}
+
+/** Where a value falls among uneven marks, 0 on the first and 1 on the last, in between by share of the way. */
+export function steppedPosition(value: number, marks: readonly number[]): number {
     if (!Number.isFinite(value)) return Number.NaN;
     let k = 0;
-    while (k < edges.length - 2 && value >= edges[k + 1]) k++;
-    return k + (value - edges[k]) / (edges[k + 1] - edges[k]);
+    while (k < marks.length - 2 && value >= marks[k + 1]) k++;
+    return (k + (value - marks[k]) / (marks[k + 1] - marks[k])) / (marks.length - 1);
+}
+
+/** The field's bundled colormap as a ramp over the scale; grey over the scale's marks when the catalog lacks it, as on the map. */
+export function sectionColors({ colormap: { name, offset = 0, range } }: SectionField, scale: SectionScale, colormaps: readonly Colormap[]): SectionColors {
+    const found = findColormapByKey([...colormaps], name), colormap = found ?? GREY;
+    const { ticks } = scale;
+    const ends = range ?? found?.range.map((value) => value + offset);
+    const [low, high] = ends ? ends.map(scale.toDisplay) : [ticks[0], ticks[ticks.length - 1]];
+    return {
+        ramp: createColormapTextureData(colormap, colormap.range, RAMP_SIZE),
+        positionOf: scale.isStepped ? (value) => steppedPosition(value, ticks) : (value) => (value - low) / (high - low),
+    };
 }

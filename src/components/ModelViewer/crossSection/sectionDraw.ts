@@ -3,14 +3,13 @@ import { barbSymbol } from '@edgewarn/web-utils/met/plot';
 import { contourTexels } from '@edgewarn/web-utils/models';
 import { CROSS_SECTION_PLOT as PLOT } from '@/config/crossSection';
 import type { SectionGrid } from '@/utils/models/crossSection';
-import { bandPosition, type SectionField, type SectionScale } from '@/utils/models/sectionFields';
-import { relativeLuminance } from '../../Map/ui/railBadges';
+import type { SectionColors, SectionField, SectionScale } from '@/utils/models/sectionFields';
 import { barbGeometry } from '../../Sounding/soundingDraw';
 import { niceStep } from '../layers/panelLayers';
 
 /**
  * Drawing a cross section on a canvas: distance across, pressure up on a log scale (so the troposphere is not squashed
- * into the top), the field in bands of colour with lines on their edges, and the ground hatched. The geometry helpers
+ * into the top), the field in colours that blend as the map's do with lines on a few key values, and the ground hatched. The geometry helpers
  * are pure so the hover readout and the tests use the same mapping as the picture.
  */
 
@@ -94,7 +93,7 @@ export function formatReading(value: number, scale: SectionScale, ways?: readonl
     return Number.parseFloat(text) === 0 ? text : `${text} ${ways[value > 0 ? 0 : 1]}`;
 }
 
-/** Grids closer than this along the line are smoothed before they are banded, km. */
+/** Grids closer than this along the line are smoothed before they are coloured and lined, km. */
 const SMOOTH_BELOW_KM = 10;
 const SMOOTH_PASSES = 3;
 
@@ -121,22 +120,26 @@ export function smoothAlong(values: Float32Array, n: number, passes: number): Fl
 export interface PreparedSection {
     grid: SectionGrid;
     scale: SectionScale;
-    /** The field as positions among the scale's edges (`bandPosition`), [level][sample]. */
+    colors: SectionColors;
+    /** The field as places on the colour ramp (`SectionColors.positionOf`), [level][sample]. */
     positions: Float32Array;
-    /** Lines on the edges, in fractional [sample, row]. */
-    lines: { edge: number; points: [number, number][] }[];
+    /** The scale's lines, in fractional [sample, row]. */
+    lines: { value: number; points: [number, number][] }[];
     overlay: SectionField['overlay'];
 }
 
-export function prepareSection(grid: SectionGrid, scale: SectionScale, overlay?: SectionField['overlay']): PreparedSection {
+/** A contour interval no field spans, so the only contour is at 0. */
+const ZERO_ONLY = 1e6;
+
+export function prepareSection(grid: SectionGrid, scale: SectionScale, colors: SectionColors, overlay?: SectionField['overlay']): PreparedSection {
     const n = grid.km.length;
     const display = Float32Array.from(grid.values, scale.toDisplay);
     const isFine = (grid.km[n - 1] || 0) / (n - 1) < SMOOTH_BELOW_KM;
-    const positions = (scale.isSmoothed && isFine ? smoothAlong(display, n, SMOOTH_PASSES) : display).map((v) => bandPosition(v, scale.edges));
-    const lines = !scale.isLined ? [] : contourTexels({ nx: n, ny: grid.levels.length, factor: 1, values: positions }, 1)
-        .filter((line) => line.level >= 0 && line.level < scale.edges.length)
-        .map((line) => ({ edge: scale.edges[line.level], points: line.points }));
-    return { grid, scale, positions, lines, overlay };
+    const values = scale.isSmoothed && isFine ? smoothAlong(display, n, SMOOTH_PASSES) : display;
+    // The lines are not evenly spaced, so each is found as the zero of the field less its value.
+    const lines = scale.lines.flatMap((value) => contourTexels({ nx: n, ny: grid.levels.length, factor: 1, values: values.map((v) => v - value) }, ZERO_ONLY)
+        .map(({ points }) => ({ value, points })));
+    return { grid, scale, colors, positions: values.map(colors.positionOf), lines, overlay };
 }
 
 /** Pressure labels that fit a view: the standard levels claim room first, then finer ones, down to every 10 hPa when zoomed in. */
@@ -170,37 +173,33 @@ export function distanceTicks(view: SectionView, area: PlotArea, perKm: number, 
     return ticks;
 }
 
-/** Which edges the colour bar labels: the strong one, then the major ones the plot labels too, then any others with room. */
-export function barLabels(scale: SectionScale, barHeight: number): number[] {
-    const { edges } = scale;
-    const band = barHeight / (edges.length + 1);
-    const rank = (edge: number) => (edge === scale.strong ? 0 : scale.isMajor(edge) ? 1 : 2);
+/** Which marks the colour bar labels: the strong line's, then the other lines', then any others with room. */
+export function barLabels({ ticks, lines, strong }: SectionScale, positionOf: SectionColors['positionOf'], barHeight: number): number[] {
+    const rank = (tick: number) => (tick === strong ? 0 : lines.includes(tick) ? 1 : 2);
     const placed: number[] = [];
-    for (const k of edges.map((_, at) => at).sort((a, b) => rank(edges[a]) - rank(edges[b]))) {
-        if (placed.every((other) => Math.abs(other - k) * band >= PLOT.colorBarLabelGap)) placed.push(k);
+    for (const tick of [...ticks].sort((a, b) => rank(a) - rank(b))) {
+        if (placed.every((other) => Math.abs(positionOf(other) - positionOf(tick)) * barHeight >= PLOT.colorBarLabelGap)) placed.push(tick);
     }
-    return placed.sort((a, b) => a - b).map((k) => edges[k]);
+    return placed.sort((a, b) => a - b);
 }
 
-/** `#rrggbb` as the 32-bit pixel an ImageData holds (little-endian, opaque). */
-const pixelOf = (hex: string): number => {
-    const rgb = parseInt(hex.slice(1), 16);
-    return ((255 << 24) | ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16)) >>> 0;
-};
+/** The ramp's entry at a position, held at its ends. */
+const rampIndex = (position: number, last: number): number => Math.min(last, Math.max(0, Math.round(position * last)));
 
 /** The field one device pixel at a time. Each pixel row is blended from its two levels first, so the inner loop is one lerp and a lookup. */
 function paintField(ctx: CanvasRenderingContext2D, section: PreparedSection, view: SectionView, area: PlotArea, dpr: number): void {
-    const { grid, scale, positions } = section;
+    const { grid, colors, positions } = section;
     const n = grid.km.length, rows = grid.levels.length;
     const px0 = Math.round(area.x0 * dpr), py0 = Math.round(area.y0 * dpr);
     const w = Math.round(area.x1 * dpr) - px0, h = Math.round(area.y1 * dpr) - py0;
     if (w <= 0 || h <= 0) return;
     const image = ctx.createImageData(w, h);
     const pixels = new Uint32Array(image.data.buffer);
-    const colors = Uint32Array.from(scale.colors, pixelOf);
+    // Whole RGBA pixels at a time, the way an ImageData holds them.
+    const ramp = new Uint32Array(colors.ramp.buffer);
     const samples = Float32Array.from({ length: w }, (_, x) => sampleOfX((px0 + x + 0.5) / dpr, grid, view, area));
     const sums = new Float32Array(n), weights = new Float32Array(n);
-    const last = scale.edges.length;
+    const last = ramp.length - 1;
     for (let y = 0; y < h; y++) {
         const r = rowOfPressure(pressureOfY((py0 + y + 0.5) / dpr, view, area), grid.levels);
         const r0 = Math.min(rows - 2, Math.floor(r)), fr = r - r0;
@@ -215,7 +214,7 @@ function paintField(ctx: CanvasRenderingContext2D, section: PreparedSection, vie
             const weight = weights[k0] * (1 - f) + weights[k0 + 1] * f;
             if (weight <= 0) continue;
             const position = (sums[k0] * (1 - f) + sums[k0 + 1] * f) / weight;
-            pixels[y * w + x] = colors[Math.min(last, Math.max(0, Math.floor(position) + 1))];
+            pixels[y * w + x] = ramp[rampIndex(position, last)];
         }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -249,7 +248,8 @@ function labelSpots(points: readonly ScreenPoint[], area: PlotArea, placed: read
     return spots;
 }
 
-function drawLines(ctx: CanvasRenderingContext2D, section: PreparedSection, view: SectionView, area: PlotArea): void {
+/** Strokes the lines with their values along them; returns where the values sit, for glyphs to keep clear of. */
+function drawLines(ctx: CanvasRenderingContext2D, section: PreparedSection, view: SectionView, area: PlotArea): readonly { x: number; y: number }[] {
     const { grid, scale } = section;
     const n = grid.km.length, rows = grid.levels.length;
     const logs = grid.levels.map(Math.log);
@@ -266,21 +266,13 @@ function drawLines(ctx: CanvasRenderingContext2D, section: PreparedSection, view
         ctx.lineWidth = width;
         ctx.stroke();
     };
-    // Heavier lines last, so a thin one never crosses them.
-    const weight = (edge: number) => (edge === scale.strong ? 2 : scale.isMajor(edge) ? 1 : 0);
-    for (const line of [...section.lines].sort((a, b) => weight(a.edge) - weight(b.edge))) {
+    // The strong line last, so no other crosses it.
+    for (const line of [...section.lines].sort((a, b) => Number(a.value === scale.strong) - Number(b.value === scale.strong))) {
         const points = line.points.map(place);
-        // Under glyphs every line stays thin and unlabelled: the glyphs come first, and the colour bar has the same edges.
-        if (weight(line.edge) === 0 || section.overlay) {
-            const at = scale.edges.indexOf(line.edge);
-            const brighter = Math.max(relativeLuminance(scale.colors[at]), relativeLuminance(scale.colors[at + 1]));
-            stroke(points, brighter >= PLOT.lineBrightLuminance ? PLOT.lineOnBright : PLOT.lineOnDark, PLOT.lineWidth);
-            continue;
-        }
-        const width = weight(line.edge) === 2 ? PLOT.lineStrongWidth : PLOT.lineMajorWidth;
+        const width = line.value === scale.strong ? PLOT.lineStrongWidth : PLOT.lineWidth;
         stroke(points, PLOT.halo, width + PLOT.haloWidth);
         stroke(points, PLOT.ink, width);
-        for (const spot of labelSpots(points, area, labels)) labels.push({ ...spot, text: formatNumber(line.edge, scale) });
+        for (const spot of labelSpots(points, area, labels)) labels.push({ ...spot, text: formatNumber(line.value, scale) });
     }
     ctx.font = PLOT.lineLabelFont;
     ctx.textAlign = 'center';
@@ -296,21 +288,23 @@ function drawLines(ctx: CanvasRenderingContext2D, section: PreparedSection, view
         ctx.fillText(label.text, 0, 0);
         ctx.restore();
     }
+    return labels;
 }
 
-/** Calls `draw` at every point of the glyph grid that is above ground, with its fractional sample and row. */
-function eachGlyph(grid: SectionGrid, view: SectionView, area: PlotArea, draw: (x: number, y: number, k: number, r: number) => void): void {
-    const { x: dx, y: dy } = PLOT.glyphPitch;
+/** Calls `draw` at every point of the glyph grid that is above ground and clear of the lines' labels, with its fractional sample and row. */
+function eachGlyph(grid: SectionGrid, view: SectionView, area: PlotArea, labels: readonly { x: number; y: number }[], draw: (x: number, y: number, k: number, r: number) => void): void {
+    const { x: dx, y: dy } = PLOT.glyphPitch, clear = PLOT.glyphLabelClearance;
     for (let y = area.y0 + dy / 2; y < area.y1; y += dy) {
         const p = pressureOfY(y, view, area), r = rowOfPressure(p, grid.levels);
         for (let x = area.x0 + dx / 2; x < area.x1; x += dx) {
+            if (labels.some((label) => Math.abs(label.x - x) < clear.x && Math.abs(label.y - y) < clear.y)) continue;
             const k = sampleOfX(x, grid, view, area);
             if (!belowGround(grid, k, p)) draw(x, y, k, r);
         }
     }
 }
 
-/** Strokes (and fills) a glyph in white over a dark halo, so it shows on every band. */
+/** Strokes (and fills) a glyph in white over a dark halo, so it shows on every colour. */
 function strokeGlyph(ctx: CanvasRenderingContext2D, path: Path2D, fill?: Path2D): void {
     for (const [color, width] of [[PLOT.halo, PLOT.glyphWidth + PLOT.glyphHaloWidth], [PLOT.ink, PLOT.glyphWidth]] as const) {
         ctx.strokeStyle = color;
@@ -322,12 +316,12 @@ function strokeGlyph(ctx: CanvasRenderingContext2D, path: Path2D, fill?: Path2D)
 }
 
 /** Wind barbs, north up and in knots as on the map: the staff points to where the wind comes from, its middle on the point it is for. */
-function drawBarbs(ctx: CanvasRenderingContext2D, grid: SectionGrid, view: SectionView, area: PlotArea): void {
+function drawBarbs(ctx: CanvasRenderingContext2D, grid: SectionGrid, view: SectionView, area: PlotArea, labels: readonly { x: number; y: number }[]): void {
     const { wind } = grid;
     if (!wind) return;
     const n = grid.km.length, rows = grid.levels.length;
     ctx.lineCap = 'round';
-    eachGlyph(grid, view, area, (x, y, k, r) => {
+    eachGlyph(grid, view, area, labels, (x, y, k, r) => {
         const { speedMs, dirDeg } = windFromComponents(valueAt(wind.u, n, rows, k, r), valueAt(wind.v, n, rows, k, r));
         if (!Number.isFinite(speedMs)) return;
         const angle = (dirDeg * Math.PI) / 180, half = PLOT.barb.staff / 2;
@@ -339,18 +333,18 @@ function drawBarbs(ctx: CanvasRenderingContext2D, grid: SectionGrid, view: Secti
 }
 
 /**
- * Arrows straight up where air rises and down where it sinks, longer band by band; none in the calm middle band. Not
+ * Arrows straight up where air rises and down where it sinks, longer with each mark of the scale passed; none where it is calm. Not
  * slanted with the wind: drawn to scale that would be all but level, and exaggerated it would show slopes that are not there.
  */
-function drawArrows(ctx: CanvasRenderingContext2D, { grid, scale }: PreparedSection, view: SectionView, area: PlotArea): void {
-    const { length, perBand, head } = PLOT.arrow;
+function drawArrows(ctx: CanvasRenderingContext2D, { grid, scale }: PreparedSection, view: SectionView, area: PlotArea, labels: readonly { x: number; y: number }[]): void {
+    const { length, perMark, head } = PLOT.arrow;
     ctx.lineCap = 'round';
-    eachGlyph(grid, view, area, (x, y, k, r) => {
+    eachGlyph(grid, view, area, labels, (x, y, k, r) => {
         const value = scale.toDisplay(valueAt(grid.values, grid.km.length, grid.levels.length, k, r));
-        const bands = scale.edges.filter((edge) => edge > 0 && Math.abs(value) >= edge).length;
-        if (!bands) return;
+        const passed = scale.ticks.filter((tick) => tick > 0 && Math.abs(value) >= tick).length;
+        if (!passed) return;
         const way = value > 0 ? -1 : 1;
-        const half = ((length + perBand * (bands - 1)) / 2) * way;
+        const half = ((length + perMark * (passed - 1)) / 2) * way;
         strokeGlyph(ctx, new Path2D(`M${x} ${y - half}L${x} ${y + half}M${x - head} ${y + half - head * way}L${x} ${y + half}L${x + head} ${y + half - head * way}`));
     });
 }
@@ -431,30 +425,34 @@ function drawEnds(ctx: CanvasRenderingContext2D, view: SectionView, area: PlotAr
     }
 }
 
-/** The bands stacked at equal heights, their edges ticked and as many labelled as fit, the unit once on top. */
-function drawColorBar(ctx: CanvasRenderingContext2D, scale: SectionScale, area: PlotArea): void {
+/** The ramp from bottom to top, the scale's marks ticked and as many labelled as fit, the unit once on top. */
+function drawColorBar(ctx: CanvasRenderingContext2D, scale: SectionScale, { ramp, positionOf }: SectionColors, area: PlotArea): void {
     const x = area.x1 + PLOT.colorBarGap, right = x + PLOT.colorBarWidth;
-    const height = area.y1 - area.y0, band = height / scale.colors.length;
-    scale.colors.forEach((color, k) => {
-        const top = Math.round(area.y1 - (k + 1) * band);
-        ctx.fillStyle = color;
-        ctx.fillRect(x, top, PLOT.colorBarWidth, Math.round(area.y1 - k * band) - top);
-    });
+    const height = area.y1 - area.y0, last = ramp.length / 4 - 1;
+    const gradient = ctx.createLinearGradient(0, area.y1, 0, area.y0);
+    for (let k = 0; k <= PLOT.colorBarStops; k++) {
+        const at = rampIndex(k / PLOT.colorBarStops, last) * 4;
+        gradient.addColorStop(k / PLOT.colorBarStops, `rgba(${ramp[at]}, ${ramp[at + 1]}, ${ramp[at + 2]}, ${ramp[at + 3] / 255})`);
+    }
+    ctx.fillStyle = PLOT.background;
+    ctx.fillRect(x, area.y0, PLOT.colorBarWidth, height);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x, area.y0, PLOT.colorBarWidth, height);
     ctx.strokeStyle = PLOT.frame;
     ctx.lineWidth = 1;
     ctx.strokeRect(x, area.y0, PLOT.colorBarWidth, height);
     ctx.font = PLOT.font;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const labelled = new Set(barLabels(scale, height));
-    scale.edges.forEach((edge, k) => {
-        const y = area.y1 - (k + 1) * band;
+    const labelled = new Set(barLabels(scale, positionOf, height));
+    for (const tick of scale.ticks) {
+        const y = area.y1 - positionOf(tick) * height;
         ctx.fillStyle = PLOT.tick;
-        ctx.fillRect(right, Math.round(y), labelled.has(edge) ? PLOT.tickLength : PLOT.tickLength / 2, 1);
-        if (!labelled.has(edge)) return;
+        ctx.fillRect(right, Math.round(y), labelled.has(tick) ? PLOT.tickLength : PLOT.tickLength / 2, 1);
+        if (!labelled.has(tick)) continue;
         ctx.fillStyle = PLOT.text;
-        ctx.fillText(formatNumber(edge, scale), right + 7, y);
-    });
+        ctx.fillText(formatNumber(tick, scale), right + 7, y);
+    }
     ctx.fillStyle = PLOT.unit;
     ctx.fillText(scale.unit, x, area.y0 / 2 - 2);
 }
@@ -484,15 +482,15 @@ export function drawSection(ctx: CanvasRenderingContext2D, section: PreparedSect
     ctx.beginPath();
     ctx.rect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
     ctx.clip();
-    drawLines(ctx, section, view, area);
+    const labels = drawLines(ctx, section, view, area);
     drawGround(ctx, section.grid, view, area);
     // Over the ground: a glyph just above it reaches below its point, and half a barb misreads.
-    if (section.overlay === 'barbs') drawBarbs(ctx, section.grid, view, area);
-    if (section.overlay === 'arrows') drawArrows(ctx, section, view, area);
+    if (section.overlay === 'barbs') drawBarbs(ctx, section.grid, view, area, labels);
+    if (section.overlay === 'arrows') drawArrows(ctx, section, view, area, labels);
     ctx.restore();
 
     const totalKm = section.grid.km[section.grid.km.length - 1];
     drawAxes(ctx, view, area, distance, totalKm);
     drawEnds(ctx, view, area, totalKm);
-    drawColorBar(ctx, section.scale, area);
+    drawColorBar(ctx, section.scale, section.colors, area);
 }

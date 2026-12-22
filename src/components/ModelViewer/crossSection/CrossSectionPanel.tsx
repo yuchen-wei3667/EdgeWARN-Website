@@ -11,7 +11,8 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { getSettings } from '@/hooks/useSettings';
 import { convertMeters, formatDistanceMeters, formatHeightFeet } from '@/utils/units/displayUnits';
 import { standardHeight, type SectionLine } from '@/utils/models/crossSection';
-import { SECTION_FIELDS, sectionField, type SectionField, type SectionFieldId } from '@/utils/models/sectionFields';
+import type { Colormap } from '@/types';
+import { SECTION_FIELDS, sectionColors, sectionField, type SectionField, type SectionFieldId } from '@/utils/models/sectionFields';
 import { belowGround, drawSection, formatReading, plotArea, prepareSection, pressureOfY, rowOfPressure, sampleOfX, valueAt, type PreparedSection, type SectionView } from './sectionDraw';
 import { isClosest, isFull, viewOf } from './sectionZoom';
 import { useCrossSection, type SectionLoadStep } from './useCrossSection';
@@ -42,6 +43,8 @@ interface Props {
     validMs: number | null;
     /** The next published hour, read ahead; null at the end of the run. */
     nextValidMs: number | null;
+    /** The bundled catalog, for the colours the map uses. */
+    colormaps: readonly Colormap[];
     tempUnit: 'C' | 'F';
     windSpeedUnit: WindSpeedUnit;
     onClose: () => void;
@@ -89,7 +92,7 @@ function keepLineInView(map: MapLibreMap | null, line: SectionLine) {
 }
 
 /** The section docked under the map: a grip to resize it, field picker, the plot, and what the pointer is over. */
-export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValidMs, tempUnit, windSpeedUnit, onClose }: Props) {
+export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValidMs, colormaps, tempUnit, windSpeedUnit, onClose }: Props) {
     const [fieldId, setFieldId] = useState<SectionFieldId>('temperature');
     const state = useCrossSection({ line, model, initMs, validMs, nextValidMs, field: fieldId });
     const field = sectionField(fieldId);
@@ -100,7 +103,8 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
     const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
     const scale = useMemo(() => field.scale({ tempUnit, windSpeedUnit }), [field, tempUnit, windSpeedUnit]);
     const grid = state.kind === 'ready' || state.kind === 'loading' ? state.grid : null;
-    const section = useMemo(() => grid && prepareSection(grid, scale, field.overlay), [grid, scale, field]);
+    const colors = useMemo(() => sectionColors(field, scale, colormaps), [field, scale, colormaps]);
+    const section = useMemo(() => grid && prepareSection(grid, scale, colors, field.overlay), [grid, scale, colors, field]);
     const [isZoomKnown, setZoomKnown] = useState(readZoomUsed);
     const onZoomUsed = useCallback(() => {
         setZoomKnown(true);

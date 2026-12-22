@@ -65,7 +65,7 @@ export function summarizeRailAlerts(alerts: readonly NWSAlertFeature[]): RailAle
 }
 
 /** Relative luminance of a `#rrggbb` colour (WCAG formula). */
-export function relativeLuminance(hex: string): number {
+function relativeLuminance(hex: string): number {
     const channel = (index: number) => {
         const value = parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255;
         return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
