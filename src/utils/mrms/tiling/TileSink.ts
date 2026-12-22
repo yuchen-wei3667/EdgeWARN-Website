@@ -48,6 +48,8 @@ export class TileSink implements RowSink {
     private closed = false;
     private xnc: number | null = null;
     private xmiss: number[] = [];
+    /** Largest packed sentinel: anything above it is a real value, so most values need one comparison. */
+    private xsent = -1;
     private x0 = 0; // packed value of physical zero, for maxAbs
     private alloc: (bytes: number) => ArrayBuffer;
 
@@ -83,6 +85,7 @@ export class TileSink implements RowSink {
             if (x !== null && x !== this.xnc && !seen.has(x)) { seen.add(x); this.xmiss.push(x); }
         }
         this.x0 = (0 - grid.R) / 2 ** grid.E;
+        this.xsent = Math.max(this.xnc ?? -1, ...this.xmiss, -1);
 
         for (const key of this.opts.tiles) this.register(key);
         if (this.pending.length === 0) this.closed = true;
@@ -171,42 +174,39 @@ export class TileSink implements RowSink {
         const rowBase = (j + MRMS_TILE_HALO) * W + MRMS_TILE_HALO;
         const work = p.work;
         const x0Tile = p.key.tx * T;
+        const [i0, i1] = this.coveredTexels(x0Tile, s, g.ni);
 
         if (s === 1) {
-            for (let i = -MRMS_TILE_HALO; i <= T; i++) {
-                const x = x0Tile + i;
-                if (x >= 0 && x < g.ni) work[rowBase + i] = src[x];
-            }
+            work.set(src.subarray(x0Tile + i0, x0Tile + i1), rowBase + i0);
             return;
         }
 
         if (this.opts.pool === 'nearest') {
             if (y !== Math.min(b * s + (s >> 1), g.nj - 1)) return;
-            for (let i = -MRMS_TILE_HALO; i <= T; i++) {
-                const xs = (x0Tile + i) * s;
-                if (xs < 0 || xs >= g.ni) continue;
-                work[rowBase + i] = src[Math.min(xs + (s >> 1), g.ni - 1)];
-            }
+            const last = g.ni - 1, mid = s >> 1;
+            for (let i = i0; i < i1; i++) work[rowBase + i] = src[Math.min((x0Tile + i) * s + mid, last)];
             return;
         }
 
         const { acc, accD, accMiss } = p;
         const abs = this.opts.pool === 'maxAbs';
         const xnc = this.xnc ?? -2;
-        const miss = this.xmiss;
+        const miss = this.xmiss, nMiss = miss.length;
+        const xsent = this.xsent;
         const x0 = this.x0;
-        for (let i = -MRMS_TILE_HALO; i <= T; i++) {
+        for (let i = i0; i < i1; i++) {
             const xs = (x0Tile + i) * s;
-            if (xs < 0 || xs >= g.ni) continue;
             const xe = Math.min(xs + s, g.ni);
             const k = i + MRMS_TILE_HALO;
             let m = acc[k], d = abs ? accD[k] : NONE, ms = accMiss[k];
             for (let x = xs; x < xe; x++) {
                 const v = src[x];
-                if (v === xnc) continue;
-                let isMiss = false;
-                for (let q = 0; q < miss.length; q++) if (v === miss[q]) { isMiss = true; break; }
-                if (isMiss) { if (ms < 0) ms = v; continue; }
+                if (v <= xsent) {
+                    if (v === xnc) continue;
+                    let isMiss = false;
+                    for (let q = 0; q < nMiss; q++) if (v === miss[q]) { isMiss = true; break; }
+                    if (isMiss) { if (ms < 0) ms = v; continue; }
+                }
                 if (abs) {
                     const dv = Math.abs(v - x0);
                     if (dv > d || (dv === d && v > m)) { d = dv; m = v; }
@@ -220,15 +220,19 @@ export class TileSink implements RowSink {
 
         if (y % s === s - 1 || y === g.nj - 1) {
             const fill = this.xnc ?? 0;
-            for (let i = -MRMS_TILE_HALO; i <= T; i++) {
-                const xs = (x0Tile + i) * s;
-                if (xs < 0 || xs >= g.ni) continue;
+            for (let i = i0; i < i1; i++) {
                 const k = i + MRMS_TILE_HALO;
                 work[rowBase + i] = acc[k] >= 0 ? acc[k] : accMiss[k] >= 0 ? accMiss[k] : fill;
-                acc[k] = NONE; accMiss[k] = NONE;
-                if (abs) accD[k] = NONE;
             }
+            acc.fill(NONE);
+            accMiss.fill(NONE);
+            if (abs) accD.fill(NONE);
         }
+    }
+
+    /** Texel indices [i0, i1) of a tile, halo included, whose source block starts inside a grid of `n` pixels. `origin` is the tile's first texel. */
+    private coveredTexels(origin: number, s: number, n: number): [number, number] {
+        return [Math.max(-MRMS_TILE_HALO, -origin), Math.min(this.T + 1, Math.ceil(n / s) - origin)];
     }
 
     private emitEmpty(key: TileKey): void {
@@ -244,21 +248,20 @@ export class TileSink implements RowSink {
         const s = p.s;
         const work = p.work;
         const xnc = this.xnc ?? -2;
-        const miss = this.xmiss;
-        const isMissX = (v: number) => { for (let q = 0; q < miss.length; q++) if (v === miss[q]) return true; return false; };
-        const covered = (i: number, j: number) => {
-            const xs = (p.key.tx * T + i) * s, ys = (p.key.ty * T + j) * s;
-            return xs >= 0 && xs < g.ni && ys >= 0 && ys < g.nj;
-        };
+        const miss = this.xmiss, nMiss = miss.length;
+        const xsent = this.xsent;
+        const isMissX = (v: number) => { for (let q = 0; q < nMiss; q++) if (v === miss[q]) return true; return false; };
+        // Texels outside the grid were never written: they are 0 in `work` and stay 0 (no coverage) in the output.
+        const [i0, i1] = this.coveredTexels(p.key.tx * T, s, g.ni);
+        const [j0, j1] = this.coveredTexels(p.key.ty * T, s, g.nj);
 
         // Pass 1: range of real values.
         let min = Infinity, max = -Infinity;
-        for (let j = -MRMS_TILE_HALO; j <= T; j++) {
+        for (let j = j0; j < j1; j++) {
             const rb = (j + MRMS_TILE_HALO) * W + MRMS_TILE_HALO;
-            for (let i = -MRMS_TILE_HALO; i <= T; i++) {
-                if (!covered(i, j)) continue;
-                const v = work[rb + i];
-                if (v === xnc || isMissX(v)) continue;
+            for (let idx = rb + i0, end = rb + i1; idx < end; idx++) {
+                const v = work[idx];
+                if (v <= xsent && (v === xnc || isMissX(v))) continue;
                 if (v < min) min = v;
                 if (v > max) max = v;
             }
@@ -282,17 +285,12 @@ export class TileSink implements RowSink {
             buffer = this.allocate(n * (codeBits / 8));
             out = codeBits === 8 ? new Uint8Array(buffer) : codeBits === 16 ? new Uint16Array(buffer) : new Uint32Array(buffer);
         }
-        for (let j = -MRMS_TILE_HALO; j <= T; j++) {
+        const shift = 2 - base;
+        for (let j = j0; j < j1; j++) {
             const rb = (j + MRMS_TILE_HALO) * W + MRMS_TILE_HALO;
-            for (let i = -MRMS_TILE_HALO; i <= T; i++) {
-                const idx = rb + i;
-                let code: number;
-                if (!covered(i, j)) code = 0;
-                else {
-                    const v = work[idx];
-                    code = v === xnc ? 0 : isMissX(v) ? 1 : v - base + 2;
-                }
-                out[idx] = code;
+            for (let idx = rb + i0, end = rb + i1; idx < end; idx++) {
+                const v = work[idx];
+                out[idx] = v > xsent ? v + shift : v === xnc ? 0 : isMissX(v) ? 1 : v + shift;
             }
         }
         this.release(p.accBytes);

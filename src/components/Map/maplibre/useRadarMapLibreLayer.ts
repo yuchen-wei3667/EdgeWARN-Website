@@ -19,12 +19,15 @@ import { goesSectorStore } from '../layers/goes/goesSectorStore';
 import type { LonLat } from '@edgewarn/web-utils/goes';
 import { getGoesBudgets } from '@/config/goes';
 import { resolveProductColormap } from '../utils/colormapResolution';
+import { isStyleReady } from './geojsonUtils';
 import { getBeforeId, LAYER_SLOT } from './layerOrder';
 import type { LatLng } from './engine';
 import { isPhoneClass, readDeviceEnv } from '@/utils/helpers/device';
 
 const GOES = new Set<string>([...GOES_PRODUCTS, ...GOES_RGB_PRODUCTS]);
 const MAX_SATELLITE_TILE_ZOOM = 10;
+/** Frames offered to a layer to load ahead, nearest first; it takes as many as its device budget allows. */
+const PREFETCH_SPAN = 3;
 
 interface Props {
     map: MapLibreMap | null;
@@ -46,6 +49,8 @@ interface Props {
      * drawn). Layers that draw nothing, such as GOES zoomed in too far, are left out.
      */
     onShownFrames?: (shown: Record<string, string | null>) => void;
+    /** The timeline can be stepped back from the newest scan, so the radar scans before it load ahead too. */
+    stepsBack?: boolean;
     /** Report the GOES footprint to the sector outline. Off for the split view's second map. */
     reportFootprint?: boolean;
 }
@@ -55,7 +60,7 @@ export interface RawTileSample { value: number; pooled?: boolean }
 type RadarLayer = MrmsMapLibreLayer | GoesMapLibreLayer | GoesCompositeMapLibreLayer;
 
 /** Render GOES and MRMS exclusively from NOAA S3 data decoded in the browser. */
-export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, currentTimestamp, crisp, colormaps = [], isPlaying = false, preload = false, goesSector = DEFAULT_GOES_SECTOR, onOverlayUpdate, onFrameContent, onShownFrames, reportFootprint = true }: Props) {
+export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, currentTimestamp, crisp, colormaps = [], isPlaying = false, preload = false, goesSector = DEFAULT_GOES_SECTOR, onOverlayUpdate, onFrameContent, onShownFrames, stepsBack = false, reportFootprint = true }: Props) {
     const onFrameContentRef = useRef(onFrameContent);
     useEffect(() => { onFrameContentRef.current = onFrameContent; }, [onFrameContent]);
     const onShownFramesRef = useRef(onShownFrames);
@@ -106,14 +111,6 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
                 for (const [product, layer] of layersRef.current) removeLayer(product, layer);
                 return;
             }
-            if (!map.isStyleLoaded()) {
-                // Custom layers can't be added before the style finishes loading. This is also false
-                // for a moment while any source updates (alerts swapping data), long after 'load'
-                // fired, so retry on the next frame rather than leave the layers on the old frame.
-                window.cancelAnimationFrame(retry);
-                retry = window.requestAnimationFrame(sync);
-                return;
-            }
             const desired = new Set<string>();
             const ordered: string[] = [];
             for (const [product, state] of Object.entries(activeLayers)) {
@@ -135,6 +132,9 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
                 ordered.push(product);
                 let layer = layersRef.current.get(product);
                 if (!layer) {
+                    // A layer can be added once the style is parsed (`style.load`). `isStyleLoaded()` also waits for every
+                    // basemap tile, glyph and sprite, which held the first radar request behind the whole basemap.
+                    if (!isStyleReady(map)) continue;
                     const onFirstContent = () => {
                         if (!readyRef.current.has(product)) {
                             readyRef.current.add(product);
@@ -215,19 +215,22 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
                         sourceRef.current.set(product, sourceId);
                         if (readyRef.current.delete(product)) publishReady();
                     }
-                    if (layer instanceof GoesMapLibreLayer || layer instanceof GoesCompositeMapLibreLayer) {
-                        const at = frames.indexOf(timestamp);
-                        layer.setSector(goesSector, timestamp).setOpacity(state.opacity).setCrisp(crisp).setPlaying(isPlaying || preload)
-                            .setColormap(resolveProductColormap(product, colormaps))
-                            .setPrefetch(preload ? [...frames] : at >= 0 ? frames.slice(at + 1, at + 4) : [])
-                            .setPreload(preload);
-                    } else if (layer instanceof MrmsMapLibreLayer) {
-                        const at = frames.indexOf(timestamp);
-                        layer.setSource(timestamp).setOpacity(state.opacity).setCrisp(crisp).setPlaying(isPlaying || preload)
-                            .setColormap(resolveProductColormap(product, colormaps))
-                            .setPrefetch(preload ? [...frames] : at >= 0 ? frames.slice(at + 1, at + 4) : [])
-                            .setPreload(preload);
-                    }
+                }
+                if (layer instanceof GoesMapLibreLayer || layer instanceof GoesCompositeMapLibreLayer) {
+                    const at = frames.indexOf(timestamp);
+                    layer.setSector(goesSector, timestamp).setOpacity(state.opacity).setCrisp(crisp).setPlaying(isPlaying || preload)
+                        .setColormap(resolveProductColormap(product, colormaps))
+                        .setPrefetch(preload ? [...frames] : at >= 0 ? frames.slice(at + 1, at + 1 + PREFETCH_SPAN) : [])
+                        .setPreload(preload);
+                } else if (layer instanceof MrmsMapLibreLayer) {
+                    const at = frames.indexOf(timestamp);
+                    // At the newest scan nothing comes next, and the usual next step is back. Those files are about 2 MB
+                    // each, so a phone leaves them until asked.
+                    const back = !stepsBack || isPhoneClass(readDeviceEnv()) ? [] : frames.slice(Math.max(0, at - PREFETCH_SPAN), at).reverse();
+                    layer.setSource(timestamp).setOpacity(state.opacity).setCrisp(crisp).setPlaying(isPlaying || preload)
+                        .setColormap(resolveProductColormap(product, colormaps))
+                        .setPrefetch(preload ? [...frames] : at >= 0 ? [...frames.slice(at + 1, at + 1 + PREFETCH_SPAN), ...back] : [])
+                        .setPreload(preload);
                 }
             }
             // Deterministic product ordering inside the raster slot. Skipped
@@ -262,7 +265,6 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
             if (changed) publishShown();
         };
 
-        let retry = 0;
         const handleZoom = () => sync();
         const handleStyle = () => {
             // A style replacement drops custom layers from the map. Forget
@@ -289,15 +291,16 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
 
         sync();
         map.on('zoom', handleZoom);
+        map.on('style.load', handleStyle);
         const stopStyleRecovery = subscribeStyleRecovery(map, handleStyle);
         map.on('load', handleLoad);
         return () => {
-            window.cancelAnimationFrame(retry);
             map.off('zoom', handleZoom);
+            map.off('style.load', handleStyle);
             stopStyleRecovery();
             map.off('load', handleLoad);
         };
-    }, [activeLayers, colormaps, crisp, currentTimestamp, isPlaying, preload, goesSector, map, productTimestamps, publishReady, publishShown, markShown, reportFootprint]);
+    }, [activeLayers, colormaps, crisp, currentTimestamp, isPlaying, preload, goesSector, map, productTimestamps, publishReady, publishShown, markShown, stepsBack, reportFootprint]);
 
     useEffect(() => () => {
         const map = mapRef.current;

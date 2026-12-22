@@ -88,7 +88,7 @@ export class GoesTileSink implements AbiRowSink {
             const line = codes.subarray(k * width, (k + 1) * width);
             const t = Math.floor(row / this.s);
             if (this.s === 1) {
-                this.writeTexelRow(t, (u) => line[u]);
+                this.copyTexelRow(t, line);
             } else {
                 this.accumulate(line);
                 if (row % this.s === this.s - 1 || row === this.opts.height - 1) this.flushPooled(t);
@@ -104,37 +104,34 @@ export class GoesTileSink implements AbiRowSink {
 
     private accumulate(line: Uint16Array): void {
         const { fill, width } = this.opts;
-        const s = this.s, sum = this.sum!, cnt = this.cnt!;
-        for (let u = this.uMin; u < this.uMax; u++) {
-            const x1 = Math.min(width, (u + 1) * s);
+        const s = this.s, sum = this.sum!, cnt = this.cnt!, uMin = this.uMin;
+        for (let k = 0, x = uMin * s; k < sum.length; k++) {
+            const x1 = Math.min(width, x + s);
             let acc = 0, n = 0;
-            for (let x = u * s; x < x1; x++) {
+            for (; x < x1; x++) {
                 const c = line[x];
                 if (c !== fill) { acc += c; n++; }
             }
-            sum[u - this.uMin] += acc;
-            cnt[u - this.uMin] += n;
+            sum[k] += acc;
+            cnt[k] += n;
         }
     }
 
+    /** Turns the accumulators into one row of means, in place, and copies it into the tiles. */
     private flushPooled(t: number): void {
-        const sum = this.sum!, cnt = this.cnt!, fill = this.opts.fill, uMin = this.uMin;
-        this.writeTexelRow(t, (u) => {
-            const n = cnt[u - uMin];
-            return n ? Math.round(sum[u - uMin] / n) : fill;
-        });
+        const sum = this.sum!, cnt = this.cnt!, fill = this.opts.fill;
+        for (let k = 0; k < sum.length; k++) sum[k] = cnt[k] ? Math.round(sum[k] / cnt[k]) : fill;
+        this.copyTexelRow(t, sum, this.uMin);
         sum.fill(0);
         cnt.fill(0);
     }
 
-    private writeTexelRow(t: number, value: (u: number) => number): void {
+    /** Copies texel row `t` into every tile that holds it. `row[0]` is texel `from`. */
+    private copyTexelRow(t: number, row: Uint16Array | Uint32Array, from = 0): void {
         const { tileSize: T, halo, ty } = this.opts;
         const r = t - (ty * T - halo);
         if (r < 0 || r >= this.texW) return;
-        for (const tile of this.tiles) {
-            const base = r * this.texW - (tile.tx * T - halo);
-            for (let u = tile.u0; u < tile.u1; u++) tile.buf[base + u] = value(u);
-        }
+        for (const tile of this.tiles) tile.buf.set(row.subarray(tile.u0 - from, tile.u1 - from), r * this.texW - (tile.tx * T - halo) + tile.u0);
     }
 
     private emit(): void {

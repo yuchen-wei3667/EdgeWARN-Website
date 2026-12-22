@@ -145,6 +145,7 @@ export class GoesTilePipeline {
             onLost: (job, message) => this.failPendings([...job.pendings.values()], message, false),
             pump: () => this.pump(),
             disposed: () => this.disposed,
+            urgentAlone: true,
             setTimeout: options.setTimeout,
             clearTimeout: options.clearTimeout,
             maxRetries: options.maxRetries,
@@ -172,8 +173,11 @@ export class GoesTilePipeline {
         return this.cache.tiles.has(frameTileId(frame, key));
     }
 
-    /** The file's grid and packing (cached). Opening metadata costs 1-2 requests, so ask early. */
-    meta(source: Omit<GoesSourceRef, 'shift' | 'persist'>): Promise<GoesWireGrid> {
+    /**
+     * The file's grid and packing (cached). Opening metadata costs 1-2 requests, so ask early. `gridOnly` when no tile
+     * of the file is wanted, so that a small file is not read whole for its header.
+     */
+    meta(source: Omit<GoesSourceRef, 'shift' | 'persist'>, { gridOnly = false } = {}): Promise<GoesWireGrid> {
         const id = `${source.url}|${source.variable}`;
         let p = this.metas.get(id);
         if (p) return p;
@@ -182,7 +186,7 @@ export class GoesTilePipeline {
             const reqId = this.nextMetaId++;
             this.metaWaiters.set(reqId, { resolve, reject });
             const slot = this.workers.slots[0] ?? this.workers.spawn();
-            slot.worker.postMessage({ type: 'meta', reqId, url: source.url, size: source.size, variable: source.variable, headBytes: source.headBytes });
+            slot.worker.postMessage({ type: 'meta', reqId, url: source.url, size: source.size, variable: source.variable, headBytes: source.headBytes, whole: !gridOnly });
         });
         p.catch(() => this.metas.delete(id));
         this.metas.set(id, p);

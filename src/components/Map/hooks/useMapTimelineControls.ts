@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import type { LayerState } from '@/types';
 import type { AppSettings } from '@/hooks/useSettings';
 import { debugLog } from '@/utils/helpers/debug';
+import { dropLiveListings } from '@/utils/helpers/listingFetch';
 import { parseTimestampUTC } from '@edgewarn/web-utils/time';
 import { fetchMrmsTimelineFor, isMrmsProduct, MRMS_UNAVAILABLE_REASON } from '../layers/mrms/mrmsSource';
 import { nextPlaybackIndex } from '../ui/mobile/timeline';
@@ -164,6 +165,8 @@ export function useMapTimelineControls({
 
                     if (isNew) {
                         debugLog('Timeline', 'New live frames detected:', sortedLatest[sortedLatest.length - 1]);
+                        // The layers list again for these frames; a listing from just before would lack the new scan.
+                        dropLiveListings();
                         // Keep the cursor on the same time when old frames drop off the front of the list.
                         const shownTs = timestampsRef.current[currentIndexRef.current];
                         const kept = shownTs && !volumeModeRef.current ? sortedLatest.indexOf(shownTs) : -1;

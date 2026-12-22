@@ -66,3 +66,62 @@ test('fused values read back as type and dBZ; the derived product lists its refl
     assert.equal(mrmsSourceDir('PrecipTypeReflectivity'), 'MergedReflectivityQCComposite_00.50');
     assert.equal(mrmsSourceDir('MESH_00.50'), 'MESH_00.50');
 });
+
+/** Serves `files`, but a URL in `gates` opens only once its gate is let through. Records every URL asked for. */
+function gated(files, gates) {
+    const asked = [], open = serve(files);
+    return { asked, open: async (url, options) => { asked.push(url); await gates[url]?.promise; return open(url, options); } };
+}
+const gate = () => { let pass; const promise = new Promise((r) => { pass = r; }); return { promise, pass }; };
+const settle = () => new Promise((r) => setTimeout(r, 30));
+const FUSED = {
+    type: 'decode', jobId: 1, url: 'refl', product: 'PrecipTypeReflectivity', timestamp: 't',
+    tiles: [{ level: 0, tx: 0, ty: 0 }], pool: 'max', sentinels: [-999, -99, -3], precipFlagUrls: ['flag'],
+};
+
+test('both files download at once, and the tiles are the same whichever is last', async () => {
+    const tiles = [];
+    for (const slow of ['flag', 'refl']) {
+        const gates = { [slow]: gate() };
+        const { asked, open } = gated({ refl: REFL, flag: FLAG }, gates);
+        const posted = [];
+        const running = new MrmsJobRunner({ post: (m) => posted.push(m), open, now: () => 0 }).handle(FUSED);
+        await settle();
+        assert.deepEqual([...asked].sort(), ['flag', 'refl'], 'neither waits for the other');
+        assert.equal(posted.length, 0, 'nothing is drawn without both');
+        gates[slow].pass();
+        await running;
+        assert.deepEqual(posted.map((m) => m.type), ['tile', 'done']);
+        tiles.push(new Uint16Array(posted[0].data));
+    }
+    assert.deepEqual(tiles[0], tiles[1]);
+});
+
+test('when one file fails, the job reports that once and stops reading the other', async () => {
+    const gates = { flag: gate() };
+    let flagSignal;
+    const { open } = gated({ flag: FLAG }, gates);
+    const posted = [];
+    const runner = new MrmsJobRunner({ post: (m) => posted.push(m), open: (url, o) => { if (url === 'flag') flagSignal = o.signal; return open(url, o); }, now: () => 0 });
+    await runner.handle(FUSED);
+    assert.equal(flagSignal.aborted, true);
+    gates.flag.pass();
+    await settle();
+    assert.deepEqual(posted.map((m) => m.type), ['error']);
+    assert.equal(runner.activeJobs, 0);
+});
+
+test('a tile with nothing to draw is sent as one no-coverage texel, fused or not', async () => {
+    // Packed over a reference of -999: -20 dBZ under the first pixel, no coverage elsewhere.
+    const calm = buildPngGrib({ values: grid({ 0: 9790 }), ni: NI, nj: NJ, D: 1, R: -9990 });
+    const sent = async (refl, over = {}) => {
+        const posted = [];
+        await new MrmsJobRunner({ post: (m) => posted.push(m), open: serve({ refl, flag: FLAG }), now: () => 0 }).handle({ ...FUSED, ...over });
+        return posted.find((m) => m.type === 'tile');
+    };
+    const blank = await sent(calm);
+    assert.deepEqual([blank.width, blank.height, blank.codeBits, [...new Uint8Array(blank.data)]], [1, 1, 8, [0]]);
+    assert.equal((await sent(REFL)).width, W, 'one echo is enough to keep the tile whole');
+    const outside = await sent(REFL, { precipFlagUrls: undefined, tiles: [{ level: 0, tx: 5, ty: 5 }] });
+    assert.equal(outside.width, 1, 'outside the grid');
+});

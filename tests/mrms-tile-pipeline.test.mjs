@@ -340,3 +340,22 @@ test('end to end with a real job runner: tiles arrive, the second request re-use
     await until(() => pipeline.runningJobs === 0);
     pipeline.dispose();
 });
+
+test('a frame loaded ahead waits while the frame on screen loads, then takes every worker', () => {
+    const { pipeline, workers, tick } = setup({ workerCount: 3 });
+    const ask = (timestamp, priority) => pipeline.request({ ...BASE, product: 'P', timestamp, tiles: [K(0, 0)], priority });
+    ask('shown', MRMS_PRIORITY.visible);
+    ask('next1', MRMS_PRIORITY.prefetch);
+    ask('next2', MRMS_PRIORITY.prefetch);
+    tick();
+    const running = () => workers.flatMap(decodes).map((job) => job.timestamp);
+    assert.deepEqual(running(), ['shown']);
+    const [job] = decodes(workers[0]);
+    workers[0].emit(tileMsg(job.jobId, K(0, 0)));
+    workers[0].emit({ type: 'done', jobId: job.jobId, rowsRead: 1, bytesRead: 1, ms: 1, fromCache: false });
+    assert.deepEqual(running().sort(), ['next1', 'next2', 'shown']);
+    // Prefetches already running do not hold back the frame the cursor moves to.
+    ask('moved', MRMS_PRIORITY.visible);
+    tick();
+    assert.ok(running().includes('moved'));
+});

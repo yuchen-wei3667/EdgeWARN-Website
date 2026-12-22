@@ -23,7 +23,7 @@ export const MRMS_BUDGETS_DESKTOP: MrmsBudgets = {
     gzCacheBytes: 400 * MB,
     gzCacheMaxAgeMs: 6 * 3600_000,
     gpuTileBytes: 192 * MB,
-    workerCount: 2,
+    workerCount: 3,
     prefetchFrames: 3,
 };
 

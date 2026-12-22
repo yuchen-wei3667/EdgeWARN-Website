@@ -11,6 +11,7 @@ import type { GoesTileKey } from '@/utils/goes/protocol';
 import { gridFootprint, levelForView, planDraws, viewportTiles } from '@edgewarn/web-utils/goes/feed';
 import type { GoesDraw, LonLatBounds } from '@edgewarn/web-utils/goes/feed';
 import { goesLoadStore } from '../layers/goes/goesLoadStore';
+import { nominalGoesGrid } from '../layers/goes/goesNominalGrid';
 import { timestampToDate } from '@edgewarn/web-utils/goes/feed';
 import { GOES_PRIORITY } from '../layers/goes/GoesTilePipeline';
 import type { GoesPipelineTile, GoesSubscription, GoesTilePipeline } from '../layers/goes/GoesTilePipeline';
@@ -19,6 +20,7 @@ import type { GoesCompositeFrame } from '../layers/goes/goesSource';
 import { GOES_COMPOSITE_FRAGMENT_SHADER, GOES_FUSE_VERTEX_SHADER, goesFuseFragmentShader } from './goesCompositeShader';
 import { GOES_VERTEX_SHADER, goesTileUniforms } from './goesShader';
 import { linkGlProgram } from './glProgram';
+import { ringTiles } from '@/utils/helpers/tiles';
 import { GoesMeshCache } from './goesMeshCache';
 import { MapLayerEvents } from '../layers/tiles/layerEvents';
 
@@ -357,13 +359,16 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
             devicePixelRatio: window.devicePixelRatio, crisp: this.crisp, previous: this.level, bias: this.playing ? 1 : 0,
         });
         this.level = level;
-        // Playback asks only for tiles in view, the same set preloading loaded; the margin is for panning.
-        this.wanted = level === null ? [] : viewportTiles(bounds, level, grid, this.playing ? 0 : 1);
+        // Playback asks only for tiles in view, the same set preloading loaded; the ring around them is for panning.
+        const visible = level === null ? [] : viewportTiles(bounds, level, grid, 0);
+        this.wanted = level === null || this.playing ? visible : viewportTiles(bounds, level, grid, 1);
         const previous = this.subs;
-        this.subs = this.requestComponents(this.timestamp, record, this.wanted, GOES_PRIORITY.visible, true);
+        // The rows in view download first, and the frame is shown once they cover it; the ring arrives behind it.
+        const inView = this.requestComponents(this.timestamp, record, visible, GOES_PRIORITY.visible, true);
+        this.subs = [...inView, ...this.requestComponents(this.timestamp, record, ringTiles(this.wanted, visible), GOES_PRIORITY.ring, true)];
         // New requests first, then cancel the old ones, so shared tiles never lose their consumer.
         for (const sub of previous) sub.cancel();
-        this.watchVisible(this.timestamp, this.wanted, this.subs);
+        this.watchVisible(this.timestamp, visible, inView);
         this.requestPrefetch();
         this.rebuildDraws();
         this.publishStatus();
@@ -495,9 +500,8 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
     }
 
     /** Report the shown frame once every tile it asked for is drawable, so playback can step on. */
-    private watchVisible(timestamp: string, keys: readonly GoesTileKey[], subs: readonly (GoesSubscription | null)[]): void {
-        const live = subs.filter((sub): sub is GoesSubscription => sub !== null);
-        void Promise.all(live.map((sub) => sub.settled)).then(() => {
+    private watchVisible(timestamp: string, keys: readonly GoesTileKey[], subs: readonly GoesSubscription[]): void {
+        void Promise.all(subs.map((sub) => sub.settled)).then(() => {
             if (this.disposed || this.timestamp !== timestamp) return;
             this.awaitingGpu.set(timestamp, [...keys]);
             this.reportDrawable();
@@ -554,17 +558,23 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
     private readonly handleTile = (band: number, frame: string, tile: GoesPipelineTile): void => {
         if (this.disposed) return;
         const key: GoesTileKey = { level: tile.key.level - this.offsets[band], tx: tile.key.tx, ty: tile.key.ty };
-        if (!this.grids.has(frame)) this.rememberGrid(frame, pyramidFromWire(tile.grid, tile.shift - this.offsets[band]));
+        this.learnGrid(frame, pyramidFromWire(tile.grid, tile.shift - this.offsets[band]));
         this.arrivals.push({ band, frame, key, tile });
         this.map?.triggerRepaint();
     };
 
     // --- grid -------------------------------------------------------------------------------
 
-    /** The composite pyramid (2 km at level 0), from the first component's metadata. */
+    /** The composite pyramid (2 km at level 0): the sector's fixed one, or for a moving sector from the first component's metadata. */
     private gridFor(frame: string, record: GoesCompositeFrame): PyramidGrid | null {
         const known = this.grids.get(frame);
         if (known) return known;
+        const nominal = nominalGoesGrid(this.sector, 2);
+        if (nominal) {
+            this.rememberGrid(frame, nominal);
+            if (frame === this.frame) this.publishFootprint();
+            return nominal;
+        }
         if (this.gridLoads.has(frame)) return null;
         const band = this.bands[0];
         const source = sourceForLevel(band, getGoesSector(this.sector), record.components[0], COMPOSITE_TOP_LEVEL + this.offsets[0]);
@@ -580,6 +590,14 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
             this.options.onError?.(error.message, true);
         });
         return null;
+    }
+
+    /** A tile brings its file's own grid. If tiles were chosen on another one, choose again. */
+    private learnGrid(frame: string, grid: PyramidGrid): void {
+        const known = this.grids.get(frame);
+        if (known?.id === grid.id) return;
+        this.rememberGrid(frame, grid);
+        if (known && frame === this.frame) { this.publishFootprint(); this.events.handleMove(); }
     }
 
     private rememberGrid(frame: string, grid: PyramidGrid): void {
