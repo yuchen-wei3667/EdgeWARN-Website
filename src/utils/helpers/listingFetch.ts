@@ -11,6 +11,14 @@ interface Listing { status: number; xml: string }
 
 /** Listings by URL, under way or held. */
 const listings = new ExpiringMap<string, Promise<Listing>>();
+/** The URLs in `listings` that can still gain files, or are not back yet. */
+const live = new Set<string>();
+
+/** Forget every listing that can still gain files: a scan newer than them is known, so the next caller lists again. */
+export function dropLiveListings(): void {
+    for (const url of live) listings.delete(url);
+    live.clear();
+}
 
 /** Milliseconds a listing stays usable, from the newest `LastModified` in it. */
 function reuseMs(xml: string, now: number): number | undefined {
@@ -39,11 +47,15 @@ export const listingFetch: typeof fetch = async (input, init) => {
         const started = load(url);
         listing = started;
         listings.set(url, started);
+        live.add(url);
         while (listings.size > MAX_LISTINGS) listings.delete(listings.keys().next().value!);
         const forget = () => { if (listings.get(url) === started) listings.delete(url); };
         started.then(({ status, xml }) => {
-            if (status === 200) listings.set(url, started, reuseMs(xml, Date.now()));
-            else forget();
+            if (status !== 200) return forget();
+            if (listings.get(url) !== started) return; // dropped while under way
+            const keptMs = reuseMs(xml, Date.now());
+            if (keptMs === undefined) live.delete(url);
+            listings.set(url, started, keptMs);
         }, forget);
     }
     const { status, xml } = await untilAborted(listing, signal);

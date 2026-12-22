@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { listingFetch } from '../src/utils/helpers/listingFetch.ts';
+import { dropLiveListings, listingFetch } from '../src/utils/helpers/listingFetch.ts';
 
 const page = (age) => `<ListBucketResult><Contents><Key>k</Key><LastModified>${new Date(Date.now() - age).toISOString()}</LastModified></Contents></ListBucketResult>`;
 const HOUR = 3_600_000;
@@ -29,6 +29,18 @@ test('an hour still filling is listed again after a few seconds; a past hour is 
         wait(11_000);
         for (const url of ['https://b/?past', 'https://b/?live']) await listingFetch(url);
         assert.deepEqual(calls, ['https://b/?past', 'https://b/?live', 'https://b/?live']);
+    });
+});
+
+test('once a newer scan is known, the hours still filling are listed again at once; past hours stay', async () => {
+    await withFetch((url) => new Response(page(url.endsWith('old') ? 3 * HOUR : 60_000)), async (calls) => {
+        const urls = ['https://b/?old', 'https://b/?new'];
+        for (const url of urls) await listingFetch(url);
+        const underWay = listingFetch('https://b/?slow');
+        dropLiveListings();
+        await underWay;
+        for (const url of [...urls, 'https://b/?slow']) await listingFetch(url);
+        assert.deepEqual(calls, [...urls, 'https://b/?slow', 'https://b/?new', 'https://b/?slow']);
     });
 });
 

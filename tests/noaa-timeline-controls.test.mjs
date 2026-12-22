@@ -29,6 +29,7 @@ function harness() {
     const imports = {
         react,
         '@/utils/helpers/debug': { debugLog() {} },
+        '@/utils/helpers/listingFetch': { dropLiveListings: () => props.dropLiveListings?.() },
         '@edgewarn/web-utils/time': { parseTimestampUTC },
         '../layers/mrms/mrmsSource': { isMrmsProduct: (id) => id === 'mrms', MRMS_UNAVAILABLE_REASON: 'MRMS unavailable', fetchMrmsTimelineFor: (id, times, opts) => list(id, null, times, opts) },
         '../layers/goes/goesSource': { isGoesS3Product: (id) => id === 'goes', GOES_UNAVAILABLE_REASON: 'GOES unavailable', fetchGoesBandTimelineFor: list },
@@ -120,6 +121,8 @@ test('the 30 s refresh takes the live frames from whichever source the map runs 
     h.props.timestamps = ['20261011-120000', '20261011-120200'];
     h.props.currentIndex = 1;
     let calls = 0;
+    const setBeforeDrop = [];
+    h.props.dropLiveListings = () => setBeforeDrop.push(set.timestamps.length);
     // A slid window: the oldest frame dropped off, a new one arrived, as the MRMS live listing does without Core.
     h.props.fetchLiveFrames = async () => { calls += 1; return ['20261011-120200', '20261011-120400']; };
     h.render();
@@ -129,6 +132,7 @@ test('the 30 s refresh takes the live frames from whichever source the map runs 
     // Copied into this realm: the hook runs in a vm context, whose arrays are not this one's.
     assert.deepEqual([...set.timestamps.at(-1)], ['20261011-120200', '20261011-120400']);
     assert.deepEqual(set.index, [0], 'the cursor stays on 12:02 now that it is the first frame');
+    assert.deepEqual(setBeforeDrop, [0], 'listings from before the new scan are dropped before the layers list for it');
     h.dispose();
 });
 
