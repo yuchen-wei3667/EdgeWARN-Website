@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { ChevronDown, Minus, Plus, RotateCcw, X } from 'lucide-react';
+import { Minus, Plus, RotateCcw, X } from 'lucide-react';
 import { rootFontSizePx } from '@/utils/helpers/dom';
 import { compassPoint } from '@/utils/helpers/geo';
 import { clampToRange } from '@/utils/helpers/math';
@@ -12,8 +12,9 @@ import { getSettings } from '@/hooks/useSettings';
 import { convertMeters, formatDistanceMeters, formatHeightFeet } from '@/utils/units/displayUnits';
 import { standardHeight, type SectionLine } from '@/utils/models/crossSection';
 import type { Colormap } from '@/types';
-import { SECTION_FIELDS, sectionColors, sectionField, type SectionField, type SectionFieldId } from '@/utils/models/sectionFields';
+import { sectionColors, sectionField, type SectionField, type SectionFieldId } from '@/utils/models/sectionFields';
 import { belowGround, drawSection, formatReading, plotArea, prepareSection, pressureOfY, rowOfPressure, sampleOfX, valueAt, type PreparedSection, type SectionView } from './sectionDraw';
+import { SectionFieldMenu } from './SectionFieldMenu';
 import { isClosest, isFull, viewOf } from './sectionZoom';
 import { useCrossSection, type SectionLoadStep } from './useCrossSection';
 import { useSectionZoom } from './useSectionZoom';
@@ -49,9 +50,6 @@ interface Props {
     windSpeedUnit: WindSpeedUnit;
     onClose: () => void;
 }
-
-/** How to read the glyphs, beside the field's name. */
-const OVERLAY_KEYS = { barbs: 'Barbs in knots, north up', arrows: 'Longer arrows, faster air' } as const;
 
 const formatKm = (value: number) => formatDistanceMeters(value * 1000, getSettings(), 0);
 
@@ -235,17 +233,7 @@ export function CrossSectionPanel({ map, line, model, initMs, validMs, nextValid
                 onPointerDown={onGripDown} onKeyDown={onGripKey} />
             <div className={styles.sectionHead}>
                 <h2 className={styles.sectionTitle}>Cross section <span className={styles.sectionEnds}>A to B{total && `, ${total}`}</span></h2>
-                <span className={styles.sectionPicker}>
-                    <select className={styles.sectionSelect} aria-label="Section field" value={fieldId} onChange={(event) => setFieldId(event.target.value as SectionFieldId)}>
-                        {[...new Set(SECTION_FIELDS.map((f) => f.group))].map((group) => (
-                            <optgroup key={group} label={group}>
-                                {SECTION_FIELDS.filter((f) => f.group === group).map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-                            </optgroup>
-                        ))}
-                    </select>
-                    <ChevronDown className={styles.sectionChevron} aria-hidden="true" />
-                </span>
-                {field.overlay && grid && <p className={styles.sectionKey}>{OVERLAY_KEYS[field.overlay]}</p>}
+                <SectionFieldMenu value={fieldId} onChange={setFieldId} />
                 <p className={styles.sectionStatus} data-kind={state.kind} role="status">{status}</p>
                 {hint && <p className={styles.sectionHint}>{hint}</p>}
                 <p className="sr-only" role="status">{announcement}</p>
