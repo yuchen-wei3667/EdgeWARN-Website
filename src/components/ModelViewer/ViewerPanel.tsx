@@ -14,6 +14,7 @@ import ColormapTooltip from '../UI/DataDisplay/ColormapTooltip';
 import type { useModelViewer } from './useModelViewer';
 import { DataCredit } from './ViewerWindows';
 import { statusText, viewerLoadState } from './viewerStatus';
+import { MODEL_WIND_SPACING } from '@/config/modelFieldToolStyle';
 import styles from './ModelViewer.module.css';
 import { useStormTrackLayer } from './tracks/useStormTrackLayer';
 import { useStreamlines } from './fieldTools/useStreamlines';
@@ -51,12 +52,13 @@ export function ViewerPanel({ viewer, id, settings, isPhone, controls = null }: 
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [layersOpen]);
+    const spacingPx = MODEL_WIND_SPACING[settings.modelsWindSpacing].streamlinePx;
     // Streamlines of the panel's own wind (slot 0) and of each wind layer over it (slots 1 to 3) drawn as streamlines.
-    useStreamlines({ map: mapInstance, slot: 0, enabled: panel.draw === 'streamlines', frame: streamlineFrame(panel.frame) });
+    useStreamlines({ map: mapInstance, slot: 0, enabled: panel.draw === 'streamlines', frame: streamlineFrame(panel.frame), spacingPx });
     const [o0, o1, o2] = panel.overlays;
-    useStreamlines({ map: mapInstance, slot: 1, enabled: !!o0.layer && o0.draw === 'streamlines', frame: streamlineFrame(o0.frame) });
-    useStreamlines({ map: mapInstance, slot: 2, enabled: !!o1.layer && o1.draw === 'streamlines', frame: streamlineFrame(o1.frame) });
-    useStreamlines({ map: mapInstance, slot: 3, enabled: !!o2.layer && o2.draw === 'streamlines', frame: streamlineFrame(o2.frame) });
+    useStreamlines({ map: mapInstance, slot: 1, enabled: !!o0.layer && o0.draw === 'streamlines', frame: streamlineFrame(o0.frame), spacingPx });
+    useStreamlines({ map: mapInstance, slot: 2, enabled: !!o1.layer && o1.draw === 'streamlines', frame: streamlineFrame(o1.frame), spacingPx });
+    useStreamlines({ map: mapInstance, slot: 3, enabled: !!o2.layer && o2.draw === 'streamlines', frame: streamlineFrame(o2.frame), spacingPx });
     const field = getModelField(panel.selection.field);
     const heldDate = panel.step && panel.step.validMs !== viewer.validMs ? new Date(panel.step.validMs).toISOString() : null;
     const heldTime = heldDate ? `${heldDate.slice(5, 10).replace('-', '/')} | ${heldDate.slice(11, 16).replace(':00', '')}Z` : null;

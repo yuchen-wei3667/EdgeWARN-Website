@@ -1,6 +1,6 @@
 'use client';
 
-import { MODEL_CONTOUR_STYLE as STYLE } from '@/config/modelContourStyle';
+import { MODEL_CONTOUR_STYLE as STYLE, type ContourWeight } from '@/config/modelContourStyle';
 import { ExpiringMap } from '../../../utils/helpers/expiringMap.ts';
 
 import { useEffect, useRef } from 'react';
@@ -28,9 +28,9 @@ function remember(id: string, data: Data): void {
 }
 
 /** Line width by zoom and by major/minor. MapLibre only allows ['zoom'] as the input of a top-level interpolate, so the major test goes inside each stop. */
-const lineWidth = (extra = 0) => ['interpolate', ['linear'], ['zoom'],
-    STYLE.zoomNear, ['case', ['get', 'major'], STYLE.majorWidth[0] + extra, STYLE.minorWidth[0] + extra],
-    STYLE.zoomFar, ['case', ['get', 'major'], STYLE.majorWidth[1] + extra, STYLE.minorWidth[1] + extra],
+const lineWidth = (scale: number, extra = 0) => ['interpolate', ['linear'], ['zoom'],
+    STYLE.zoomNear, ['case', ['get', 'major'], STYLE.majorWidth[0] * scale + extra, STYLE.minorWidth[0] * scale + extra],
+    STYLE.zoomFar, ['case', ['get', 'major'], STYLE.majorWidth[1] * scale + extra, STYLE.minorWidth[1] * scale + extra],
 ] as never;
 
 /**
@@ -65,6 +65,10 @@ async function loadContours(frame: ModelFrameRef, priority: number, subs: Set<Mo
     return data;
 }
 
+/** How contours are drawn; the map's own look when absent. */
+export interface ContourLook { weight: ContourWeight; labels: boolean }
+const DEFAULT_LOOK: ContourLook = { weight: 'normal', labels: true };
+
 interface Props {
     /** Isobars with Highs and Lows, the automatic height contours, or a field drawn as contour lines (`interval` apart). */
     kind: 'pressure' | 'height' | 'field';
@@ -83,10 +87,13 @@ interface Props {
     /** Frames for the rest of the timeline, loaded while playback is being prepared. */
     preloadFrames: readonly ModelFrameRef[];
     strictFrames?: boolean;
+    look?: ContourLook;
 }
 
 /** Cached labeled scalar contours, with pressure centers for MSLP. Shared by both map surfaces. */
-export function useModelContours({ kind, sourceId, interval, color = STYLE.line, unit, map, enabled, frame, preloadFrames, strictFrames = false }: Props): void {
+export function useModelContours({ kind, sourceId, interval, color = STYLE.line, unit, map, enabled, frame, preloadFrames, strictFrames = false, look = DEFAULT_LOOK }: Props): void {
+    const scale = STYLE.weights[look.weight];
+    const labels = look.labels ? 'visible' : 'none';
     const LINE_SOURCE = sourceId ?? (kind === 'pressure' ? 'model-isobars' : kind === 'height' ? 'model-height-contours' : 'model-field-contours');
     const suffix = unit ?? (kind === 'height' ? ' dam' : '');
     const CENTER_SOURCE = `${LINE_SOURCE}-centers`;
@@ -116,7 +123,7 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
                     layout: { 'line-join': 'round', 'line-cap': 'round' },
                     paint: {
                         'line-color': STYLE.casing,
-                        'line-width': lineWidth(STYLE.casingExtra),
+                        'line-width': lineWidth(scale, STYLE.casingExtra),
                     },
                 }, below());
                 trackLayer(map, CASING_LAYER, LAYER_SLOT.isobars);
@@ -128,7 +135,7 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
                     paint: {
                         'line-color': color,
                         'line-opacity': STYLE.lineOpacity,
-                        'line-width': lineWidth(),
+                        'line-width': lineWidth(scale),
                     },
                 }, below());
                 trackLayer(map, LINE_LAYER, LAYER_SLOT.isobars);
@@ -137,6 +144,7 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
                 map.addLayer({
                     id: LABEL_LAYER, type: 'symbol', source: LINE_SOURCE,
                     layout: {
+                        visibility: labels,
                         'symbol-placement': 'line',
                         'symbol-spacing': STYLE.labelSpacing,
                         'text-field': ['concat', ['number-format', ['get', 'value'], { 'max-fraction-digits': 2 }], suffix] as never,
@@ -209,15 +217,20 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
             for (const id of ALL_LAYERS) unregisterLayerSlot(map, id);
             dataRef.current = EMPTY;
         };
-    // Layer ids follow the source id; colour and unit restyle in place below.
+    // Layer ids follow the source id; colour, unit, weight and labels restyle in place below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [map, enabled, LINE_SOURCE]);
 
     useEffect(() => {
         if (!map || !enabled) return;
         try {
-            if (map.getLayer(LINE_LAYER)) map.setPaintProperty(LINE_LAYER, 'line-color', color);
+            if (map.getLayer(CASING_LAYER)) map.setPaintProperty(CASING_LAYER, 'line-width', lineWidth(scale, STYLE.casingExtra));
+            if (map.getLayer(LINE_LAYER)) {
+                map.setPaintProperty(LINE_LAYER, 'line-color', color);
+                map.setPaintProperty(LINE_LAYER, 'line-width', lineWidth(scale));
+            }
             if (map.getLayer(LABEL_LAYER)) {
+                map.setLayoutProperty(LABEL_LAYER, 'visibility', labels);
                 map.setPaintProperty(LABEL_LAYER, 'text-color', color);
                 map.setLayoutProperty(LABEL_LAYER, 'text-field', ['concat', ['number-format', ['get', 'value'], { 'max-fraction-digits': 2 }], suffix] as never);
             }
@@ -225,7 +238,7 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
             // Map torn down.
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the layer ids follow the source id, whose change rebuilds the layers above.
-    }, [map, enabled, color, suffix]);
+    }, [map, enabled, color, suffix, scale, labels]);
 
     // A field/product switch must never retain contours from a different quantity.
     const scopeKey = frame ? `${frame.model}|${frame.fieldId}|${frame.product}|${frame.member ?? ''}|${interval ?? ''}` : null;

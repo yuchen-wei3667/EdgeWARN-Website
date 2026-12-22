@@ -42,16 +42,20 @@ export const formatsFor = (mode: ExportSettings['mode']): readonly ExportFormat[
 export const defaultFormat = (mode: ExportSettings['mode']): ExportFormat => formatsFor(mode)[0];
 export const formatFits = (mode: ExportSettings['mode'], format: string): format is ExportFormat => (formatsFor(mode) as readonly string[]).includes(format);
 
-export function defaultSettings({ selection, validMs, activeCompare }: ExportSeed): ExportSettings {
+/** What a new export starts with, from Settings › Export. */
+export type ExportPreferences = Pick<ExportSettings, 'format' | 'sizeId' | 'fps'>;
+const STANDARD: ExportPreferences = { format: defaultFormat('image'), sizeId: EXPORT_SIZES[0].id, fps: EXPORT_LIMITS.defaultFps };
+
+export function defaultSettings({ selection, validMs, activeCompare }: ExportSeed, prefer: ExportPreferences = STANDARD): ExportSettings {
     return {
         mode: 'image',
-        format: defaultFormat('image'),
+        format: prefer.format,
         source: activeCompare ? { kind: 'active' } : { kind: 'model', selection },
         validMs,
         range: { startMs: validMs, endMs: null, every: 1 },
-        fps: EXPORT_LIMITS.defaultFps,
+        fps: prefer.fps,
         region: { kind: 'model-domain' },
-        sizeId: EXPORT_SIZES[0].id,
+        sizeId: prefer.sizeId,
     };
 }
 

@@ -9,7 +9,6 @@ import { canReduce } from '@/utils/models/ensembleOptions';
 import { storedFromDisplay, thresholdPresets } from './ensemble/threshold';
 import { parseViewerParams, type ViewerState } from '@/utils/models/viewerParams';
 import { nearestStepIndex, stepFrom } from '@/utils/models/viewerFrames';
-import type { WindSpeedUnit } from '@edgewarn/web-utils/met';
 import { VIEWER_SHORTCUTS } from '../Map/keyboard/shortcutRegistry';
 import { useShortcuts } from '../Map/keyboard/useShortcuts';
 import { CONUS_CENTER, MIN_ZOOM } from '../Map/maplibre/engine';
@@ -42,16 +41,17 @@ import { clampInterval, defaultLayerDraw, MAX_PANEL_LAYERS, overlayProductOf, ty
 import { useStormTracks } from './tracks/useStormTracks';
 import { useAreaStats } from './fieldTools/useAreaStats';
 import type { HafsModel } from '@edgewarn/web-utils/models';
+import type { AppSettings } from '@/hooks/useSettings';
+import { panelLook } from './settings/panelLook';
+import { bootQuery, readLastView, rememberView } from './settings/startupView';
 import { formatReliefParam, nextReliefView, parseReliefParam, reliefScaleOf, RELIEF_OFF, type ReliefView } from '../Map/layers/models/modelRelief';
 import { useReliefCamera } from '../Map/maplibre/useReliefCamera';
 
-const PLAY_STEP_MS = 700;
 /** The 3D height view's link key: its height scale while it is on, absent while the map is flat. */
 const RELIEF_PARAM = 'relief';
 const VIEW_SETTLE_MS = 400;
 /** Runs longer than this many hours (30 days) are seasonal and step in their own cadence. */
 const SEASONAL_RUN_HOURS = 720;
-const PRELOAD_STEPS = 6;
 const PRELOAD_COMPUTED = 1;
 const OVER_BUDGET = 'This comparison would read too many ensemble members at once. Use a published ensemble statistic or fewer operands.';
 /** Decimals kept when a threshold is converted back to stored units, so 20 °C is not stored as 19.99999. */
@@ -65,15 +65,15 @@ function viewerPlacement(id: FloatingWindowId, m: FloatMetrics): Rect {
 }
 
 interface Options {
-    tempUnit: 'C' | 'F';
-    windSpeedUnit: WindSpeedUnit;
+    settings: AppSettings;
     isPhone: boolean;
 }
 
 /** One controller for windows, URL, camera and clock; catalogs and renderers are panel-local. */
-export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
+export function useModelViewer({ settings, isPhone }: Options) {
+    const { tempUnit, windSpeedUnit, modelsStepMs, modelsRepeat, modelsPreload, modelsIsobars } = settings;
     const boot = useMemo(() => {
-        const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+        const query = new URLSearchParams(typeof window === 'undefined' ? '' : bootQuery(window.location.search, settings, readLastView()));
         const parsed = parseViewerParams(query);
         const dataset = getDataset(VIEWER_MODEL_IDS[0]);
         const initial: ViewerState = parsed.ok ? parsed.state : {
@@ -82,7 +82,9 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         const storm = query.get('storm');
         const reliefScale = parseReliefParam(query.get(RELIEF_PARAM));
         const relief: ReliefView = reliefScale === null ? RELIEF_OFF : { on: true, scale: reliefScale };
-        return { parsed, initial, relief, comparison: parseComparison(query, initial), storm: storm && /^\d{2}[a-z]$/.test(storm) ? storm : null, exportText: query.get(EXPORT_PARAM), runSet: parseRunSet(query) };
+        return { parsed, initial, relief, comparison: parseComparison(query, initial, modelsIsobars), storm: storm && /^\d{2}[a-z]$/.test(storm) ? storm : null, exportText: query.get(EXPORT_PARAM), runSet: parseRunSet(query) };
+        // The page boots once; a setting changed later does not reopen it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     const [layout, setLayoutState] = useState<PanelCount>(boot.comparison.layout);
     const [selections, setSelections] = useState<PanelEntry[]>(boot.comparison.panels);
@@ -98,9 +100,13 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
     const [exportOpen, setExportOpen] = useState(boot.exportText !== null);
     /** The studio's settings as they sit in the link; the studio reports every change, the link carries them while it is open. */
     const [exportText, setExportText] = useState<string | null>(boot.exportText);
+    // New defaults in Settings are for the next export, so what the last one left behind goes.
+    const exportDefaults = `${settings.modelsExportFormat}|${settings.modelsExportSize}|${settings.modelsExportFps}`;
+    const [seenExportDefaults, setSeenExportDefaults] = useState(exportDefaults);
+    if (seenExportDefaults !== exportDefaults) { setSeenExportDefaults(exportDefaults); if (!exportOpen) setExportText(null); }
     const [point, setPoint] = useState<AnalysisPoint | null>(null);
-    /** The Locations panel docks at the left, in the place the Models panel takes; opening one closes the other. */
-    const [locationsOpen, setLocationsOpen] = useState(false);
+    /** Locations and Settings dock at the left, in the place the Models panel takes; opening one closes the others. */
+    const [dock, setDock] = useState<'locations' | 'settings' | null>(null);
     /** The panel a layer is being picked for in the field browser, or null. */
     const [addingFor, setAddingFor] = useState<number | null>(null);
     /** The 3D height view, shared by every panel (they share one camera). */
@@ -184,11 +190,11 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         const published = steps.filter(s => s.published);
         const after = published.filter(s => validMs === null || s.validMs > validMs);
         const before = published.filter(s => validMs !== null && s.validMs < validMs);
-        const limit = readsMembers ? PRELOAD_COMPUTED : hasDerived ? COMPARE_PRELOAD_FRAMES : PRELOAD_STEPS;
+        const limit = readsMembers ? PRELOAD_COMPUTED : hasDerived ? COMPARE_PRELOAD_FRAMES : modelsPreload;
         const behind = readsMembers || hasDerived;
         return [...after, ...published].slice(0, limit).map(s => s.validMs).concat(behind ? [] : before.slice(-1).map(s => s.validMs));
-    }, [steps, validMs, readsMembers, hasDerived]);
-    const options = { validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, playing, storm, relief: reliefScale };
+    }, [steps, validMs, readsMembers, hasDerived, modelsPreload]);
+    const options = { validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, playing, storm, look: panelLook(settings), relief: reliefScale };
     const p0 = useViewerPanel({ ...options, catalog: c0, map: maps[0] });
     const p1 = useViewerPanel({ ...options, catalog: c1, map: maps[1] });
     const p2 = useViewerPanel({ ...options, catalog: c2, map: maps[2] });
@@ -213,7 +219,12 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
     const togglePlay = () => {
         if (playing) { setPlaying(false); return; }
         if (lastPublished <= firstPublished || runSet) return;
-        if (playGate === 'allowed') { setPlayNote(null); setPlaying(true); }
+        if (playGate === 'allowed') {
+            // Without repeat, Play at the end of the run starts it over.
+            if (!modelsRepeat && index >= lastPublished) seek(firstPublished);
+            setPlayNote(null);
+            setPlaying(true);
+        }
         else if (playGate === 'warn') setHeadsUp(true);
         else setPlayNote(playGate.disabled);
     };
@@ -241,9 +252,16 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
             const crossed = patch.field !== undefined && patch.showIsobars === undefined && isobarsDefault(patch.field) !== isobarsDefault(item.field);
             // A contour spacing belongs to the field it was set for; a new field starts on its own.
             const respaced = patch.field !== undefined && patch.field !== item.field && !('interval' in patch);
-            return normalize({ ...item, ...patch, ...(crossed ? { showIsobars: isobarsDefault(patch.field!) } : {}), ...(respaced ? { interval: undefined } : {}) });
+            return normalize({ ...item, ...patch, ...(crossed ? { showIsobars: modelsIsobars && isobarsDefault(patch.field!) } : {}), ...(respaced ? { interval: undefined } : {}) });
         }));
     };
+    // The isobars setting is what surface fields open with; changing it also changes the ones already open.
+    const appliedIsobars = useRef(modelsIsobars);
+    useEffect(() => {
+        if (appliedIsobars.current === modelsIsobars) return;
+        appliedIsobars.current = modelsIsobars;
+        setSelections(current => current.map(item => isComparisonPanel(item) || !isobarsDefault(item.field) ? item : { ...item, showIsobars: modelsIsobars }));
+    }, [modelsIsobars]);
     const replaceActive = (next: PanelEntry) => {
         setPlaying(false);
         setSelections(current => current.map((item, i) => i === active ? next : item));
@@ -392,9 +410,9 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         let since = performance.now();
         const tick = (now: number) => {
             raf = requestAnimationFrame(tick);
-            if (now - since < PLAY_STEP_MS) return;
+            if (now - since < modelsStepMs) return;
             const current = live.current;
-            const next = stepFrom(current.steps, current.index, 1) ?? current.firstPublished;
+            const next = stepFrom(current.steps, current.index, 1) ?? (modelsRepeat ? current.firstPublished : -1);
             if (next < 0 || next === current.index) { setPlaying(false); return; }
             if (!current.isDrawable(next)) return;
             since = now;
@@ -402,7 +420,7 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         };
         raf = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(raf);
-    }, [playing]);
+    }, [playing, modelsStepMs, modelsRepeat]);
     useEffect(() => { setPlaying(false); }, [isPhone]);
 
     const writeLink = useCallback(() => {
@@ -416,6 +434,7 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         if (exportOpen) query.set(EXPORT_PARAM, exportText ?? '');
         writeRunSet(query, runSet);
         if (relief.on) query.set(RELIEF_PARAM, formatReliefParam(relief.scale));
+        rememberView(query);
         try { window.history.replaceState(null, '', `?${query.toString()}`); } catch { /* history unavailable */ }
     }, [selections, active, validMs, selected, layout, boot.initial.leadMinutes, stormTracks.active, stormTracks.selected, exportOpen, exportText, runSet, relief]);
     const writeLinkRef = useRef(writeLink);
@@ -461,30 +480,33 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
     }, [isPhone, openWindow]);
     usePointHold(map, openPoint);
     // A derived frame is fixed to one valid time, so it cannot be re-addressed per step for a meteogram yet.
-    const analysis = usePointAnalysis({ map, point, frame: activeCompare ? null : panel.frame, steps: panel.steps, enabled: isPhone ? sheet === 'point' : windows.isOpen('point') });
+    const analysis = usePointAnalysis({ map, point, frame: activeCompare ? null : panel.frame, steps: panel.steps, enabled: isPhone ? sheet === 'point' : windows.isOpen('point'),
+        opensFull: settings.modelsMeteogramRange === 'full', opensPlume: settings.modelsPlume });
     const toggleWindow = useCallback((id: ViewerWindowId) => {
         if (id === 'export') {
             setSheet(null);
-            setLocationsOpen(false);
+            setDock(null);
             windows.closeAll();
             setPlaying(false);
             setExportOpen(open => !open);
         } else {
             setExportOpen(false);
-            if (isPhone) setSheet((current) => (current === id ? null : id));
-            else if (id === 'locations') {
-                if (!locationsOpen) windows.close('models');
-                setLocationsOpen(!locationsOpen);
+            // On a phone Settings is a sheet of its own over the page, opened from this one.
+            if (isPhone && id !== 'settings') setSheet((current) => (current === id ? null : id));
+            else if (id === 'locations' || id === 'settings') {
+                setSheet(null);
+                if (dock !== id) windows.close('models');
+                setDock(dock === id ? null : id);
             } else {
-                if (id === 'models') setLocationsOpen(false);
+                if (id === 'models') setDock(null);
                 windows.toggle(id);
             }
         }
-    }, [isPhone, windows, locationsOpen]);
-    const isWindowOpen = (id: ViewerWindowId) => (id === 'export' ? exportOpen : isPhone ? sheet === id : id === 'locations' ? locationsOpen : windows.isOpen(id));
+    }, [isPhone, windows, dock]);
+    const isWindowOpen = (id: ViewerWindowId) => (id === 'export' ? exportOpen : id === 'settings' ? dock === id : isPhone ? sheet === id : id === 'locations' ? dock === id : windows.isOpen(id));
     // Each saved place reads the active panel's frame; a comparison has no single point value.
     const locationValues = useLocationValues({ locations: savedLocations.locations, frame: activeCompare ? null : panel.frame, colormaps, units, enabled: savedLocations.locations.length > 0 });
-    useLocationMarkers(map, savedLocations.locations, locationValues, savedLocations.locations.length > 0);
+    useLocationMarkers(map, savedLocations.locations, locationValues, settings.modelsPins && savedLocations.locations.length > 0);
 
     // The sounding for the held point, as a link (the Meteogram's button) and as the K key. A derived comparison has no single model.
     const sounding = activeCompare ? null : viewerSounding({ model, run: runPin, field, initMs: selected?.initMs ?? null }, point, validMs);
@@ -512,6 +534,7 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         return () => document.removeEventListener('keydown', onKeyDown);
     }, [isPhone, sheet]);
 
+    const localClock = useMemo(() => settings.modelsLocalTime ? { timeZone: 'local' as const, clockFormat: settings.clockFormat } : null, [settings.modelsLocalTime, settings.clockFormat]);
     const comparison = visibleIds.length > 1;
     // A seasonal run (CFS, 6-hourly for months) draws one cell per step, not six hourly widths per step.
     const seasonal = !comparison && dataset.capabilities.maxLeadHours > SEASONAL_RUN_HOURS && steps.length > 1;
@@ -529,6 +552,8 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         locationCount: savedLocations.locations.length };
     return {
         dataset, model, product, field, runPin, member, threshold, units, isPhone,
+        /** The clock for the local time beside UTC, or null when Settings leaves it out. */
+        localClock,
         setMember, stepMember, setThreshold, compareMembers, compareOverBudget: memberPresetOverBudget(selections[active], layout === 4 ? 4 : 2), membersProgress: panel.layer.members, membersUsed: panel.layer.membersUsed, runs, selected, steps, cells, index, lastPublished, status, chip, railState,
         // The export draws barbs over the fill: a panel drawn as barbs, or one from an older link that asked for them.
         layer, isDrawable, colormaps, playing, showIsobars, showBarbs: showBarbs || panel.draw === 'barbs', windows, sheet,

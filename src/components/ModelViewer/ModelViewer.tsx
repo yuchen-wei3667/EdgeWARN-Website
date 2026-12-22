@@ -13,7 +13,7 @@ import { useModelViewer } from './useModelViewer';
 export default function ModelViewer() {
     const { settings } = useSettings();
     const isPhone = useMediaQuery(MAP_PHONE_QUERY);
-    const viewer = useModelViewer({ tempUnit: settings.tempUnit, windSpeedUnit: settings.windSpeedUnit, isPhone });
+    const viewer = useModelViewer({ settings, isPhone });
     // The map library and the first model worker load while the run listing is on its way, not after it.
     useEffect(() => {
         void loadMapLibre().catch(() => { /* the map retries when it mounts */ });

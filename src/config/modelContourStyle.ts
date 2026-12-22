@@ -19,7 +19,11 @@ export const MODEL_CONTOUR_STYLE = {
     centerHaloWidth: 2,
     zoomNear: 3,
     zoomFar: 8,
+    /** Line width factors for Settings › Contours and wind › Line weight. */
+    weights: { thin: 0.65, normal: 1, bold: 1.6 },
     /** Contour lines a panel draws of its own field (first) and of each layer over it, in order. */
     fieldLines: ['#ffffff', '#ffd166', '#8ee3c8', '#f4a6ff'],
 } as const;
+
+export type ContourWeight = keyof typeof MODEL_CONTOUR_STYLE.weights;
 

@@ -18,6 +18,7 @@ The root element carries `data-export-status` (`idle`, `running`, `done`, `error
 - `format=mp4` on a browser that cannot encode H.264 fails with a hint to use `webm`; the studio switches container on its own, this page does not.
 - Same limits as the studio: 240 frames, four sizes, published steps only. A missing frame stops the job and names the valid time.
 - `src=active` (the Compare tab) is not available: a link has no Compare state.
+- Field opacity, contour weight and labels, height contours, barb spacing and units come from the browser's saved Settings; a fresh profile has the defaults.
 - Headless Chromium needs GPU or SwiftShader for WebGL, and a visible page renders faster than a hidden one.
 
 ## Where the code is

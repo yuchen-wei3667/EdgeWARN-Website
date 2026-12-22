@@ -8,7 +8,7 @@ import { getBeforeId, LAYER_SLOT, trackLayer, unregisterLayerSlot } from './laye
 import { subscribeStyleRecovery } from './styleRecovery';
 import type { ModelMapLibreLayer } from './ModelMapLibreLayer';
 
-/** Screen spacing between barbs, CSS pixels. */
+/** Screen spacing between barbs, CSS pixels, unless the caller sets one. */
 const BARB_SPACING_PX = 48;
 /** Barb glyph size in CSS pixels, drawn at 2x for sharp edges. */
 const BARB_SIZE_PX = 36;
@@ -94,6 +94,8 @@ interface Props {
     readoutVersion: number;
     /** Names the source and layer, so several fields on one map each draw their own barbs. */
     id?: string;
+    /** Screen spacing between barbs, CSS pixels. */
+    spacingPx?: number;
 }
 
 /**
@@ -101,7 +103,7 @@ interface Props {
  * after the camera settles and when the hour changes, never per animation frame. Barbs are in knots,
  * as station-model barbs always are.
  */
-export function useModelBarbs({ map, layerRef, enabled, shownFrame, readoutVersion, id = 'model-barbs' }: Props): string | null {
+export function useModelBarbs({ map, layerRef, enabled, shownFrame, readoutVersion, id = 'model-barbs', spacingPx = BARB_SPACING_PX }: Props): string | null {
     const scheduleRef = useRef<(() => void) | null>(null);
     const [drawnFrame, setDrawnFrame] = useState<string | null>(null);
 
@@ -139,14 +141,16 @@ export function useModelBarbs({ map, layerRef, enabled, shownFrame, readoutVersi
 
         const update = () => {
             const layer = layerRef.current;
-            if (!layer || layer.hasPendingFrame || !ensure()) return;
+            if (!layer || layer.hasPendingFrame) return;
+            // The style reads as loading while any source is; draw once it settles instead of leaving the map without barbs.
+            if (!ensure()) { map.once('idle', schedule); return; }
             const canvas = map.getCanvas();
             const width = canvas.clientWidth;
             const height = canvas.clientHeight;
             const features: GeoJSON.Feature<GeoJSON.Point>[] = [];
             const sample = layer.sampler();
-            for (let y = BARB_SPACING_PX / 2; sample && y < height; y += BARB_SPACING_PX) {
-                for (let x = BARB_SPACING_PX / 2; x < width; x += BARB_SPACING_PX) {
+            for (let y = spacingPx / 2; sample && y < height; y += spacingPx) {
+                for (let x = spacingPx / 2; x < width; x += spacingPx) {
                     const ll = map.unproject([x, y]);
                     const uv = sample(ll.lng, ll.lat);
                     if (!uv || uv.length < 2) continue;
@@ -175,6 +179,7 @@ export function useModelBarbs({ map, layerRef, enabled, shownFrame, readoutVersi
             if (timer) clearTimeout(timer);
             scheduleRef.current = null;
             map.off('moveend', schedule);
+            map.off('idle', schedule);
             stop();
             try {
                 if (map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID);
@@ -184,7 +189,7 @@ export function useModelBarbs({ map, layerRef, enabled, shownFrame, readoutVersi
             }
             unregisterLayerSlot(map, LAYER_ID);
         };
-    }, [map, enabled, layerRef, id]);
+    }, [map, enabled, layerRef, id, spacingPx]);
 
     useEffect(() => { scheduleRef.current?.(); }, [shownFrame, readoutVersion]);
 

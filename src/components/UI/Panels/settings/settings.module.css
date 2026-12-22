@@ -1,5 +1,5 @@
-/* The Settings window: a modal over the dimmed map on desktop, a sheet from the bottom on phones. Five sections
-   you drill into, a search that reaches every row, and pages that push in from the right.
+/* The Settings window: a modal over the dimmed map on desktop, a sheet from the bottom on phones, and on /models a
+   panel docked beside the rail. Sections you drill into, a search that reaches every row, and pages that push in from the right.
    Instrument family; cyan marks only what is on or primary. Every value comes from the token block on .root. */
 .root {
     /* layout */
@@ -123,8 +123,16 @@
     place-items: end stretch;
 }
 
+/* Inside the /models sidebar, which gives it its width, edge and entrance. */
+.root[data-dock='true'] {
+    position: static;
+    display: flex;
+    padding: 0;
+    z-index: auto;
+}
+
 /* The grid above would otherwise show a closed dialog. */
-.root:not([open]) {
+dialog.root:not([open]) {
     display: none;
 }
 
@@ -171,6 +179,14 @@
     border-width: var(--st-hairline) 0 0;
     border-radius: var(--st-radius) var(--st-radius) 0 0;
     box-shadow: var(--st-shadow-sheet);
+}
+
+.root[data-dock='true'] .window {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
 }
 
 .grabber {
@@ -738,6 +754,14 @@
 
 .preset .button {
     flex: 1;
+}
+
+.note {
+    margin: 0;
+    padding: var(--st-row-y) var(--st-pad);
+    border-top: var(--st-hairline) solid var(--st-line);
+    color: var(--st-muted);
+    font-size: var(--st-t-xs);
 }
 
 .reset {

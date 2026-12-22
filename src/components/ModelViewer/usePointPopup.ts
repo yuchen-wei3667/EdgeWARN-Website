@@ -9,7 +9,7 @@ import { escapeHtml } from '@/utils/helpers/html';
 import { rootFontSizePx } from '@/utils/helpers/dom';
 import type { ModelSample } from '../Map/maplibre/useModelFieldLayer';
 import { mapToolActive } from '../UI/MapControls/activeMapTool';
-import { clockText } from './forecastStepBar';
+import { clockText, localTimeText } from './forecastStepBar';
 import { coordinateText } from './locations/viewerLocations';
 import type { AnalysisPoint } from './pointAnalysis';
 import { viewerSounding } from './viewerSounding';
@@ -50,7 +50,7 @@ function popupHtml(viewer: Viewer, point: AnalysisPoint, saved: string | null): 
     return popCard(
         popHeader({
             title: coordinateText(point),
-            subtitle: day ? `${day} · ${time}` : null,
+            subtitle: day ? [day, time, localTimeText(viewer.validMs, viewer.localClock)].filter(Boolean).join(' · ') : null,
         })
         + popReadings(readings(viewer, point), { ruled: true })
         + popFoot(

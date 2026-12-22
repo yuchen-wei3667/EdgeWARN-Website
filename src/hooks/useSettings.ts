@@ -3,6 +3,9 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { MapRenderQuality } from '@/components/Map/maplibre/mapPixelRatio';
 import { isGoesSectorId, type GoesSectorId } from '@edgewarn/web-utils/goes';
+import { EXPORT_IMAGE_FORMATS, EXPORT_LIMITS, EXPORT_SIZES, type ExportImageFormat, type ExportSizeId } from '@/config/models/export';
+import type { ContourWeight } from '@/config/modelContourStyle';
+import type { WindSpacing } from '@/config/modelFieldToolStyle';
 import { MAP_ALERT_SEVERITIES, type MapAlertSeverity } from '@/components/Map/layers/nws/alertSeverities';
 
 const STORAGE_KEY = 'edgewarn-settings';
@@ -57,6 +60,38 @@ export interface AppSettings {
     goesSector: GoesSectorId;
     volumeHideBelowDbz: number;
     volumeHeightStretch: 1 | 2 | 3;
+
+    /* ─── /models only; its units, clock format, hover readout, render quality and motion are the shared ones above ─── */
+    /** Opacity of a field's colour fill, in percent. */
+    modelsOpacity: number;
+    /** ms a forecast step stays up while playing. */
+    modelsStepMs: number;
+    /** Playback starts over after the last step. */
+    modelsRepeat: boolean;
+    /** Forecast steps loaded ahead of the one on screen. */
+    modelsPreload: number;
+    /** Surface fields open with isobars, Highs and Lows. */
+    modelsIsobars: boolean;
+    /** Upper-air fields draw their level's height contours. */
+    modelsHeightContours: boolean;
+    modelsContourWeight: ContourWeight;
+    modelsContourLabels: boolean;
+    modelsWindSpacing: WindSpacing;
+    /** What a new meteogram covers. */
+    modelsMeteogramRange: '48h' | 'full';
+    /** What a new meteogram of an ensemble draws. */
+    modelsPlume: 'off' | 'band';
+    /** Saved locations are pinned on the map. */
+    modelsPins: boolean;
+    /** Valid times also show the local time, beside UTC. */
+    modelsLocalTime: boolean;
+    modelsExportFormat: ExportImageFormat;
+    modelsExportSize: ExportSizeId;
+    modelsExportFps: number;
+    /** What /models opens with when the address names nothing. */
+    modelsStartup: 'default' | 'last' | 'saved';
+    /** The /models query saved as "My view", or null. */
+    modelsSavedView: string | null;
 }
 
 export const DEFAULT_SETTINGS: Readonly<AppSettings> = Object.freeze({
@@ -95,6 +130,24 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = Object.freeze({
     goesSector: 'C',
     volumeHideBelowDbz: 20,
     volumeHeightStretch: 2,
+    modelsOpacity: 70,
+    modelsStepMs: 700,
+    modelsRepeat: true,
+    modelsPreload: 6,
+    modelsIsobars: true,
+    modelsHeightContours: true,
+    modelsContourWeight: 'normal',
+    modelsContourLabels: true,
+    modelsWindSpacing: 'normal',
+    modelsMeteogramRange: '48h',
+    modelsPlume: 'off',
+    modelsPins: true,
+    modelsLocalTime: false,
+    modelsExportFormat: 'png',
+    modelsExportSize: 'landscape',
+    modelsExportFps: EXPORT_LIMITS.defaultFps,
+    modelsStartup: 'default',
+    modelsSavedView: null,
 }) as AppSettings;
 
 const PLAYBACK_SPEEDS: readonly number[] = [2000, 1000, 500, 250];
@@ -110,6 +163,11 @@ function pickEnum<T extends string | number>(value: unknown, allowed: readonly T
 
 function pickBool(value: unknown, fallback: boolean): boolean {
     return typeof value === 'boolean' ? value : fallback;
+}
+
+/** A saved page query, or null. */
+function pickView(value: unknown): string | null {
+    return typeof value === 'string' && value.length < 4096 ? value : null;
 }
 
 function pickPercent(value: unknown, fallback: number, max = 100): number {
@@ -152,7 +210,7 @@ export function sanitizeSettings(parsed: unknown): AppSettings {
         timeZone: pickEnum(p.timeZone, ['local', 'utc'] as const, d.timeZone),
         clockFormat: pickEnum(p.clockFormat, ['12h', '24h'] as const, d.clockFormat),
         startupView: pickEnum(p.startupView, ['last', 'saved', 'default'] as const, d.startupView),
-        savedView: typeof p.savedView === 'string' && p.savedView.length < 4096 ? p.savedView : null,
+        savedView: pickView(p.savedView),
         layerOpacity: {
             radar: pickPercent(ops.radar, d.layerOpacity.radar),
             model: pickPercent(ops.model, d.layerOpacity.model),
@@ -163,6 +221,24 @@ export function sanitizeSettings(parsed: unknown): AppSettings {
         goesSector: isGoesSectorId(p.goesSector) ? p.goesSector : d.goesSector,
         volumeHideBelowDbz: pickPercent(p.volumeHideBelowDbz, d.volumeHideBelowDbz, 40),
         volumeHeightStretch: pickEnum(p.volumeHeightStretch, [1, 2, 3] as const, d.volumeHeightStretch),
+        modelsOpacity: pickPercent(p.modelsOpacity, d.modelsOpacity),
+        modelsStepMs: pickEnum(p.modelsStepMs, [1400, 700, 350, 175], d.modelsStepMs),
+        modelsRepeat: pickBool(p.modelsRepeat, d.modelsRepeat),
+        modelsPreload: pickEnum(p.modelsPreload, [3, 6, 12], d.modelsPreload),
+        modelsIsobars: pickBool(p.modelsIsobars, d.modelsIsobars),
+        modelsHeightContours: pickBool(p.modelsHeightContours, d.modelsHeightContours),
+        modelsContourWeight: pickEnum(p.modelsContourWeight, ['thin', 'normal', 'bold'] as const, d.modelsContourWeight),
+        modelsContourLabels: pickBool(p.modelsContourLabels, d.modelsContourLabels),
+        modelsWindSpacing: pickEnum(p.modelsWindSpacing, ['sparse', 'normal', 'dense'] as const, d.modelsWindSpacing),
+        modelsMeteogramRange: pickEnum(p.modelsMeteogramRange, ['48h', 'full'] as const, d.modelsMeteogramRange),
+        modelsPlume: pickEnum(p.modelsPlume, ['off', 'band'] as const, d.modelsPlume),
+        modelsPins: pickBool(p.modelsPins, d.modelsPins),
+        modelsLocalTime: pickBool(p.modelsLocalTime, d.modelsLocalTime),
+        modelsExportFormat: pickEnum(p.modelsExportFormat, EXPORT_IMAGE_FORMATS.map((f) => f.id), d.modelsExportFormat),
+        modelsExportSize: pickEnum(p.modelsExportSize, EXPORT_SIZES.map((s) => s.id), d.modelsExportSize),
+        modelsExportFps: pickEnum<number>(p.modelsExportFps, EXPORT_LIMITS.fpsChoices, d.modelsExportFps),
+        modelsStartup: pickEnum(p.modelsStartup, ['default', 'last', 'saved'] as const, d.modelsStartup),
+        modelsSavedView: pickView(p.modelsSavedView),
     };
 }
 

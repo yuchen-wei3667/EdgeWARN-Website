@@ -741,6 +741,12 @@
         order: 1;
     }
 
+    /* The local time beside the UTC date goes under it rather than under the controls. */
+    .bar[data-picker='true'] .clockDate {
+        flex-wrap: wrap;
+        row-gap: 0;
+    }
+
     .bar[data-picker='true'] .controls {
         order: 2;
     }

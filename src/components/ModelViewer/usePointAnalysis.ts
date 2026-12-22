@@ -11,6 +11,7 @@ import { memberIds } from '@edgewarn/web-utils/models';
 import type { ViewerStep } from '@/utils/models/viewerFrames';
 import { meteogramSteps, PointAnalysisService, type AnalysisPoint, type PointResult } from './pointAnalysis';
 import { getPointSeriesClient } from './pointSeries';
+import { canReduce } from '@/utils/models/ensembleOptions';
 import styles from './ModelViewer.module.css';
 import { rootFontSizePx } from '@/utils/helpers/dom';
 
@@ -20,6 +21,9 @@ interface Options {
     frame: ModelFrameRef | null;
     steps: readonly ViewerStep[];
     enabled: boolean;
+    /** What a chart covers and draws until the person picks (Settings › Meteogram and places). */
+    opensFull: boolean;
+    opensPlume: 'off' | 'band';
 }
 
 function unavailable(point: AnalysisPoint, frame: ModelFrameRef): PointResult {
@@ -27,17 +31,20 @@ function unavailable(point: AnalysisPoint, frame: ModelFrameRef): PointResult {
     return { point, frame, raw: null, status: 'unavailable', method: def && readsNearest(def) ? 'nearest' : 'bilinear' };
 }
 
-export function usePointAnalysis({ map, point, frame, steps, enabled }: Options) {
+export function usePointAnalysis({ map, point, frame, steps, enabled, opensFull, opensPlume }: Options) {
     const [service, setService] = useState<PointAnalysisService | null>(null);
-    const [chartRequest, setChartRequest] = useState<{ context: string; start: number; full: boolean } | null>(null);
+    const [chartRequest, setChartRequest] = useState<{ context: string; start: number; full: boolean | null } | null>(null);
     const [chartResults, setChartResults] = useState<{ key: string; results: PointResult[]; done: boolean } | null>(null);
     const [retry, setRetry] = useState(0);
-    const [plume, setPlume] = useState<'off' | 'band' | 'members'>('off');
+    const [pickedPlume, setPlume] = useState<'off' | 'band' | 'members' | null>(null);
+    // Winds and categories cannot be reduced over members, so they have no spread to open with.
+    const plume = pickedPlume ?? (frame && getDataset(frame.model).ensemble && canReduce(frame.fieldId, frame.model) ? opensPlume : 'off');
     const [plumeResult, setPlumeResult] = useState<{ key: string; results: PointResult[]; total: number } | null>(null);
     const context = point && frame ? `${point.lat},${point.lng}|${frame.model}|${frame.product}|${frame.initMs}|${frame.fieldId}|${frame.member ?? ''}|${frame.threshold?.op ?? ''}|${frame.threshold?.value ?? ''}` : '';
     const range = chartRequest?.context === context ? chartRequest : null;
-    const chartSteps = useMemo(() => range ? meteogramSteps(steps, range.start, range.full) : [], [steps, range]);
-    const chartKey = range ? `${context}|${range.start}|${range.full}|${chartSteps.map(s => `${s.minutes}:${s.published}`).join(',')}` : '';
+    const full = range?.full ?? opensFull;
+    const chartSteps = useMemo(() => range ? meteogramSteps(steps, range.start, full) : [], [steps, range, full]);
+    const chartKey = range ? `${context}|${range.start}|${full}|${chartSteps.map(s => `${s.minutes}:${s.published}`).join(',')}` : '';
     const plumeKey = `${chartKey}|${plume}`;
 
     useEffect(() => { setService(new PointAnalysisService(getModelPipeline(), getPointSeriesClient())); }, []);
@@ -72,7 +79,7 @@ export function usePointAnalysis({ map, point, frame, steps, enabled }: Options)
 
     useEffect(() => {
         if (enabled && point && frame && chartRequest?.context !== context) {
-            setChartRequest({ context, start: frame.minutes, full: false });
+            setChartRequest({ context, start: frame.minutes, full: null });
         }
     }, [enabled, point, frame, context, chartRequest]);
 
@@ -128,7 +135,7 @@ export function usePointAnalysis({ map, point, frame, steps, enabled }: Options)
         plume, setPlume,
         plumeResults: plumeResult?.key === plumeKey ? plumeResult.results : [],
         plumeTotal: plumeResult?.key === plumeKey ? plumeResult.total : 0,
-        full: range?.full ?? false,
+        full,
         generate: (full = false) => { if (frame) setChartRequest({ context, start: range?.start ?? frame.minutes, full }); },
         retry: () => setRetry(n => n + 1),
     };

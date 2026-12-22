@@ -15,7 +15,7 @@ Every stylesheet in `src/`, with its token prefix, family, the test that guards 
 | `Map/ui/floating/FloatingWindow.module.css` | `--ew-float-` | `floating-panels.test.mjs`, `radar-volume-tokens.test.mjs` | Standard | **Source of the Instrument scales.** Also defines `--temperature-*` and `--slider-*`, which should move under the prefix |
 | `UI/Panels/layerPicker/layerPicker.module.css` | uses `--ew-float-` | `floating-panels.test.mjs` | Standard | No block of its own; reads the floating layer's tokens |
 | `Map/ui/sidebar/SidebarShell.module.css` | `--sb-` | `map-sidebar-tokens.test.mjs` | Standard | Desktop rail; it never resizes the map |
-| `UI/Panels/settings/settings.module.css` | `--st-` | `settings-panel.test.mjs` | Standard | The Settings window: modal over the map on desktop, sheet on phones; phone density on `[data-phone]` |
+| `UI/Panels/settings/settings.module.css` | `--st-` | `settings-panel.test.mjs` | Standard | The Settings window: modal over the map on desktop, sheet on phones; phone density on `[data-phone]`; `[data-dock]` fills the /models sidebar |
 | `Map/ui/models/ModelsWindow.module.css` | `--ew-model-` | none | Tokened | Aliases `--ew-float-*` with fallbacks so it works in the phone drawer |
 | `Map/ui/cell/cellWindow.module.css` | `--cw-` | none | Tokened | Aliases `--ew-float-*` |
 | `Map/ui/radarVolume/radarVolume.module.css` | `--rv-` | `radar-volume-tokens.test.mjs` | Standard | Re-states fallbacks on each token host (window, markers, hint) because markers sit outside the floating layer |

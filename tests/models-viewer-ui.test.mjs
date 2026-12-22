@@ -50,10 +50,10 @@ test('the clock and chip read the step on the playhead', () => {
 
 // ── rail ──
 
-test('the rail has Models, Locations, Point analysis, Export and Data host above the spacer and Shortcuts below', () => {
+test('the rail has Models, Locations, Point analysis, Export and Data host above the spacer, Shortcuts and Settings below', () => {
     const entries = viewerRailEntries();
     assert.deepEqual(entries.top.map((e) => e.item), ['models', 'locations', 'point', 'export', 'connection']);
-    assert.deepEqual(entries.bottom.map((e) => e.item), ['help']);
+    assert.deepEqual(entries.bottom.map((e) => e.item), ['help', 'settings']);
 });
 
 test('Models shows a warning dot while the run publishes, and the host button shows "!" when unreachable', () => {

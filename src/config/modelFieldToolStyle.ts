@@ -22,6 +22,14 @@ export const MODEL_STREAMLINE_STYLE = {
     settleMs: 300,
 } as const;
 
+/** Settings › Contours and wind › Barbs and streamlines: CSS pixels between neighbouring wind barbs and streamlines. */
+export const MODEL_WIND_SPACING = {
+    sparse: { barbPx: 72, streamlinePx: 56 },
+    normal: { barbPx: 48, streamlinePx: MODEL_STREAMLINE_STYLE.spacingPx },
+    dense: { barbPx: 36, streamlinePx: 24 },
+} as const;
+export type WindSpacing = keyof typeof MODEL_WIND_SPACING;
+
 export const MODEL_AREA_STYLE = {
     line: '#22d3ee',
     lineWidth: 2,

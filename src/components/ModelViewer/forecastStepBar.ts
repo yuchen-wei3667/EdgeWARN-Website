@@ -3,6 +3,7 @@ import { leadLabel } from '@/utils/models/viewerFrames';
 import type { ModeChipResult } from '../Map/ui/modeChip/modeChip';
 import type { ForecastHour } from '../Map/ui/timeline/slots';
 import { pad2 } from '@/utils/helpers/format';
+import { formatClock, formatWeekday, UTC_CLOCK, type ClockUnits } from '@/utils/units/displayUnits';
 
 /** The bar reuses the map timeline's forecast slot: a published step is drawn lit, an unpublished one striped. */
 export interface StepCell {
@@ -74,4 +75,11 @@ export function clockText(validMs: number | null): { day: string; time: string }
     const date = new Date(validMs);
     const iso = date.toISOString();
     return { day: `${DAYS[date.getUTCDay()]} ${iso.slice(0, 10)}`, time: `${iso.slice(11, 16)}Z` };
+}
+
+/** The local time to show beside a UTC one, `2:00 PM EDT`, with its weekday when that is another day; '' when there is no clock. */
+export function localTimeText(ms: number | null, clock: ClockUnits | null): string {
+    if (ms === null || !clock) return '';
+    const day = formatWeekday(ms, clock);
+    return `${day === formatWeekday(ms, UTC_CLOCK) ? '' : `${day} `}${formatClock(ms, clock)}`;
 }

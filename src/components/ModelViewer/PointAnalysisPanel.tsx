@@ -61,7 +61,7 @@ export function PointAnalysisPanel({ viewer, tempUnit, windSpeedUnit }: Props) {
                     {analysis.plumeResults.some(r => r.metadata?.ensemble && r.metadata.ensemble.membersUsed < r.metadata.ensemble.membersExpected) && <p className={styles.status}>Incomplete: some ensemble samples use fewer than all members.</p>}
                 </div> : <p className={styles.status}>Spread bands are unavailable for winds and categories.</p>)}
                 {!analysis.chartDone && <p className={styles.status} role="status">Loading forecast · {analysis.chartResults.length} of {analysis.chartSteps.length} steps</p>}
-                <Meteogram results={analysis.chartResults} plumeResults={analysis.plumeResults} plume={analysis.plume} steps={analysis.chartSteps} units={units} field={def} selectedMinutes={step.minutes} onSeek={minutes => {
+                <Meteogram results={analysis.chartResults} plumeResults={analysis.plumeResults} plume={analysis.plume} steps={analysis.chartSteps} units={units} field={def} selectedMinutes={step.minutes} localClock={viewer.localClock} onSeek={minutes => {
                     const k = steps.findIndex(s => s.minutes === minutes);
                     if (k >= 0) viewer.seekPanelStep(k);
                 }} />

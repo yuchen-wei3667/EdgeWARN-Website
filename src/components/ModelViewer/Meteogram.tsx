@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ModelFieldDef } from '@edgewarn/web-utils/models';
 import type { ViewerStep } from '@/utils/models/viewerFrames';
+import type { ClockUnits } from '@/utils/units/displayUnits';
+import { localTimeText } from './forecastStepBar';
 import { displayPoint, type PointResult } from './pointAnalysis';
 import styles from './ModelViewer.module.css';
 
@@ -15,13 +17,14 @@ interface Props {
     field: ModelFieldDef;
     selectedMinutes: number;
     onSeek: (minutes: number) => void;
+    localClock: ClockUnits | null;
 }
 
 /** Geometry is in SVG viewBox units; CSS supplies the visual tokens. */
 const CHART = { width: 560, height: 220, left: 60, right: 20, top: 20, bottom: 40 };
 const stamp = (ms: number) => `${new Date(ms).toISOString().slice(5, 16).replace('T', ' ')}Z`;
 
-export function Meteogram({ results, plumeResults, plume, steps, units, field, selectedMinutes, onSeek }: Props) {
+export function Meteogram({ results, plumeResults, plume, steps, units, field, selectedMinutes, onSeek, localClock }: Props) {
     const [hover, setHover] = useState<number | null>(null);
     const [width, setWidth] = useState(CHART.width);
     const svgRef = useRef<SVGSVGElement>(null);
@@ -95,6 +98,7 @@ export function Meteogram({ results, plumeResults, plume, steps, units, field, s
     }
     finishBand();
     const inspected = byMinutes.get(hover ?? selectedMinutes);
+    const inspectedMs = inspected ? inspected.frame.initMs + inspected.frame.minutes * 60_000 : null;
     const reading = inspected ? displayPoint(inspected, units) : null;
     const nearest = (svg: SVGSVGElement, clientX: number) => {
         const rect = svg.getBoundingClientRect();
@@ -102,7 +106,7 @@ export function Meteogram({ results, plumeResults, plume, steps, units, field, s
         return steps.reduce((best, step) => Math.abs(step.minutes - at) < Math.abs(best.minutes - at) ? step : best, steps[0]);
     };
     return <>
-        <div className={styles.chartReadout} aria-live="polite">{inspected ? `${stamp(inspected.frame.initMs + inspected.frame.minutes * 60_000)} · ${reading?.text ?? inspected.status}` : 'Inspect the chart to view forecast values.'}</div>
+        <div className={styles.chartReadout} aria-live="polite">{inspected && inspectedMs !== null ? `${[stamp(inspectedMs), localTimeText(inspectedMs, localClock)].filter(Boolean).join(' · ')} · ${reading?.text ?? inspected.status}` : 'Inspect the chart to view forecast values.'}</div>
         <svg ref={svgRef} className={styles.meteogram} viewBox={`0 0 ${width} ${CHART.height}`} role="img" aria-label={`${field.label} meteogram.`}
             onPointerMove={e => setHover(nearest(e.currentTarget, e.clientX).minutes)} onPointerLeave={() => setHover(null)}
             onClick={e => { const step = nearest(e.currentTarget, e.clientX); if (step.published) onSeek(step.minutes); }}>
