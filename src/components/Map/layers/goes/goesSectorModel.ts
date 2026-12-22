@@ -6,6 +6,12 @@ import type { LonLatBounds } from '@edgewarn/web-utils/goes/feed';
 import type { GoesFootprint, GoesSectorStatus, GoesSectorStatuses } from './goesSectorStore.ts';
 import { footprintInView } from './goesWorldCopies.ts';
 
+/** GOES-West's sector in the CONUS products is NOAA's PACUS: the same size, over the Pacific and the western U.S. */
+const isPacus = (satellite: GoesSatellite, sector: GoesSectorId): boolean => satellite === 'west' && sector === 'C';
+
+const sectorLabel = (satellite: GoesSatellite, sector: GoesSectorId): string =>
+    (isPacus(satellite, sector) ? 'PACUS' : getGoesSector(sector).label);
+
 /** Status of a mesoscale sector from its newest scan: paused once that scan is older than GOES_MESO_STALE_MS. */
 export function sectorStatus(newest: string | null, now: number, region: string | null): GoesSectorStatus {
     const paused = newest !== null && now - timestampToDate(newest).getTime() > GOES_MESO_STALE_MS;
@@ -23,18 +29,19 @@ interface GoesSectorOption {
  * disabled and says why. Before the first listing there is no location, and none is shown when no
  * region fits the box.
  */
-export function sectorOptions(status: GoesSectorStatuses): GoesSectorOption[] {
+export function sectorOptions(satellite: GoesSatellite, status: GoesSectorStatuses): GoesSectorOption[] {
     return GOES_SECTORS.map((sector) => {
         const s = status[sector.id];
+        const label = sectorLabel(satellite, sector.id);
         if (sector.meso && s?.paused) {
-            return { id: sector.id, label: `${sector.label} · paused, no scans in ${GOES_MESO_STALE_MS / 60_000} min`, disabled: true };
+            return { id: sector.id, label: `${label} · paused, no scans in ${GOES_MESO_STALE_MS / 60_000} min`, disabled: true };
         }
-        const where = sector.meso && s?.region ? ` · ${s.region}` : '';
-        return { id: sector.id, label: `${sector.label} · every ${sector.cadenceMin} min${where}`, disabled: false };
+        const where = isPacus(satellite, sector.id) ? 'Pacific U.S.' : sector.meso ? s?.region : null;
+        return { id: sector.id, label: `${label} · every ${sector.cadenceMin} min${where ? ` · ${where}` : ''}`, disabled: false };
     });
 }
 
-/** The sector to use: a paused mesoscale selection falls back to CONUS. */
+/** The sector to use: a paused mesoscale selection falls back to the satellite's CONUS or PACUS sector. */
 export function effectiveSector(selected: GoesSectorId, status: GoesSectorStatuses): GoesSectorId {
     return getGoesSector(selected).meso && status[selected]?.paused ? 'C' : selected;
 }
@@ -47,5 +54,5 @@ export function offscreenNotice(
     view: LonLatBounds | null,
 ): string | null {
     if (!footprint || !view || footprint.satellite !== satellite || footprint.sector !== selected || footprint.ring.length < 3) return null;
-    return footprintInView(footprint.ring, view) ? null : `${getGoesSector(selected).label} is outside this view`;
+    return footprintInView(footprint.ring, view) ? null : `${sectorLabel(satellite, selected)} is outside this view`;
 }
