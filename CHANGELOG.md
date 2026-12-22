@@ -1,7 +1,7 @@
 ---
-version: 1.0.1
-date: 2026-12-19
-headline: The map works without EdgeWARN Core, and Models loads faster
+version: 1.1.0
+date: 2026-12-22
+headline: Models in 3D, cross sections, and a faster map
 ---
 
 <!--
@@ -11,11 +11,12 @@ Each line: - [pages] What changed, in plain words. Pages: map, models, dashboard
 -->
 
 ## New
-- [map] The map now works even when EdgeWARN Core is offline. It shows the latest radar instead.
+- [map, models] Switch model fields to 3D to tilt the map. Wind, snow, precipitation and height fields rise as a surface, and a slider sets how tall.
+- [models] Draw a line on the map to see a cross section of the air above it, with temperature, moisture, wind and vertical motion. Not on phones yet.
+- [models] Zoom and move a cross section, and point at it to read the value, pressure and height.
 
 ## Improved
-- [models] Models opens and reloads much faster.
-- [models] Frames you have already seen show up right away.
-
-## Fixed
-- [map] The map no longer stays blank when EdgeWARN Core has no data yet.
+- [map] Radar and satellite show up sooner when you open the map.
+- [map] Satellite images load faster and use less data.
+- [map] On a computer, stepping back from the newest radar scan is almost instant.
+- [map] The map opens without waiting when EdgeWARN Core is slow to answer.
