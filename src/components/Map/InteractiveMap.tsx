@@ -79,6 +79,8 @@ import {
 import { useFamilyMemory } from '../UI/Panels/layerPicker/useFamilyMemory';
 import { Columns2 } from 'lucide-react';
 import { prefersReducedMotion } from '@/utils/helpers/dom';
+import { reliefScaleOf } from './layers/models/modelRelief';
+import { useReliefCamera } from './maplibre/useReliefCamera';
 
 /** What a split that opens empty puts on the right: MRMS reflectivity, else GOES clean IR. */
 const SPLIT_PREFERRED: readonly SplitLayerChoice[] = [
@@ -993,6 +995,9 @@ export default function InteractiveMap() {
     // Split view: the main map's strip and linked cursor, the divider, and the right map.
     const describeSplitLayer = useSplitCatalog(products, layers.modelId, layers.modelProduct);
     useSyncedCameras(split.open ? mapInstance : null, split.open ? splitMap : null);
+    // The 3D height view tilts the camera while a model field is on; the split map follows the main one.
+    const reliefMaps = useMemo(() => [mapInstance, split.open ? splitMap : null].filter((m): m is MapLibreMap => m !== null), [mapInstance, split.open, splitMap]);
+    useReliefCamera(reliefMaps, mapLayers.modelRelief.on && mapLayers.activeModelField !== null);
     const splitLeft = useMemo(() => mainLayer(splitRasters, radarMode ? layers.nexradProduct : null), [splitRasters, radarMode, layers.nexradProduct]);
     const splitLeftColormap = !splitLeft ? null
         : splitLeft.kind === 'model' ? model.displayColormap
@@ -1096,6 +1101,7 @@ export default function InteractiveMap() {
                 modelRuns={modelRuns}
                 modelTimestamp={modelTimestamp}
                 modelOpacity={layers.modelOpacity}
+                modelRelief={mapLayers.activeModelField !== null ? reliefScaleOf(layers.modelRelief) : null}
                 observedEndMs={observedEndMs}
                 modelTimelineTimestamps={modelPreloadTimestamps}
                 onModelSource={setSplitModelSource}

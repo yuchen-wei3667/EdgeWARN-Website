@@ -42,8 +42,12 @@ import { clampInterval, defaultLayerDraw, MAX_PANEL_LAYERS, overlayProductOf, ty
 import { useStormTracks } from './tracks/useStormTracks';
 import { useAreaStats } from './fieldTools/useAreaStats';
 import type { HafsModel } from '@edgewarn/web-utils/models';
+import { formatReliefParam, nextReliefView, parseReliefParam, reliefScaleOf, RELIEF_OFF, type ReliefView } from '../Map/layers/models/modelRelief';
+import { useReliefCamera } from '../Map/maplibre/useReliefCamera';
 
 const PLAY_STEP_MS = 700;
+/** The 3D height view's link key: its height scale while it is on, absent while the map is flat. */
+const RELIEF_PARAM = 'relief';
 const VIEW_SETTLE_MS = 400;
 /** Runs longer than this many hours (30 days) are seasonal and step in their own cadence. */
 const SEASONAL_RUN_HOURS = 720;
@@ -76,7 +80,9 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
             model: dataset.id, product: dataset.ensembles[0], run: 'latest', field: dataset.defaultField, leadMinutes: null, view: null,
         };
         const storm = query.get('storm');
-        return { parsed, initial, comparison: parseComparison(query, initial), storm: storm && /^\d{2}[a-z]$/.test(storm) ? storm : null, exportText: query.get(EXPORT_PARAM), runSet: parseRunSet(query) };
+        const reliefScale = parseReliefParam(query.get(RELIEF_PARAM));
+        const relief: ReliefView = reliefScale === null ? RELIEF_OFF : { on: true, scale: reliefScale };
+        return { parsed, initial, relief, comparison: parseComparison(query, initial), storm: storm && /^\d{2}[a-z]$/.test(storm) ? storm : null, exportText: query.get(EXPORT_PARAM), runSet: parseRunSet(query) };
     }, []);
     const [layout, setLayoutState] = useState<PanelCount>(boot.comparison.layout);
     const [selections, setSelections] = useState<PanelEntry[]>(boot.comparison.panels);
@@ -97,6 +103,10 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
     const [locationsOpen, setLocationsOpen] = useState(false);
     /** The panel a layer is being picked for in the field browser, or null. */
     const [addingFor, setAddingFor] = useState<number | null>(null);
+    /** The 3D height view, shared by every panel (they share one camera). */
+    const [relief, setReliefView] = useState<ReliefView>(boot.relief);
+    const setRelief = useCallback((patch: Partial<ReliefView>) => setReliefView(view => nextReliefView(view, patch)), []);
+    const reliefScale = reliefScaleOf(relief);
     const savedLocations = useViewerLocations();
     const cameraRef = useRef<ViewerCamera | null>(null);
     const viewRef = useRef(boot.initial.view);
@@ -178,7 +188,7 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         const behind = readsMembers || hasDerived;
         return [...after, ...published].slice(0, limit).map(s => s.validMs).concat(behind ? [] : before.slice(-1).map(s => s.validMs));
     }, [steps, validMs, readsMembers, hasDerived]);
-    const options = { validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, playing, storm };
+    const options = { validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, playing, storm, relief: reliefScale };
     const p0 = useViewerPanel({ ...options, catalog: c0, map: maps[0] });
     const p1 = useViewerPanel({ ...options, catalog: c1, map: maps[1] });
     const p2 = useViewerPanel({ ...options, catalog: c2, map: maps[2] });
@@ -405,8 +415,9 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         if (stormTracks.active && stormTracks.selected) query.set('storm', stormTracks.selected);
         if (exportOpen) query.set(EXPORT_PARAM, exportText ?? '');
         writeRunSet(query, runSet);
+        if (relief.on) query.set(RELIEF_PARAM, formatReliefParam(relief.scale));
         try { window.history.replaceState(null, '', `?${query.toString()}`); } catch { /* history unavailable */ }
-    }, [selections, active, validMs, selected, layout, boot.initial.leadMinutes, stormTracks.active, stormTracks.selected, exportOpen, exportText, runSet]);
+    }, [selections, active, validMs, selected, layout, boot.initial.leadMinutes, stormTracks.active, stormTracks.selected, exportOpen, exportText, runSet, relief]);
     const writeLinkRef = useRef(writeLink);
     useEffect(() => { writeLinkRef.current = writeLink; writeLink(); }, [writeLink]);
     // A run set's maps join the shared camera in place of the panels'.
@@ -438,6 +449,7 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         });
         return () => { stop(); if (timer) clearTimeout(timer); };
     }, [visibleMaps, boot.initial.model]);
+    useReliefCamera(visibleMaps, relief.on && !runSet);
     // ---- windows and keys ----
     const windows = useFloatingWindows(['models'], viewerPlacement);
     const openWindow = windows.open;
@@ -532,6 +544,7 @@ export function useModelViewer({ tempUnit, windSpeedUnit, isPhone }: Options) {
         point, openPoint, clearPoint: () => setPoint(null), sounding, analysis, stormTracks, map,
         layout, setLayout, active, selectPanel, panels, visibleIds, visibleMaps, bindMap, validMs,
         runSet, setRunSet, bindRunSetMaps: setRunSetMaps,
+        relief: { view: relief, set: setRelief, supported: layer.reliefSupported },
         activeCompare, compareRuns: panel.operandRuns.runs, compareStarts, startComparison, setComparison, exitComparison,
         playGate, playNote, headsUp, acknowledgeHeadsUp, dismissHeadsUp: () => setHeadsUp(false),
         compareReason: panel.unavailable,

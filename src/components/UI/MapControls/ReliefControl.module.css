@@ -1,0 +1,184 @@
+/* The 2D / 3D switch for a model field, with the height slider the 3D view adds.
+   Instrument family, built on the floating window tokens. Every value comes from the token block on .root. */
+.root {
+  /* colour (the --ew-float-* values, with fallbacks for a page without the floating layer) */
+  --rl-field: var(--ew-float-field, #060c1a);
+  --rl-surface: var(--ew-float-surface-2, #111c34);
+  --rl-surface-3: var(--ew-float-surface-3, #18264a);
+  --rl-line: var(--ew-float-line, rgba(148, 163, 184, 0.22));
+  --rl-text: var(--ew-float-text, #e2e8f0);
+  --rl-muted: var(--ew-float-muted, #94a3b8);
+  --rl-accent: var(--ew-float-accent, #22d3ee);
+  --rl-accent-ink: var(--ew-float-accent-ink, #04101c);
+  --rl-accent-soft: var(--ew-float-accent-soft, rgba(34, 211, 238, 0.12));
+
+  /* type */
+  --rl-font: var(--font-sora), system-ui, sans-serif;
+  --rl-text-xs: 0.75rem;
+  --rl-weight: 500;
+  --rl-weight-strong: 600;
+
+  /* space and shape */
+  --rl-space-1: 0.25rem;
+  --rl-space-2: 0.5rem;
+  --rl-gap: 0.125rem;
+  --rl-radius: 0.3125rem;
+  --rl-radius-thumb: 0.1875rem;
+  --rl-hairline: 1px;
+  --rl-focus: 2px;
+  --rl-height: 1.75rem;
+  --rl-hit-coarse: 2.75rem;
+  --rl-option-width: 2.25rem;
+  --rl-slider-width: 6rem;
+  --rl-value-width: 2.5rem;
+
+  /* motion: the thumb slides with the house ease-out; the slider row fades and widens in */
+  --rl-dur: 0.22s;
+  --rl-fast: 0.12s;
+  --rl-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --rl-press: 0.97;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rl-space-2);
+  font-family: var(--rl-font);
+  font-size: var(--rl-text-xs);
+  color: var(--rl-text);
+}
+
+.root[data-layout='row'] {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.label {
+  color: var(--rl-muted);
+  font-weight: var(--rl-weight);
+}
+
+/* Two options in one well; the cyan thumb behind them slides to the one that is on. */
+.switch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(2, var(--rl-option-width));
+  gap: var(--rl-gap);
+  padding: var(--rl-gap);
+  height: var(--rl-height);
+  box-sizing: border-box;
+  border: var(--rl-hairline) solid var(--rl-line);
+  border-radius: var(--rl-radius);
+  background: var(--rl-field);
+}
+
+.thumb {
+  position: absolute;
+  top: var(--rl-gap);
+  bottom: var(--rl-gap);
+  left: var(--rl-gap);
+  width: var(--rl-option-width);
+  border-radius: var(--rl-radius-thumb);
+  background: var(--rl-accent);
+  transition: transform var(--rl-dur) var(--rl-ease);
+  pointer-events: none;
+}
+
+.switch[data-on='true'] .thumb {
+  transform: translateX(calc(100% + var(--rl-gap)));
+}
+
+.option {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rl-radius-thumb);
+  background: transparent;
+  color: var(--rl-muted);
+  font: inherit;
+  font-weight: var(--rl-weight-strong);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color var(--rl-fast) ease-out, transform var(--rl-fast) ease-out;
+}
+
+.option[aria-pressed='true'] {
+  color: var(--rl-accent-ink);
+}
+
+.option:active {
+  transform: scale(var(--rl-press));
+}
+
+.option:focus-visible {
+  outline: var(--rl-focus) solid var(--rl-accent);
+  outline-offset: var(--rl-focus);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .option:hover:not([aria-pressed='true']) {
+    color: var(--rl-text);
+    background: var(--rl-surface-3);
+  }
+}
+
+/* Height: only in the 3D view, beside the switch. */
+.height {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rl-space-1);
+  animation: heightIn var(--rl-dur) var(--rl-ease) backwards;
+}
+
+@keyframes heightIn {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--rl-space-2) * -1));
+  }
+}
+
+.slider {
+  width: var(--rl-slider-width);
+  accent-color: var(--rl-accent);
+  cursor: pointer;
+}
+
+.slider:focus-visible {
+  outline: var(--rl-focus) solid var(--rl-accent);
+  outline-offset: var(--rl-focus);
+}
+
+.value {
+  min-width: var(--rl-value-width);
+  color: var(--rl-text);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .switch {
+    height: var(--rl-hit-coarse);
+    grid-template-columns: repeat(2, var(--rl-hit-coarse));
+  }
+
+  .thumb {
+    width: var(--rl-hit-coarse);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb,
+  .option {
+    transition: none;
+  }
+
+  .height {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .option[aria-pressed='true'] {
+    outline: var(--rl-focus) solid currentColor;
+  }
+}

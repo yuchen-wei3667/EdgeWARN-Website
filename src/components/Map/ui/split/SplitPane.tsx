@@ -54,6 +54,8 @@ interface SplitPaneProps {
     modelRuns: { newest: ModelRunInfo | null; selected: ModelRunInfo | null };
     modelTimestamp: string | null;
     modelOpacity: number;
+    /** The 3D height view's scale, as on the main map (the cameras are linked); null while flat. */
+    modelRelief?: number | null;
     observedEndMs: number | null;
     modelTimelineTimestamps: readonly string[];
     onModelSource: (source: ModelFrameSource | null) => void;
@@ -82,7 +84,7 @@ export function SplitPane(props: SplitPaneProps) {
     const {
         choice, describe, onOpenPicker, pickerOpen, linkedMap, onMap, settings,
         productTimestamps, currentTimestamp, colormaps, radarOpacity, goesSector, isPlaying, preloadFrames, onFrameContent, onShownFrames,
-        modelId, modelProduct, modelRuns, modelTimestamp, modelOpacity, observedEndMs, modelTimelineTimestamps, onModelSource,
+        modelId, modelProduct, modelRuns, modelTimestamp, modelOpacity, modelRelief = null, observedEndMs, modelTimelineTimestamps, onModelSource,
         apiRef, showNWSAlerts, nwsAlertOpacity, alertHistoricalTimestamp, filterSeverity, filterEventType, highlightedAlertId,
         showStormCells, currentCells, focusedCellId, setFocusedCellId, onMapClick,
     } = props;
@@ -123,6 +125,7 @@ export function SplitPane(props: SplitPaneProps) {
         timestamp: modelTimestamp,
         observedEndMs,
         opacity: modelOpacity,
+        relief: modelRelief,
         colormaps,
         tempUnit: settings.tempUnit,
         windSpeedUnit: settings.windSpeedUnit,

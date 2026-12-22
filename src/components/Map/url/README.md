@@ -21,6 +21,6 @@ The interactive map's state lives in its address, so a link opens the same view.
 
 Overlay tokens: `cells`, `stormprob` (EdgeWARN StormProb probability field), `mcd`, `mpd`, `nws`, `spc1`-`spc8`, `spc-reports`, `cocorahs`, `lsr`, `wpc`, `ero1`-`ero5`, `tc`, `wssi1`-`wssi3`, `nohrsc-depth`, `nohrsc-swe`, `sst` (NASA GIBS sea surface temperature), `gauges` (USGS NWIS stream gauges), `isobars`, `barbs`, `plots` (METAR station plots), `reports` (storm reports at the map time), `replay` (archived warning polygons at a past map time), `lightning` (GOES GLM and NLDN flashes up to the map time). Older `spc`, `wpc-ero`, `wpc-winter`, `metar` read as `spc1`, `ero1`, `wssi1`, `plots`; `radar` shows MRMS radar only; `alerts` is ignored.
 
-Not in the link: opacities, open windows, map tools, the Locate pin (a user location), playback, snow and ice probability, split view.
+Not in the link: opacities, the model field's 3D height view, open windows, map tools, the Locate pin (a user location), playback, snow and ice probability, split view.
 
 New overlay? Add its token in `mapUrlState.ts` and both directions in `layerTokens.ts`; the drift test in `tests/map-url-state.test.mjs` fails until both exist.

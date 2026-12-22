@@ -35,6 +35,20 @@ test('two renderer upload queues keep their buffers when one uploads first', () 
     a.layer.dispose(); b.layer.dispose();
 });
 
+test('3D surfaces drawn longest ago are freed past the limit, and all of them when the view goes flat', () => {
+    const { layer } = setup();
+    const freed = [];
+    layer.quadGl = { deleteBuffer: (buffer) => freed.push(buffer) };
+    for (const id of ['a', 'b', 'c']) layer.reliefMeshes.set(id, { vertices: `${id}v`, indices: `${id}i`, count: 3 });
+    layer.reliefMeshes.touch('a'); // drawn again
+    layer.trimReliefMeshes(2);
+    assert.deepEqual(freed, ['bv', 'bi']);
+    layer.setRelief(1).setRelief(null);
+    assert.deepEqual(freed.slice(2), ['cv', 'ci', 'av', 'ai']);
+    assert.equal(layer.reliefMeshes.size, 0);
+    layer.dispose();
+});
+
 test('a frame is drawable only after every requested tile has a texture in this renderer', () => {
     const { layer, drawable } = setup();
     const frame = modelFrameId(ref(0));
