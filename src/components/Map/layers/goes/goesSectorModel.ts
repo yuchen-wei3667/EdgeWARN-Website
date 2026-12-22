@@ -1,9 +1,9 @@
-import { GOES_MESO_STALE_MS } from '../../../../config/goes.ts';
+import { GOES_MESO_STALE_MS, type GoesSatellite } from '../../../../config/goes.ts';
 import { getGoesSector, GOES_SECTORS } from '@edgewarn/web-utils/goes';
-import type { GoesSectorId, LonLat } from '@edgewarn/web-utils/goes';
+import type { GoesSectorId } from '@edgewarn/web-utils/goes';
 import { timestampToDate } from '@edgewarn/web-utils/goes/feed';
 import type { LonLatBounds } from '@edgewarn/web-utils/goes/feed';
-import type { GoesSectorStatus } from './goesSectorStore.ts';
+import type { GoesFootprint, GoesSectorStatus, GoesSectorStatuses } from './goesSectorStore.ts';
 import { footprintInView } from './goesWorldCopies.ts';
 
 /** Status of a mesoscale sector from its newest scan: paused once that scan is older than GOES_MESO_STALE_MS. */
@@ -23,7 +23,7 @@ interface GoesSectorOption {
  * disabled and says why. Before the first listing there is no location, and none is shown when no
  * region fits the box.
  */
-export function sectorOptions(status: Partial<Record<GoesSectorId, GoesSectorStatus>>): GoesSectorOption[] {
+export function sectorOptions(status: GoesSectorStatuses): GoesSectorOption[] {
     return GOES_SECTORS.map((sector) => {
         const s = status[sector.id];
         if (sector.meso && s?.paused) {
@@ -35,16 +35,17 @@ export function sectorOptions(status: Partial<Record<GoesSectorId, GoesSectorSta
 }
 
 /** The sector to use: a paused mesoscale selection falls back to CONUS. */
-export function effectiveSector(selected: GoesSectorId, status: Partial<Record<GoesSectorId, GoesSectorStatus>>): GoesSectorId {
+export function effectiveSector(selected: GoesSectorId, status: GoesSectorStatuses): GoesSectorId {
     return getGoesSector(selected).meso && status[selected]?.paused ? 'C' : selected;
 }
 
 /** Text for the off-screen notice, or null when the selected sector's frame is in view (or not drawn yet). */
 export function offscreenNotice(
+    satellite: GoesSatellite,
     selected: GoesSectorId,
-    footprint: { sector: GoesSectorId; ring: LonLat[] } | null,
+    footprint: GoesFootprint | null,
     view: LonLatBounds | null,
 ): string | null {
-    if (!footprint || !view || footprint.sector !== selected || footprint.ring.length < 3) return null;
+    if (!footprint || !view || footprint.satellite !== satellite || footprint.sector !== selected || footprint.ring.length < 3) return null;
     return footprintInView(footprint.ring, view) ? null : `${getGoesSector(selected).label} is outside this view`;
 }

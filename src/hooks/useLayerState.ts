@@ -7,6 +7,7 @@ import { deriveRadarSource } from '@/types/layers';
 import type { NexradProduct } from '@/types/nexrad';
 import { resolveSpcConfig } from '@/utils/spcConfig';
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
+import { DEFAULT_GOES_SATELLITE, type GoesSatellite } from '@/config/goes';
 import { useSettings } from './useSettings';
 import { fieldsForModel, modelHasField, resolveModelFieldId } from '@edgewarn/web-utils/models';
 import { getDataset, initialModelFields, initialModelRuns, MAP_MODEL_IDS, type EnsembleProduct, type ModelId } from '@edgewarn/web-utils/models';
@@ -184,6 +185,12 @@ export function useLayerState(): LayerStateManager {
 
     const setGoesOpacity = useCallback((opacity: number) => {
         setGoesOpacityRaw(opacity);
+    }, []);
+
+    const [goesSatellite, setGoesSatelliteRaw] = useState<GoesSatellite>(DEFAULT_GOES_SATELLITE);
+    const setGoesSatellite = useCallback((satellite: GoesSatellite) => {
+        trackEvent('map_product_change', { product: `goes_satellite_${satellite}` });
+        setGoesSatelliteRaw(satellite);
     }, []);
 
     const [goesSector, setGoesSectorRaw] = useState<GoesSectorId>(() => settings.goesSector);
@@ -436,7 +443,7 @@ export function useLayerState(): LayerStateManager {
         showCoCoRaHS, showLSR, showNWSAlerts, nwsAlertOpacity, showWpc,
         toggleCoCoRaHS,toggleLSR, toggleNWSAlerts, setNwsAlertOpacity, setShowNWSAlerts, toggleWpc,
         // GOES
-        activeGoesProductId, goesOpacity, goesSector, setActiveGoesProductId, setGoesOpacity, setGoesSector,
+        activeGoesProductId, goesOpacity, goesSatellite, goesSector, setActiveGoesProductId, setGoesOpacity, setGoesSatellite, setGoesSector,
         // ERO
         showWpcEroDay1, showWpcEroDay2, showWpcEroDay3, showWpcEroDay4, showWpcEroDay5, toggleWpcEroDay,
         showTropicalCyclones, toggleTropicalCyclones,

@@ -293,6 +293,7 @@ export function useMapLibreWeatherLayers({
         colormaps,
         isPlaying,
         preload: preloadFrames,
+        goesSatellite: layers.goesSatellite,
         goesSector: layers.goesSector,
         onOverlayUpdate: onRadarOverlayUpdate,
         onFrameContent: onRadarFrameContent,

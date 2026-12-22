@@ -6,6 +6,7 @@ import type { Cell, Colormap, LayerState } from '@/types';
 import type { AppSettings } from '@/hooks/useSettings';
 import type { EdgeWARNAPI } from '@edgewarn/web-utils/net';
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
+import type { GoesSatellite } from '@/config/goes';
 import type { EnsembleProduct, ModelId } from '@edgewarn/web-utils/models';
 import type { ModelRunInfo } from '@edgewarn/web-utils/models';
 import { useMapLibreMapInstance } from '../../maplibre/useMapLibreMapInstance';
@@ -42,6 +43,7 @@ interface SplitPaneProps {
     currentTimestamp: string | null;
     colormaps: Colormap[];
     radarOpacity: number;
+    goesSatellite: GoesSatellite;
     goesSector: GoesSectorId;
     isPlaying: boolean;
     preloadFrames: boolean;
@@ -83,7 +85,7 @@ interface SplitPaneProps {
 export function SplitPane(props: SplitPaneProps) {
     const {
         choice, describe, onOpenPicker, pickerOpen, linkedMap, onMap, settings,
-        productTimestamps, currentTimestamp, colormaps, radarOpacity, goesSector, isPlaying, preloadFrames, onFrameContent, onShownFrames,
+        productTimestamps, currentTimestamp, colormaps, radarOpacity, goesSatellite, goesSector, isPlaying, preloadFrames, onFrameContent, onShownFrames,
         modelId, modelProduct, modelRuns, modelTimestamp, modelOpacity, modelRelief = null, observedEndMs, modelTimelineTimestamps, onModelSource,
         apiRef, showNWSAlerts, nwsAlertOpacity, alertHistoricalTimestamp, filterSeverity, filterEventType, highlightedAlertId,
         showStormCells, currentCells, focusedCellId, setFocusedCellId, onMapClick,
@@ -109,6 +111,7 @@ export function SplitPane(props: SplitPaneProps) {
         colormaps,
         isPlaying,
         preload: preloadFrames,
+        goesSatellite,
         goesSector,
         onFrameContent,
         onShownFrames,

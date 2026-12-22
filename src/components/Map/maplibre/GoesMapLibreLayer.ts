@@ -4,8 +4,9 @@ import { ExpiringMap } from '../../../utils/helpers/expiringMap.ts';
 
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
 import type { Colormap } from '@/types';
-import { getGoesSector, goesFrameKey, topLevel, pyramidFromWire } from '@edgewarn/web-utils/goes';
+import { getGoesSector, topLevel, pyramidFromWire } from '@edgewarn/web-utils/goes';
 import type { GoesBand, GoesSectorId, LonLat, PyramidGrid } from '@edgewarn/web-utils/goes';
+import type { GoesSatellite } from '@/config/goes';
 import type { GoesTileKey } from '@/utils/goes/protocol';
 import { gridFootprint, levelForView, planDraws, viewportTiles } from '@edgewarn/web-utils/goes/feed';
 import type { GoesDraw, LonLatBounds } from '@edgewarn/web-utils/goes/feed';
@@ -13,6 +14,8 @@ import { GoesGpuTileStore } from '../layers/goes/GoesGpuTileStore';
 import { GOES_PRIORITY } from '../layers/goes/GoesTilePipeline';
 import type { GoesPipelineTile, GoesSubscription, GoesTilePipeline } from '../layers/goes/GoesTilePipeline';
 import { goesLoadStore } from '../layers/goes/goesLoadStore';
+import type { GoesFootprint } from '../layers/goes/goesSectorStore';
+import { goesViewKey } from '../layers/goes/goesView';
 import { nominalGoesGrid } from '../layers/goes/goesNominalGrid';
 import { worldShifts } from '../layers/goes/goesWorldCopies';
 import { getGoesFrame, sourceForLevel } from '../layers/goes/goesSource';
@@ -24,6 +27,7 @@ import { MapLayerEvents } from '../layers/tiles/layerEvents';
 
 interface GoesMapLibreLayerOptions {
     band: GoesBand;
+    satellite: GoesSatellite;
     sector: GoesSectorId;
     timestamp: string;
     colormap: Colormap | null;
@@ -39,7 +43,7 @@ interface GoesMapLibreLayerOptions {
     onFrameShown?: (timestamp: string, frameKey: string) => void;
     onError?: (message: string, retryable: boolean) => void;
     /** The drawn frame's outline (lon/lat ring), whenever it changes. */
-    onFootprint?: (sector: GoesSectorId, ring: LonLat[]) => void;
+    onFootprint?: (footprint: GoesFootprint) => void;
     /** Delay before a camera move starts new decodes, while resident tiles keep drawing. */
     settleMs?: number;
 }
@@ -60,6 +64,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
     private readonly band: GoesBand;
     private readonly pipeline: GoesTilePipeline;
     private readonly options: GoesMapLibreLayerOptions;
+    private satellite: GoesSatellite;
     private sector: GoesSectorId;
     private timestamp: string;
     /** The frame being drawn. It stays on screen until the target frame is fully drawable, then they swap. */
@@ -106,6 +111,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
     constructor(options: GoesMapLibreLayerOptions) {
         this.options = options;
         this.band = options.band;
+        this.satellite = options.satellite;
         this.sector = options.sector;
         this.timestamp = options.timestamp;
         this.shownFrame = this.frameOf(options.timestamp);
@@ -116,7 +122,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
         this.id = `goes-${options.band.id}`;
     }
 
-    private get frameKey(): string { return goesFrameKey(this.band.id, this.sector); }
+    private get frameKey(): string { return goesViewKey(this.band.id, this.satellite, this.sector); }
     private frameOf(timestamp: string): string { return `${this.frameKey}|${timestamp}`; }
     private get frame(): string { return this.frameOf(this.timestamp); }
 
@@ -223,17 +229,18 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
     }
 
     /**
-     * Switch sector: cancel the old sector's work, forget its tiles first, and keep band, opacity and
-     * the timeline position (the caller passes the new sector's frame for the cursor).
+     * Switch satellite or sector: cancel the old one's work, forget its tiles first, and keep band, opacity and
+     * the timeline position (the caller passes the new one's frame for the cursor).
      */
-    setSector(sector: GoesSectorId, timestamp: string): this {
-        if (sector === this.sector) return this.setSource(timestamp);
+    setView(satellite: GoesSatellite, sector: GoesSectorId, timestamp: string): this {
+        if (satellite === this.satellite && sector === this.sector) return this.setSource(timestamp);
         this.cancelRequests();
         const oldPrefix = `${this.frameKey}|`;
         this.pipeline.setPinned(this.frame, false);
         this.pipeline.setPinned(this.shownFrame, false);
         this.store.evictFrames(oldPrefix);
         this.pipeline.dropFrames(oldPrefix);
+        this.satellite = satellite;
         this.sector = sector;
         this.timestamp = timestamp;
         this.level = null;
@@ -375,7 +382,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
     private gridFor(frame: string): PyramidGrid | null {
         const known = this.grids.get(frame);
         if (known) return known;
-        const nominal = nominalGoesGrid('east', this.sector, this.band.nativeKm);
+        const nominal = nominalGoesGrid(this.satellite, this.sector, this.band.nativeKm);
         if (nominal) {
             this.rememberGrid(frame, nominal);
             if (frame === this.frame) this.publishFootprint();
@@ -417,7 +424,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
         const grid = this.grids.get(this.frame);
         // An empty ring until the grid is known, so a switched sector never shows the old box.
         this.footprint = grid ? gridFootprint(grid) : [];
-        this.options.onFootprint?.(this.sector, this.footprint);
+        this.options.onFootprint?.({ satellite: this.satellite, sector: this.sector, ring: this.footprint });
     }
 
     private viewBounds(map: MapLibreMap): LonLatBounds {
@@ -449,7 +456,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
         const level = this.preloading ? this.level : Math.min(topLevel(this.band), this.level + 1);
         const tiles = viewportTiles(this.viewBounds(map), level, grid, 0);
         const sector = getGoesSector(this.sector);
-        const sig = `${this.sector}|${level}|${JSON.stringify(tiles)}`;
+        const sig = `${this.frameKey}|${level}|${JSON.stringify(tiles)}`;
         const frameKey = this.frameKey;
         for (const timestamp of wantedStamps) {
             if (timestamp === this.timestamp) continue;

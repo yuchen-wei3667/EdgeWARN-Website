@@ -170,7 +170,7 @@ export default function InteractiveMap() {
         [archive, standalone, layers],
     );
     // Without Core the frames are the scans of the MRMS or GOES product on the map, so it has a scan at every frame.
-    const liveClock = useMemo(() => liveClockFor(activeLayers, layers.goesSector), [activeLayers, layers.goesSector]);
+    const liveClock = useMemo(() => liveClockFor(activeLayers, layers.goesSatellite, layers.goesSector), [activeLayers, layers.goesSatellite, layers.goesSector]);
     useEffect(() => { setLiveClock(liveClock); }, [liveClock, setLiveClock]);
     // Radar mode: a NEXRAD station is open, MRMS radar is off, and the bar counts volumes instead of 2-minute slots.
     const radarMode = layers.radarSource === 'nexrad';
@@ -518,6 +518,7 @@ export default function InteractiveMap() {
     useGoesActiveLayerSync(layers, activeLayers, setActiveLayers);
     useGoesSectorStatus({
         bandId: layers.activeGoesProductId,
+        satellite: layers.goesSatellite,
         sector: layers.goesSector,
         setSector: layers.setGoesSector,
         enabled: layers.activeGoesProductId !== null,
@@ -688,6 +689,7 @@ export default function InteractiveMap() {
         activeLayers: timelineActiveLayers,
         productTimestamps,
         shownFrames: timelineShownFrames,
+        goesSatellite: layers.goesSatellite,
         goesSector: layers.goesSector,
         showStormCells: mapLayers.showStormCells,
         showNWSAlerts: mapLayers.showNWSAlerts,
@@ -744,6 +746,7 @@ export default function InteractiveMap() {
         settings,
         isPlaying,
         setIsPlaying,
+        goesSatellite: layers.goesSatellite,
         goesSector: layers.goesSector,
         setServiceWarning,
         currentFrameReady,
@@ -1091,6 +1094,7 @@ export default function InteractiveMap() {
                 currentTimestamp={currentTimestamp}
                 colormaps={colormaps}
                 radarOpacity={splitRadarOpacity}
+                goesSatellite={layers.goesSatellite}
                 goesSector={layers.goesSector}
                 isPlaying={isPlaying}
                 preloadFrames={preloadFrames}

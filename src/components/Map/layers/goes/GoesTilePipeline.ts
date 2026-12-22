@@ -22,7 +22,7 @@ export interface GoesSourceRef {
 }
 
 export interface GoesPipelineTile {
-    /** `<band>@<sector>|<timestamp>`: tiles of different sectors or scans never mix. */
+    /** `<goesViewKey>|<timestamp>`: tiles of different satellites, sectors or scans never mix. */
     frame: string;
     /** In the band's pyramid. */
     key: GoesTileKey;

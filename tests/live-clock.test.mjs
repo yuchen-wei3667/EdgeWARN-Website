@@ -15,9 +15,9 @@ const span = (frames) => timestampToMs(frames.at(-1)) - timestampToMs(frames[0])
 const layers = (...visible) => Object.fromEntries(['PrecipRate_00.00', 'MergedReflectivityQCComposite_00.50', C13].map((id) => [id, { visible: visible.includes(id) }]));
 
 test('the clock is the MRMS product on the map, else the GOES product in its sector, else composite reflectivity', () => {
-    assert.deepEqual(liveClockFor(layers('PrecipRate_00.00', C13), 'C'), { kind: 'mrms', product: 'PrecipRate_00.00' });
-    assert.deepEqual(liveClockFor(layers(C13), 'M1'), { kind: 'goes', product: C13, sector: 'M1' });
-    assert.deepEqual(liveClockFor(layers(), 'C'), DEFAULT_LIVE_CLOCK);
+    assert.deepEqual(liveClockFor(layers('PrecipRate_00.00', C13), 'east', 'C'), { kind: 'mrms', product: 'PrecipRate_00.00' });
+    assert.deepEqual(liveClockFor(layers(C13), 'east', 'M1'), { kind: 'goes', product: C13, satellite: 'east', sector: 'M1' });
+    assert.deepEqual(liveClockFor(layers(), 'east', 'C'), DEFAULT_LIVE_CLOCK);
     assert.equal(DEFAULT_LIVE_CLOCK.product, 'MergedReflectivityQCComposite_00.50');
 });
 
@@ -25,7 +25,8 @@ test('products with the same scans share a clock, so switching between them list
     const composite = liveClockKey({ kind: 'mrms', product: 'MergedReflectivityQCComposite_00.50' });
     assert.equal(liveClockKey({ kind: 'mrms', product: 'PrecipTypeReflectivity' }), composite, 'PTYPE radar is drawn from the composite scans');
     assert.notEqual(liveClockKey({ kind: 'mrms', product: 'PrecipRate_00.00' }), composite);
-    assert.notEqual(liveClockKey({ kind: 'goes', product: C13, sector: 'C' }), liveClockKey({ kind: 'goes', product: C13, sector: 'M1' }));
+    assert.notEqual(liveClockKey({ kind: 'goes', product: C13, satellite: 'east', sector: 'C' }), liveClockKey({ kind: 'goes', product: C13, satellite: 'east', sector: 'M1' }));
+    assert.notEqual(liveClockKey({ kind: 'goes', product: C13, satellite: 'east', sector: 'C' }), liveClockKey({ kind: 'goes', product: C13, satellite: 'west', sector: 'C' }));
 });
 
 test('an MRMS product\'s frames are its own scans, not the composite\'s', async () => {

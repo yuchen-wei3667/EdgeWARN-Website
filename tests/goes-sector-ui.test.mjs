@@ -37,10 +37,11 @@ test('a paused selection falls back to CONUS', () => {
 test('the off-screen notice follows the footprint and the view', () => {
     const box = [[-81.8, 45.7], [-69.5, 45.7], [-69.5, 32.3], [-81.8, 32.3], [-81.8, 45.7]].map(([lon, lat]) => ({ lon, lat }));
     const national = { west: -128, east: -62, south: 16, north: 56 }, plains = { west: -110, east: -88, south: 24, north: 40 };
-    assert.equal(offscreenNotice('M1', { sector: 'M1', ring: box }, national), null);
-    assert.equal(offscreenNotice('M1', { sector: 'M1', ring: box }, plains), 'Mesoscale 1 is outside this view');
-    assert.equal(offscreenNotice('M2', { sector: 'M1', ring: box }, plains), null, 'no notice until the selected sector is drawn');
-    assert.equal(offscreenNotice('M1', null, plains), null);
+    assert.equal(offscreenNotice('east', 'M1', { satellite: 'east', sector: 'M1', ring: box }, national), null);
+    assert.equal(offscreenNotice('east', 'M1', { satellite: 'east', sector: 'M1', ring: box }, plains), 'Mesoscale 1 is outside this view');
+    assert.equal(offscreenNotice('east', 'M2', { satellite: 'east', sector: 'M1', ring: box }, plains), null, 'no notice until the selected sector is drawn');
+    assert.equal(offscreenNotice('west', 'M1', { satellite: 'east', sector: 'M1', ring: box }, plains), null, 'nor until the selected satellite is');
+    assert.equal(offscreenNotice('east', 'M1', null, plains), null);
 });
 
 test('region names cover the mockup boxes and stay quiet elsewhere', () => {
@@ -60,9 +61,10 @@ test('the store fits the camera through the registered map, and ignores repeats'
     goesSectorStore.fitTo({ west: 0, south: 0, east: 1, north: 1 });
     assert.deepEqual(fitted, { west: 0, south: 0, east: 1, north: 1 });
     const s = sectorStatus('20261011-120926', NOW, 'x');
-    goesSectorStore.setStatus('M1', s);
-    goesSectorStore.setStatus('M1', { ...s });
+    goesSectorStore.setStatus('east', 'M1', s);
+    goesSectorStore.setStatus('east', 'M1', { ...s });
     assert.equal(changes, 1);
+    assert.deepEqual(goesSectorStore.getSnapshot().status.west, {}, 'a paused GOES-East sector says nothing about GOES-West\'s');
     stop();
     goesSectorStore.reset();
 });

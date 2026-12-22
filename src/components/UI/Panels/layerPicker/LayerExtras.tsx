@@ -68,7 +68,7 @@ export function FamilyExtras({ source, activeId, layerState }: { source: string;
     if (source === 'goes') {
         return (
             <>
-                <GoesSectorControl sector={layerState.goesSector} onChange={layerState.setGoesSector} />
+                <GoesSectorControl satellite={layerState.goesSatellite} sector={layerState.goesSector} onChange={layerState.setGoesSector} />
                 <GoesLoadStatus productId={activeId} composite={isGoesCompositeId(activeId)} />
             </>
         );

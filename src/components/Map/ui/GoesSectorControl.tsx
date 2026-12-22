@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
 import { isGoesSectorId } from '@edgewarn/web-utils/goes';
 import { ringBounds } from '@edgewarn/web-utils/goes/feed';
+import type { GoesSatellite } from '@/config/goes';
 import { offscreenNotice, sectorOptions } from '../layers/goes/goesSectorModel';
 import { goesSectorStore } from '../layers/goes/goesSectorStore';
 import styles from './GoesSectorControl.module.css';
@@ -12,10 +13,14 @@ import styles from './GoesSectorControl.module.css';
  * Compact native sector dropdown for the active satellite product, with cadence, availability,
  * and a notice with "Show on map" when the drawn sector is outside the view.
  */
-export function GoesSectorControl({ sector, onChange }: { sector: GoesSectorId; onChange: (sector: GoesSectorId) => void }) {
+export function GoesSectorControl({ satellite, sector, onChange }: {
+    satellite: GoesSatellite;
+    sector: GoesSectorId;
+    onChange: (sector: GoesSectorId) => void;
+}) {
     const state = useSyncExternalStore(goesSectorStore.subscribe, goesSectorStore.getSnapshot, goesSectorStore.getSnapshot);
-    const options = sectorOptions(state.status);
-    const notice = offscreenNotice(sector, state.footprint, state.view);
+    const options = sectorOptions(state.status[satellite]);
+    const notice = offscreenNotice(satellite, sector, state.footprint, state.view);
 
     const showOnMap = () => {
         const bounds = state.footprint ? ringBounds(state.footprint.ring) : null;

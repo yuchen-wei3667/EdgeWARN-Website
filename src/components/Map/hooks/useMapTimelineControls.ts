@@ -9,7 +9,9 @@ import { parseTimestampUTC } from '@edgewarn/web-utils/time';
 import { fetchMrmsTimelineFor, isMrmsProduct, MRMS_UNAVAILABLE_REASON } from '../layers/mrms/mrmsSource';
 import { nextPlaybackIndex } from '../ui/mobile/timeline';
 import { fetchGoesBandTimelineFor, GOES_UNAVAILABLE_REASON, isGoesS3Product } from '../layers/goes/goesSource';
-import { DEFAULT_GOES_SECTOR, goesFrameKey, type GoesSectorId } from '@edgewarn/web-utils/goes';
+import { goesViewKey } from '../layers/goes/goesView';
+import { DEFAULT_GOES_SATELLITE, type GoesSatellite } from '@/config/goes';
+import { DEFAULT_GOES_SECTOR, type GoesSectorId } from '@edgewarn/web-utils/goes';
 import { MODEL_FORECAST_DWELL_MULTIPLIER } from '@/config/models';
 import { useShortcuts } from '../keyboard/useShortcuts';
 
@@ -43,7 +45,8 @@ interface UseMapTimelineControlsProps {
     settings: Pick<AppSettings, 'autoSnapToLatest' | 'playbackSpeed'>;
     isPlaying: boolean;
     setIsPlaying: Dispatch<SetStateAction<boolean>>;
-    /** Sector GOES bands are listed for; their timelines live under `<band>@<sector>`. */
+    /** Satellite and sector GOES bands are listed for; their timelines live under `goesViewKey`. */
+    goesSatellite?: GoesSatellite;
     goesSector?: GoesSectorId;
     setServiceWarning?: (reason: string, active: boolean) => void;
     /** Every layer has finished updating the frame on screen. Playback and stepping forward wait for it. */
@@ -83,6 +86,7 @@ export function useMapTimelineControls({
     settings,
     isPlaying,
     setIsPlaying,
+    goesSatellite = DEFAULT_GOES_SATELLITE,
     goesSector = DEFAULT_GOES_SECTOR,
     setServiceWarning,
     currentFrameReady = true,
@@ -102,7 +106,7 @@ export function useMapTimelineControls({
     // The listing key whose scan lists have all come back (or failed). The key now being listed differs until then.
     const [listedKey, setListedKey] = useState<string | null>(null);
     const visibleNoaaKey = JSON.stringify(Object.keys(activeLayers).filter((id) => activeLayers[id].visible && (isMrmsProduct(id) || isGoesS3Product(id))).sort());
-    const listingKey = `${timelineKey}|${visibleNoaaKey}|${goesSector}|${noaaRefresh}`;
+    const listingKey = `${timelineKey}|${visibleNoaaKey}|${goesSatellite}|${goesSector}|${noaaRefresh}`;
     /** The visible NOAA layers are still listing the scans for this timeline. */
     const listing = isConnected && hasFrames && visibleNoaaKey !== '[]' && listedKey !== listingKey;
     const timestampsRef = useRef(timestamps);
@@ -217,17 +221,17 @@ export function useMapTimelineControls({
         if (times.length === 0) return;
         const controller = new AbortController();
         const visible = JSON.parse(visibleNoaaKey) as string[];
-        // Parallel listings share one lifetime. A new timeline, a sector change or hiding a product
+        // Parallel listings share one lifetime. A new timeline, a satellite or sector change or hiding a product
         // cancels the old listing before it can replace the current one or the GOES registry.
         const settled = () => { if (!controller.signal.aborted) setListedKey(listingKey); };
         void Promise.all(visible.map(async (product) => {
             const goes = isGoesS3Product(product);
-            const key = goes ? goesFrameKey(product, goesSector) : product;
+            const key = goes ? goesViewKey(product, goesSatellite, goesSector) : product;
             const reason = goes ? GOES_UNAVAILABLE_REASON : MRMS_UNAVAILABLE_REASON;
             try {
                 const opts = { signal: controller.signal };
                 const frames = goes
-                    ? await fetchGoesBandTimelineFor(product, 'east', goesSector, times, opts)
+                    ? await fetchGoesBandTimelineFor(product, goesSatellite, goesSector, times, opts)
                     : await fetchMrmsTimelineFor(product, times, opts);
                 if (controller.signal.aborted) return;
                 setProductTimestamps((previous) => ({ ...previous, [key]: frames }));
@@ -239,7 +243,7 @@ export function useMapTimelineControls({
             }
         })).then(settled);
         return () => controller.abort();
-    }, [isConnected, timelineKey, visibleNoaaKey, goesSector, listingKey, setProductTimestamps]);
+    }, [isConnected, timelineKey, visibleNoaaKey, goesSatellite, goesSector, listingKey, setProductTimestamps]);
 
     useEffect(() => {
         if (!isPlaying || !hasFrames || !isConnected) return;

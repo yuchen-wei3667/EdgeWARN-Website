@@ -33,7 +33,9 @@ function harness() {
         '@edgewarn/web-utils/time': { parseTimestampUTC },
         '../layers/mrms/mrmsSource': { isMrmsProduct: (id) => id === 'mrms', MRMS_UNAVAILABLE_REASON: 'MRMS unavailable', fetchMrmsTimelineFor: (id, times, opts) => list(id, null, null, times, opts) },
         '../layers/goes/goesSource': { isGoesS3Product: (id) => id === 'goes', GOES_UNAVAILABLE_REASON: 'GOES unavailable', fetchGoesBandTimelineFor: list },
-        '@edgewarn/web-utils/goes': { DEFAULT_GOES_SECTOR: 'C', goesFrameKey: (id, sector) => `${id}@${sector}` },
+        '@edgewarn/web-utils/goes': { DEFAULT_GOES_SECTOR: 'C' },
+        '@/config/goes': { DEFAULT_GOES_SATELLITE: 'east' },
+        '../layers/goes/goesView': { goesViewKey: (id, satellite, sector) => `${id}@${sector}${satellite === 'west' ? '-west' : ''}` },
         '@/config/models': { MODEL_FORECAST_DWELL_MULTIPLIER: 5 },
         '../ui/mobile/timeline': { nextPlaybackIndex() { throw new Error('Playback is disabled in this test'); } },
         // Key bindings are covered by tests/map-shortcut-registry.test.mjs; this harness has no document.
@@ -54,7 +56,7 @@ function harness() {
         fetchLiveFrames: async () => props.timestamps,
         timestamps: ['20261011-110000', '20261011-120000'], currentIndex: 0, isConnected: true,
         activeLayers: { mrms: { visible: true, opacity: 1 }, goes: { visible: true, opacity: 1 } },
-        goesSector: 'C',
+        goesSatellite: 'east', goesSector: 'C',
         setProductTimestamps: (update) => { productTimes = update(productTimes); },
         setTimestamps() {}, setCurrentIndex() {}, setIsFlashing() {},
         settings: { autoSnapToLatest: false, playbackSpeed: 500 }, isPlaying: false, setIsPlaying() {},
@@ -111,6 +113,20 @@ test('sector changes and periodic refresh re-list the same timeline; opacity doe
     assert.ok(h.requests.slice(4).every((request) => iso(request).join() === '2026-10-11T11:00:00.000Z,2026-10-11T12:00:00.000Z'));
     h.dispose();
     assert.ok(h.requests.slice(4).every((request) => request.signal.aborted));
+});
+
+test('a satellite change cancels the old listing and lists the same sector from the other one, under its own key', async () => {
+    const h = harness();
+    h.render();
+    h.props.goesSatellite = 'west';
+    h.render();
+    assert.ok(h.requests.slice(0, 2).every((request) => request.signal.aborted));
+    const west = h.requests.slice(2).find((request) => request.product === 'goes');
+    assert.deepEqual([west.satellite, west.sector], ['west', 'C']);
+    for (const request of h.requests) request.resolve(['20261011-110000']);
+    await flush();
+    assert.deepEqual(Object.keys(h.times()).sort(), ['goes@C-west', 'mrms']);
+    h.dispose();
 });
 
 test('the 30 s refresh takes the live frames from whichever source the map runs on and keeps the cursor on the shown time', async () => {

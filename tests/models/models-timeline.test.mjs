@@ -72,13 +72,14 @@ function frameStatus(props) {
         react,
         '@edgewarn/web-utils/time': { parseTimestampUTC },
         '../ui/timeline/timelineModel': { timeOf: (ts) => parseTimestampUTC(ts)?.getTime() ?? null },
-        '@edgewarn/web-utils/goes': { getGoesBand: () => null, getGoesSector: () => ({ cadenceMin: 5 }), channelOf: () => '', goesFrameKey: (id, s) => `${id}@${s}`, getGoesComposite: () => null },
+        '@edgewarn/web-utils/goes': { getGoesBand: () => null, getGoesSector: () => ({ cadenceMin: 5 }), channelOf: () => '', getGoesComposite: () => null },
         '@edgewarn/web-utils/mrms': { getMrmsProduct: () => ({ heavy: false }) },
         '../layers/mrms/mrmsSource': {
             isMrmsProduct: (id) => id === 'mrms', mrmsLabel: () => 'MRMS', MRMS_MAX_FRAME_GAP_MS: 5 * 60_000,
             pickMrmsFrame: (ts, list) => list.find((x) => x === ts) ?? null,
         },
         '../layers/goes/goesSource': { isGoesS3Product: () => false, pickGoesFrame: () => null },
+        '../layers/goes/goesView': { goesViewKey: (id) => id },
     };
     const loaded = { exports: {} };
     const code = ts.transpileModule(readFileSync(new URL('../../src/components/Map/hooks/useTimelineFrameStatus.ts', import.meta.url), 'utf8'), {
@@ -99,6 +100,7 @@ test('in forecast frames only the model gates; observation layers do not', () =>
         activeLayers: { mrms: { visible: true, opacity: 1 } },
         productTimestamps: { mrms: obs },
         shownFrames: {},
+        goesSatellite: 'east',
         goesSector: 'C',
         showStormCells: false,
         showNWSAlerts: false,
