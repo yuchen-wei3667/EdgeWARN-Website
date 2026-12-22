@@ -227,7 +227,7 @@ export function useMapTimelineControls({
             try {
                 const opts = { signal: controller.signal };
                 const frames = goes
-                    ? await fetchGoesBandTimelineFor(product, goesSector, times, opts)
+                    ? await fetchGoesBandTimelineFor(product, 'east', goesSector, times, opts)
                     : await fetchMrmsTimelineFor(product, times, opts);
                 if (controller.signal.aborted) return;
                 setProductTimestamps((previous) => ({ ...previous, [key]: frames }));

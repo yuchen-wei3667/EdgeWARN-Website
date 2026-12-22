@@ -36,7 +36,7 @@ export function liveClockFor(activeLayers: Readonly<Record<string, { visible: bo
 
 /** The last 6 hours of the clock product's scans. Throws when NOAA lists none. */
 export function fetchLiveClockFrames(clock: LiveClock, now = new Date()): Promise<string[]> {
-    return clock.kind === 'goes' ? fetchGoesLiveFrames(clock.product, clock.sector, now) : fetchMrmsLiveFrames(clock.product, now);
+    return clock.kind === 'goes' ? fetchGoesLiveFrames(clock.product, 'east', clock.sector, now) : fetchMrmsLiveFrames(clock.product, now);
 }
 
 /**
@@ -50,6 +50,6 @@ export function warmLiveClock(clock: LiveClock): void {
 /** The 30 s refresh: newer scans added, frames older than 6 hours dropped. */
 export function refreshLiveClockFrames(clock: LiveClock, existing: readonly string[], now = new Date()): Promise<string[]> {
     return clock.kind === 'goes'
-        ? refreshGoesLiveFrames(clock.product, clock.sector, existing, now)
+        ? refreshGoesLiveFrames(clock.product, 'east', clock.sector, existing, now)
         : refreshMrmsLiveFrames(clock.product, existing, now);
 }

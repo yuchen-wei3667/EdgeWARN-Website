@@ -25,13 +25,13 @@ function harness() {
             }
         },
     };
-    const list = (product, sector, times, opts) => new Promise((resolve, reject) => requests.push({ product, sector, times, signal: opts.signal, resolve, reject }));
+    const list = (product, satellite, sector, times, opts) => new Promise((resolve, reject) => requests.push({ product, satellite, sector, times, signal: opts.signal, resolve, reject }));
     const imports = {
         react,
         '@/utils/helpers/debug': { debugLog() {} },
         '@/utils/helpers/listingFetch': { dropLiveListings: () => props.dropLiveListings?.() },
         '@edgewarn/web-utils/time': { parseTimestampUTC },
-        '../layers/mrms/mrmsSource': { isMrmsProduct: (id) => id === 'mrms', MRMS_UNAVAILABLE_REASON: 'MRMS unavailable', fetchMrmsTimelineFor: (id, times, opts) => list(id, null, times, opts) },
+        '../layers/mrms/mrmsSource': { isMrmsProduct: (id) => id === 'mrms', MRMS_UNAVAILABLE_REASON: 'MRMS unavailable', fetchMrmsTimelineFor: (id, times, opts) => list(id, null, null, times, opts) },
         '../layers/goes/goesSource': { isGoesS3Product: (id) => id === 'goes', GOES_UNAVAILABLE_REASON: 'GOES unavailable', fetchGoesBandTimelineFor: list },
         '@edgewarn/web-utils/goes': { DEFAULT_GOES_SECTOR: 'C', goesFrameKey: (id, sector) => `${id}@${sector}` },
         '@/config/models': { MODEL_FORECAST_DWELL_MULTIPLIER: 5 },

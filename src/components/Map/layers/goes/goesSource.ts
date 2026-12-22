@@ -1,13 +1,14 @@
 import { ExpiringMap } from '../../../../utils/helpers/expiringMap.ts';
-import { GOES_HEAD_BYTES, GOES_TIMELINE_FRAMES } from '../../../../config/goes.ts';
+import { GOES_HEAD_BYTES, GOES_TIMELINE_FRAMES, type GoesSatellite } from '../../../../config/goes.ts';
 import { framesForTimeline, nearestFrameWindow } from '@edgewarn/web-utils/time';
-import { channelOf, getGoesBand, getGoesSector, goesFrameKey, isGoesBandId, mcmipShift, getGoesComposite, isGoesCompositeId } from '@edgewarn/web-utils/goes';
+import { channelOf, getGoesBand, getGoesSector, isGoesBandId, mcmipShift, getGoesComposite, isGoesCompositeId } from '@edgewarn/web-utils/goes';
 import type { GoesBand, GoesSector, GoesSectorId } from '@edgewarn/web-utils/goes';
-import { fetchGoesTimelineNear, goesArchiveUrl, goesSatelliteFor, goesUrl, listGoesArchive, listScans, timestampToDate } from '@edgewarn/web-utils/goes/feed';
+import { fetchGoesTimelineNear, goesArchiveUrl, goesUrl, listGoesArchive, listScans, timestampToDate } from '@edgewarn/web-utils/goes/feed';
 import type { GoesArchiveFrame, GoesFrame, GoesListingOptions } from '@edgewarn/web-utils/goes/feed';
-import { withScanMode } from '../../../../utils/goes/listing.ts';
+import { inLiveBucket, liveListing, liveSatellite } from '../../../../utils/goes/listing.ts';
 import type { GoesSourceRef } from './GoesTilePipeline.ts';
 import { goesLoadStore } from './goesLoadStore.ts';
+import { goesViewKey } from './goesView.ts';
 
 /** Shown in the degraded banner when NOAA's GOES bucket cannot be listed. */
 export const GOES_UNAVAILABLE_REASON = 'GOES satellite data from NOAA is unavailable';
@@ -15,7 +16,7 @@ export const GOES_UNAVAILABLE_REASON = 'GOES satellite data from NOAA is unavail
 /** True for a band this build reads from S3. */
 export const isGoesS3Product = (id: string): boolean => (isGoesBandId(id) || isGoesCompositeId(id));
 
-/** Listed frames per `<band>@<sector>`, oldest first. The layer looks up file URLs here. */
+/** Listed frames per `goesViewKey`, oldest first. The layer looks up file URLs here. */
 const registry = new ExpiringMap<string, GoesFrame[]>();
 
 export function getGoesFrames(frameKey: string): readonly GoesFrame[] {
@@ -68,7 +69,7 @@ export function joinCompositeFrames(perBand: readonly (readonly GoesFrame[])[], 
 }
 
 /** List around the selected time and publish component registries only after the request completes. */
-export async function fetchGoesBandTimelineNear(productId: string, sectorId: GoesSectorId, cursor: Date, opts: GoesListingOptions = {}): Promise<string[]> {
+export async function fetchGoesBandTimelineNear(productId: string, satellite: GoesSatellite, sectorId: GoesSectorId, cursor: Date, opts: GoesListingOptions = {}): Promise<string[]> {
     const displayed = goesLoadStore.getSnapshot();
     if (displayed.product !== productId || !displayed.timestamp) {
         goesLoadStore.set(productId, { phase: 'listing', done: 0, total: 0, pendingBands: [], message: null });
@@ -80,17 +81,18 @@ export async function fetchGoesBandTimelineNear(productId: string, sectorId: Goe
         const perBand = await Promise.all(bandIds.map(async (id) => {
             const band = getGoesBand(id);
             // Extra candidates let skewed component scans join before reducing to four frames.
-            return band ? fetchGoesTimelineNear(sector, band, cursor, withScanMode(opts), GOES_TIMELINE_FRAMES[sectorId] * (composite ? 2 : 1)) : [];
+            if (!band) return [];
+            return inLiveBucket(satellite, await fetchGoesTimelineNear(sector, band, cursor, liveListing(satellite, opts), GOES_TIMELINE_FRAMES[sectorId] * (composite ? 2 : 1)));
         }));
         opts.signal?.throwIfAborted();
         // No await between cancellation validation and publication: stale scrubs cannot write here.
         if (composite) {
             const frames = nearestFrameWindow(joinCompositeFrames(perBand, sector.cadenceMin), cursor, GOES_TIMELINE_FRAMES[sectorId], (frame) => frame.timestamp);
-            for (let i = 0; i < bandIds.length; i++) registry.set(goesFrameKey(bandIds[i], sectorId), frames.map((frame) => frame.components[i]));
-            compositeRegistry.set(goesFrameKey(productId, sectorId), frames);
+            for (let i = 0; i < bandIds.length; i++) registry.set(goesViewKey(bandIds[i], satellite, sectorId), frames.map((frame) => frame.components[i]));
+            compositeRegistry.set(goesViewKey(productId, satellite, sectorId), frames);
             return frames.map((frame) => frame.timestamp);
         }
-        registry.set(goesFrameKey(productId, sectorId), perBand[0]);
+        registry.set(goesViewKey(productId, satellite, sectorId), perBand[0]);
         return perBand[0].map((frame) => frame.timestamp);
     } catch (error) {
         if (!opts.signal?.aborted) goesLoadStore.set(productId, { phase: 'error', message: GOES_UNAVAILABLE_REASON });
@@ -102,7 +104,7 @@ export async function fetchGoesBandTimelineNear(productId: string, sectorId: Goe
  * One scan per timeline frame (the one playback shows) across the whole timeline. Like the window
  * listing, registries are published only once every band has been listed.
  */
-export async function fetchGoesBandTimelineFor(productId: string, sectorId: GoesSectorId, times: readonly Date[], opts: GoesListingOptions = {}): Promise<string[]> {
+export async function fetchGoesBandTimelineFor(productId: string, satellite: GoesSatellite, sectorId: GoesSectorId, times: readonly Date[], opts: GoesListingOptions = {}): Promise<string[]> {
     if (times.length === 0) return [];
     const displayed = goesLoadStore.getSnapshot();
     if (displayed.product !== productId || !displayed.timestamp) {
@@ -114,24 +116,26 @@ export async function fetchGoesBandTimelineFor(productId: string, sectorId: Goes
     const maxGap = sector.cadenceMin * 60_000;
     const stamps = times.map((t) => t.getTime());
     const from = new Date(Math.min(...stamps) - maxGap), to = new Date(Math.max(...stamps) + maxGap);
-    // The live bucket is the current GOES-East's. An archive window from before it took the slot lists the
-    // archive of the satellite that held it then (GOES-16), day by day, and each frame keeps its own bucket.
-    const archived = beforeLiveSatellite(from.getTime());
+    // The live bucket is the satellite's now in the slot. An archive window from before it took the slot lists the
+    // archive of the one that held it then (GOES-16 East, GOES-17 West), day by day, and each frame keeps its own bucket.
+    const archived = beforeLiveSatellite(satellite, from.getTime());
     try {
         const perBand = await Promise.all(bandIds.map(async (id) => {
             const band = getGoesBand(id);
             if (!band) return [];
-            return archived ? listGoesArchive(sector, band, 'east', from, to, opts) : listScans(sector, band, from, to, withScanMode(opts));
+            return archived
+                ? listGoesArchive(sector, band, satellite, from, to, opts)
+                : inLiveBucket(satellite, await listScans(sector, band, from, to, liveListing(satellite, opts)));
         }));
         opts.signal?.throwIfAborted();
         if (composite) {
             const frames = framesForTimeline(joinCompositeFrames(perBand, sector.cadenceMin), times, (frame) => frame.timestamp, maxGap);
-            for (let i = 0; i < bandIds.length; i++) registry.set(goesFrameKey(bandIds[i], sectorId), frames.map((frame) => frame.components[i]));
-            compositeRegistry.set(goesFrameKey(productId, sectorId), frames);
+            for (let i = 0; i < bandIds.length; i++) registry.set(goesViewKey(bandIds[i], satellite, sectorId), frames.map((frame) => frame.components[i]));
+            compositeRegistry.set(goesViewKey(productId, satellite, sectorId), frames);
             return frames.map((frame) => frame.timestamp);
         }
         const frames = framesForTimeline(perBand[0], times, (frame) => frame.timestamp, maxGap);
-        registry.set(goesFrameKey(productId, sectorId), frames);
+        registry.set(goesViewKey(productId, satellite, sectorId), frames);
         return frames.map((frame) => frame.timestamp);
     } catch (error) {
         if (!opts.signal?.aborted) goesLoadStore.set(productId, { phase: 'error', message: GOES_UNAVAILABLE_REASON });
@@ -164,10 +168,9 @@ export function sourceForLevel(band: GoesBand, sector: GoesSector, frame: GoesFr
     return { url: frameUrl(frame, frame.band.key), size: frame.band.size, variable: 'CMI', headBytes: GOES_HEAD_BYTES.cmip, shift: 0, persist: true };
 }
 
-/** A time before the current GOES-East took its slot, so its scans are in an older satellite's bucket. */
-export function beforeLiveSatellite(timeMs: number, nowMs = Date.now()): boolean {
-    const live = goesSatelliteFor('east', nowMs);
-    return live !== null && timeMs < Date.parse(live.operational.from);
+/** A time before the satellite now in the slot took it, so its scans are in an older satellite's bucket. */
+export function beforeLiveSatellite(satellite: GoesSatellite, timeMs: number, nowMs = Date.now()): boolean {
+    return timeMs < Date.parse(liveSatellite(satellite, nowMs).operational.from);
 }
 
 const isArchiveFrame = (frame: GoesFrame): frame is GoesArchiveFrame => 'baseUrl' in frame;

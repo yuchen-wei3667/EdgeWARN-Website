@@ -332,7 +332,7 @@ export function useMapConnection(): UseMapConnectionReturn {
                                 const cursor = ts.at(-1) ? parseTimestampUTC(ts.at(-1)!) : null;
                                 const productTs = !cursor ? [] : isMrmsProduct(p)
                                     ? await fetchMrmsTimelineNear(p, cursor)
-                                    : isGoesS3Product(p) ? await fetchGoesBandTimelineNear(p, DEFAULT_GOES_SECTOR, cursor) : [];
+                                    : isGoesS3Product(p) ? await fetchGoesBandTimelineNear(p, 'east', DEFAULT_GOES_SECTOR, cursor) : [];
                                 return { p: isGoesS3Product(p) ? goesFrameKey(p, DEFAULT_GOES_SECTOR) : p, ts: productTs };
                             } catch (e) {
                                 console.warn(`Failed to update timestamps for ${p}`, e);

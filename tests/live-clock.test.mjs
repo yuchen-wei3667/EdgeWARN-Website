@@ -62,7 +62,7 @@ function goesBucket(from, to) {
 test('a GOES product\'s frames are its own scans over the last 6 hours, with no 2-minute frames between them', async () => {
     const { fetcher } = goesBucket(new Date('2026-10-11T04:01:00Z'), new Date('2026-10-11T12:51:00Z'));
     // The newest scan is a few minutes old, as GOES files always are.
-    const frames = await fetchGoesLiveFrames(C13, 'C', new Date('2026-10-11T12:58:00Z'), { fetcher });
+    const frames = await fetchGoesLiveFrames(C13, 'east', 'C', new Date('2026-10-11T12:58:00Z'), { fetcher });
     assert.equal(frames.at(-1), '20261011-125118');
     assert.equal(frames[0], '20261011-065118');
     assert.equal(span(frames), LIVE_WINDOW_MS);
@@ -71,8 +71,8 @@ test('a GOES product\'s frames are its own scans over the last 6 hours, with no 
 
 test('the GOES refresh adds newer scans, drops the oldest and lists only from the newest frame on', async () => {
     const { fetcher, requests } = goesBucket(new Date('2026-10-11T04:01:00Z'), new Date('2026-10-11T13:06:00Z'));
-    const shown = await fetchGoesLiveFrames(C13, 'C', new Date('2026-10-11T12:58:00Z'), { fetcher: goesBucket(new Date('2026-10-11T04:01:00Z'), new Date('2026-10-11T12:51:00Z')).fetcher });
-    const refreshed = await refreshGoesLiveFrames(C13, 'C', shown, new Date('2026-10-11T13:08:00Z'), { fetcher });
+    const shown = await fetchGoesLiveFrames(C13, 'east', 'C', new Date('2026-10-11T12:58:00Z'), { fetcher: goesBucket(new Date('2026-10-11T04:01:00Z'), new Date('2026-10-11T12:51:00Z')).fetcher });
+    const refreshed = await refreshGoesLiveFrames(C13, 'east', 'C', shown, new Date('2026-10-11T13:08:00Z'), { fetcher });
     assert.equal(refreshed.at(-1), '20261011-130618');
     assert.equal(refreshed[0], '20261011-070618');
     assert.ok(requests.every((query) => /\/(12|13|14)\//.test(query.prefix)), 'only the hours from the newest frame on');
@@ -80,5 +80,5 @@ test('the GOES refresh adds newer scans, drops the oldest and lists only from th
 
 test('no GOES scans at all is an error, so the map can say satellite is unavailable', async () => {
     const { fetcher } = goesBucket(new Date('2026-10-11T00:00:00Z'), new Date('2026-10-10T00:00:00Z'));
-    await assert.rejects(fetchGoesLiveFrames(C13, 'C', new Date('2026-10-11T12:00:00Z'), { fetcher }), /No GOES_ABI_C13_BrightnessTemp scans/);
+    await assert.rejects(fetchGoesLiveFrames(C13, 'east', 'C', new Date('2026-10-11T12:00:00Z'), { fetcher }), /No GOES_ABI_C13_BrightnessTemp scans/);
 });

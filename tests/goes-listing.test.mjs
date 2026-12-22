@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { currentScanMode, setScanModeForTests, withScanMode } from '../src/utils/goes/listing.ts';
+import { currentScanMode, setScanModeForTests, liveListing } from '../src/utils/goes/listing.ts';
 import { fetchGoesTimeline, fetchGoesTimelineNear, fileStem, hourPrefix, hoursBetween, listNewFrames, listScans, mergeFrames, parseGoesKey, parseGoesListing, scanTimestamp } from '@edgewarn/web-utils/goes/feed';
 import { getGoesBand, getGoesSector, goesFrameKey, GOES_COMPOSITES } from '@edgewarn/web-utils/goes';
-import { fetchGoesBandTimelineNear, getGoesFrames, getGoesCompositeFrame, pickGoesFrame, setGoesFrames } from '../src/components/Map/layers/goes/goesSource.ts';
+import { fetchGoesBandTimelineFor, fetchGoesBandTimelineNear, getGoesFrame, getGoesFrames, getGoesCompositeFrame, pickGoesFrame, setGoesFrames, sourceForLevel } from '../src/components/Map/layers/goes/goesSource.ts';
+import { goesViewKey } from '../src/components/Map/layers/goes/goesView.ts';
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/goes/${name}`, import.meta.url), 'utf8');
 const C13 = getGoesBand('GOES_ABI_C13_BrightnessTemp');
@@ -45,9 +46,9 @@ function recordedBucket() {
     return { fetcher, calls };
 }
 
-const key = (product, stem, ch, start) => {
+const key = (product, stem, ch, start, tag = 'G19') => {
     const [y, doy, hh] = [start.slice(0, 4), start.slice(4, 7), start.slice(7, 9)];
-    return `${product}/${y}/${doy}/${hh}/OR_ABI-L2-${stem}-M6${ch ?? ''}_G19_s${start}0_e${start}5_c${start}9.nc`;
+    return `${product}/${y}/${doy}/${hh}/OR_ABI-L2-${stem}-M6${ch ?? ''}_${tag}_s${start}0_e${start}5_c${start}9.nc`;
 };
 
 test('historical GOES windows surround the cursor instead of using the newest files in the hour', async () => {
@@ -75,10 +76,43 @@ test('GOES cancellation leaves the current registry intact after late responses'
     setGoesFrames(frameKey, previous);
     const controller = new AbortController();
     const { fetcher } = recordedBucket();
-    const pending = fetchGoesBandTimelineNear(C13.id, 'C', new Date('2026-10-11T12:12:00Z'), { fetcher, signal: controller.signal });
+    const pending = fetchGoesBandTimelineNear(C13.id, 'east', 'C', new Date('2026-10-11T12:12:00Z'), { fetcher, signal: controller.signal });
     controller.abort();
     await assert.rejects(pending, { name: 'AbortError' });
     assert.deepEqual(getGoesFrames(frameKey), previous);
+});
+
+test('East and West scans that start in the same second stay apart, each read from its own bucket', async () => {
+    const stamp = '20261222-200117', cursor = new Date('2026-12-22T20:01:17Z');
+    const asked = new Set();
+    // Each host holds only its own satellite's files, as NOAA's buckets do.
+    const buckets = new Map([['noaa-goes19', 'G19'], ['noaa-goes18', 'G18']].map(([name, tag]) => {
+        const starts = ['2026356200117', '2026356200617'];
+        return [`${name}.s3.amazonaws.com`, fakeBucket(starts.flatMap((start) => [
+            { key: key('ABI-L2-CMIPC', 'CMIPC', 'C02', start, tag) },
+            { key: key('ABI-L2-MCMIPC', 'MCMIPC', null, start, tag) },
+        ])).fetcher];
+    }));
+    const fetcher = (url) => { const { hostname } = new URL(url); asked.add(hostname); return buckets.get(hostname)(url); };
+    for (const satellite of ['east', 'west']) assert.deepEqual(await fetchGoesBandTimelineFor(C02.id, satellite, 'C', [cursor], { fetcher }), [stamp]);
+    assert.deepEqual([...asked], ['noaa-goes19.s3.amazonaws.com', 'noaa-goes18.s3.amazonaws.com']);
+    for (const [satellite, n] of [['east', 19], ['west', 18]]) {
+        const frame = getGoesFrame(goesViewKey(C02.id, satellite, 'C'), stamp);
+        // The band's own file up close, the all-band file zoomed out.
+        for (const level of [0, 4]) assert.match(sourceForLevel(C02, CONUS, frame, level).url, new RegExp(`^https://noaa-goes${n}\\.s3\\.amazonaws\\.com/ABI-L2-.*_G${n}_`));
+    }
+});
+
+test('a past window lists the satellite that was GOES-West then', async () => {
+    const asked = new Set();
+    const fetcher = async (url) => { asked.add(new URL(url).hostname); return new Response('<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>'); };
+    await fetchGoesBandTimelineFor(C13.id, 'west', 'C', [new Date('2022-06-01T18:00:00Z')], { fetcher });
+    assert.deepEqual([...asked], ['noaa-goes17.s3.amazonaws.com']);
+});
+
+test('GOES-East keeps the frame keys its composites are stored on disk under', () => {
+    for (const sector of ['C', 'F', 'M1', 'M2']) assert.equal(goesViewKey(C13.id, 'east', sector), goesFrameKey(C13.id, sector));
+    assert.equal(goesViewKey(C13.id, 'west', 'M1'), `${C13.id}@M1-west`);
 });
 
 test('GOES composites publish historical component frames at the selected time', async () => {
@@ -89,7 +123,7 @@ test('GOES composites publish historical component frames at the selected time',
         { key: key('ABI-L2-MCMIPC', 'MCMIPC', null, start) },
     ]);
     const { fetcher } = fakeBucket(objects);
-    const frames = await fetchGoesBandTimelineNear(composite.id, 'C', new Date('2026-10-11T12:00:00Z'), { fetcher });
+    const frames = await fetchGoesBandTimelineNear(composite.id, 'east', 'C', new Date('2026-10-11T12:00:00Z'), { fetcher });
     assert.equal(frames.length, 4);
     const closest = pickGoesFrame('20261011-120000', frames);
     assert.equal(closest, '20261011-120118');
@@ -107,7 +141,7 @@ test('GOES composite windows retain four joined scans despite component timestam
         }
     }
     const { fetcher } = fakeBucket(objects);
-    const frames = await fetchGoesBandTimelineNear(composite.id, 'C', new Date('2026-10-11T12:13:40Z'), { fetcher });
+    const frames = await fetchGoesBandTimelineNear(composite.id, 'east', 'C', new Date('2026-10-11T12:13:40Z'), { fetcher });
     assert.deepEqual(frames, ['20261011-120600', '20261011-121100', '20261011-121600', '20261011-122100']);
     assert.equal(getGoesFrames(goesFrameKey(composite.bands[0], 'C')).length, 4);
 });
@@ -212,12 +246,13 @@ test('an empty stem listing reads the live scan mode from the bucket and retries
     const m3 = (s) => key('ABI-L2-CMIPC', 'CMIPC', 'C13', s).replace('-M6C13', '-M3C13');
     const { fetcher, calls } = fakeBucket([{ key: m3('2026284120118') }, { key: m3('2026284121618') }]);
     try {
-        const frames = await fetchGoesTimeline(CONUS, C13, new Date(Date.UTC(2026, 9, 11, 12, 20)), withScanMode({ fetcher }));
-        assert.equal(currentScanMode(), '3');
+        const frames = await fetchGoesTimeline(CONUS, C13, new Date(Date.UTC(2026, 9, 11, 12, 20)), liveListing('east', { fetcher }));
+        assert.equal(currentScanMode('east'), '3');
+        assert.equal(currentScanMode('west'), '6', 'each satellite has its own mode');
         assert.equal(frames.length, 2);
         assert.ok(calls.some((c) => c['max-keys'] === '20' && c.prefix === 'ABI-L2-CMIPC/2026/284/12/'), 'one small unfiltered page');
-        assert.equal(fileStem('CMIPC', 'C13', currentScanMode()), 'OR_ABI-L2-CMIPC-M3C13_G19_');
+        assert.equal(fileStem('CMIPC', 'C13', currentScanMode('east')), 'OR_ABI-L2-CMIPC-M3C13_G19_');
     } finally {
-        setScanModeForTests('6');
+        setScanModeForTests('east', '6');
     }
 });

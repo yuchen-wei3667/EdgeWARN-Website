@@ -375,7 +375,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
     private gridFor(frame: string): PyramidGrid | null {
         const known = this.grids.get(frame);
         if (known) return known;
-        const nominal = nominalGoesGrid(this.sector, this.band.nativeKm);
+        const nominal = nominalGoesGrid('east', this.sector, this.band.nativeKm);
         if (nominal) {
             this.rememberGrid(frame, nominal);
             if (frame === this.frame) this.publishFootprint();

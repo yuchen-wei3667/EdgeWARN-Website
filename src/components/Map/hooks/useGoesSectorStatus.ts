@@ -5,7 +5,7 @@ import { GOES_HEAD_BYTES } from '@/config/goes';
 import { getGoesBand, getGoesSector, type GoesSectorId, getGoesComposite, pyramidFromWire } from '@edgewarn/web-utils/goes';
 import { fetchGoesTimeline, goesUrl } from '@edgewarn/web-utils/goes/feed';
 import { gridFootprint, ringCentre } from '@edgewarn/web-utils/goes/feed';
-import { withScanMode } from '@/utils/goes/listing';
+import { liveListing } from '@/utils/goes/listing';
 import { getGoesPipeline, isGoesPipelineSupported } from '../layers/goes/goesPipelineSingleton';
 import { regionName } from '../layers/goes/goesRegions';
 import { effectiveSector, sectorStatus } from '../layers/goes/goesSectorModel';
@@ -53,7 +53,7 @@ export function useGoesSectorStatus({ bandId, sector, setSector, enabled }: {
         const poll = async () => {
             for (const id of MESO) {
                 try {
-                    const frames = await fetchGoesTimeline(getGoesSector(id), band, undefined, withScanMode());
+                    const frames = await fetchGoesTimeline(getGoesSector(id), band, undefined, liveListing('east'));
                     const newest = frames.at(-1) ?? null;
                     let region = regionReadAt.get(id)?.region ?? null;
                     const last = regionReadAt.get(id);
