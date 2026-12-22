@@ -1101,7 +1101,7 @@ export default function InteractiveMap() {
                 modelRuns={modelRuns}
                 modelTimestamp={modelTimestamp}
                 modelOpacity={layers.modelOpacity}
-                modelRelief={reliefScaleOf(layers.modelRelief)}
+                modelRelief={mapLayers.activeModelField !== null ? reliefScaleOf(layers.modelRelief) : null}
                 observedEndMs={observedEndMs}
                 modelTimelineTimestamps={modelPreloadTimestamps}
                 onModelSource={setSplitModelSource}
