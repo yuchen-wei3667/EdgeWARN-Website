@@ -26,10 +26,11 @@ in vec2 a_pos;
 in vec2 a_tc;
 uniform mat4 u_matrix;
 uniform vec3 u_map; // texel-coordinate scale and offset onto the texture drawn (ancestor fallback)
+uniform float u_worldShift; // whole worlds to move the mesh by, for a view across the antimeridian
 out vec2 v_tc;
 void main() {
     v_tc = a_tc * u_map.x + u_map.yz;
-    gl_Position = u_matrix * vec4(a_pos, 0.0, 1.0);
+    gl_Position = u_matrix * vec4(a_pos.x + u_worldShift, a_pos.y, 0.0, 1.0);
 }
 `;
 

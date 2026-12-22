@@ -12,6 +12,7 @@ import { gridFootprint, levelForView, planDraws, viewportTiles } from '@edgewarn
 import type { GoesDraw, LonLatBounds } from '@edgewarn/web-utils/goes/feed';
 import { goesLoadStore } from '../layers/goes/goesLoadStore';
 import { nominalGoesGrid } from '../layers/goes/goesNominalGrid';
+import { worldShifts } from '../layers/goes/goesWorldCopies';
 import { timestampToDate } from '@edgewarn/web-utils/goes/feed';
 import { GOES_PRIORITY } from '../layers/goes/GoesTilePipeline';
 import type { GoesPipelineTile, GoesSubscription, GoesTilePipeline } from '../layers/goes/GoesTilePipeline';
@@ -247,6 +248,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
         gl.activeTexture(gl.TEXTURE0);
         const now = performance.now();
 
+        const shifts = this.map ? worldShifts(grid.lon0, this.viewBounds(this.map)) : [0];
         for (const draw of this.draws) {
             const record = this.fused.get(this.fusedId(this.shownFrame, draw.tile));
             if (!record) continue;
@@ -259,7 +261,10 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
             gl.bindTexture(gl.TEXTURE_2D, record.texture);
             gl.uniform3f(this.drawUniforms.u_map, draw.map.scale, draw.map.ox, draw.map.oy);
-            gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+            for (const shift of shifts) {
+                gl.uniform1f(this.drawUniforms.u_worldShift, shift);
+                gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+            }
         }
 
         gl.bindVertexArray(null);
@@ -901,7 +906,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
         if (!this.drawProgram) {
             this.drawProgram = link(GOES_VERTEX_SHADER, GOES_COMPOSITE_FRAGMENT_SHADER, ['a_pos', 'a_tc']);
             this.drawUniforms = {};
-            for (const name of ['u_matrix', 'u_map', 'u_tex', 'u_opacity']) this.drawUniforms[name] = gl.getUniformLocation(this.drawProgram, name);
+            for (const name of ['u_matrix', 'u_map', 'u_worldShift', 'u_tex', 'u_opacity']) this.drawUniforms[name] = gl.getUniformLocation(this.drawProgram, name);
         }
         if (!this.fuseProgram) {
             this.fuseProgram = link(GOES_FUSE_VERTEX_SHADER, goesFuseFragmentShader(this.composite), ['a_pos']);

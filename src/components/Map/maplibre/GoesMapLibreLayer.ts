@@ -14,6 +14,7 @@ import { GOES_PRIORITY } from '../layers/goes/GoesTilePipeline';
 import type { GoesPipelineTile, GoesSubscription, GoesTilePipeline } from '../layers/goes/GoesTilePipeline';
 import { goesLoadStore } from '../layers/goes/goesLoadStore';
 import { nominalGoesGrid } from '../layers/goes/goesNominalGrid';
+import { worldShifts } from '../layers/goes/goesWorldCopies';
 import { getGoesFrame, sourceForLevel } from '../layers/goes/goesSource';
 import { GOES_VERTEX_SHADER, goesFragmentShader, goesTileUniforms } from './goesShader';
 import { linkGlProgram } from './glProgram';
@@ -180,6 +181,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
         gl.uniform1f(this.uniforms.u_opacity, this.opacity);
         gl.activeTexture(gl.TEXTURE0);
 
+        const shifts = this.map ? worldShifts(grid.lon0, this.viewBounds(this.map)) : [0];
         for (const draw of this.draws) {
             const record = this.store.get(this.shownFrame, draw.tile);
             if (!record) continue;
@@ -195,7 +197,10 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
             gl.uniform1f(this.uniforms.u_offset, u.offset);
             gl.uniform1ui(this.uniforms.u_fill, u.fill);
             gl.uniform3f(this.uniforms.u_map, draw.map.scale, draw.map.ox, draw.map.oy);
-            gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+            for (const shift of shifts) {
+                gl.uniform1f(this.uniforms.u_worldShift, shift);
+                gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+            }
         }
 
         gl.bindVertexArray(null);
@@ -534,7 +539,7 @@ export class GoesMapLibreLayer implements CustomLayerInterface {
         this.attribPos = 0;
         this.attribTc = 1;
         this.uniforms = {};
-        for (const name of ['u_matrix', 'u_map', 'u_tex', 'u_scale', 'u_offset', 'u_fill', 'u_opacity']) {
+        for (const name of ['u_matrix', 'u_map', 'u_worldShift', 'u_tex', 'u_scale', 'u_offset', 'u_fill', 'u_opacity']) {
             this.uniforms[name] = gl.getUniformLocation(program, name);
         }
         this.programDirty = false;

@@ -2,9 +2,9 @@ import { GOES_MESO_STALE_MS } from '../../../../config/goes.ts';
 import { getGoesSector, GOES_SECTORS } from '@edgewarn/web-utils/goes';
 import type { GoesSectorId, LonLat } from '@edgewarn/web-utils/goes';
 import { timestampToDate } from '@edgewarn/web-utils/goes/feed';
-import { footprintIntersectsView } from '@edgewarn/web-utils/goes/feed';
 import type { LonLatBounds } from '@edgewarn/web-utils/goes/feed';
 import type { GoesSectorStatus } from './goesSectorStore.ts';
+import { footprintInView } from './goesWorldCopies.ts';
 
 /** Status of a mesoscale sector from its newest scan: paused once that scan is older than GOES_MESO_STALE_MS. */
 export function sectorStatus(newest: string | null, now: number, region: string | null): GoesSectorStatus {
@@ -46,5 +46,5 @@ export function offscreenNotice(
     view: LonLatBounds | null,
 ): string | null {
     if (!footprint || !view || footprint.sector !== selected || footprint.ring.length < 3) return null;
-    return footprintIntersectsView(footprint.ring, view) ? null : `${getGoesSector(selected).label} is outside this view`;
+    return footprintInView(footprint.ring, view) ? null : `${getGoesSector(selected).label} is outside this view`;
 }
