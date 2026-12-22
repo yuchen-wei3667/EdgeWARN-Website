@@ -247,6 +247,20 @@ test('the client resolves, fails and cancels requests through the worker, and gi
     assert.equal(created, 1);
 });
 
+test('a section read hands its progress reports to the caller and settles only on the answer', async () => {
+    const worker = fakeWorker();
+    const client = new PointSeriesClient(() => worker);
+    const heard = [];
+    const reading = client.section({ model: 'm', spatialUrl: 's', validMs: 0, levels: [500], quantities: [[['t']]], i: [1], j: [2], terrainUrl: null },
+        new AbortController().signal, (progress) => heard.push(`${progress.stage} ${progress.done}/${progress.total} ${progress.bytes}`));
+    const id = worker.posted[0].id;
+    worker.onmessage({ data: { type: 'section-progress', id, stage: 'run', done: 0, total: 1, bytes: 0 } });
+    worker.onmessage({ data: { type: 'section-progress', id, stage: 'levels', done: 3, total: 21, bytes: 4096 } });
+    worker.onmessage({ data: { type: 'section', id, families: [['t']], values: {}, terrain: null, bytesFetched: 4096, requests: 2, ms: 1 } });
+    assert.equal((await reading).requests, 2);
+    assert.deepEqual(heard, ['run 0/1 0', 'levels 3/21 4096']);
+});
+
 test('the analysis service reads a run once per point and field, and returns nothing to fall back from on failure', async () => {
     const calls = [];
     let fail = false;
