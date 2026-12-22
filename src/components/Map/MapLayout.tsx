@@ -28,6 +28,7 @@ import { TimelineBar } from './ui/timeline/TimelineBar';
 import type { FrameStatus, TimelineLamp } from './hooks/useTimelineFrameStatus';
 import { useRadarVolume, type RadarVolumeStation } from './hooks/useRadarVolume';
 import { radarVolumeWindow } from './ui/radarVolume';
+import { windProfileWindow } from './ui/windProfile';
 import { stormCellWindow, type CellWindowInput } from './ui/cell';
 import { FloatingWindowLayer, type FloatingWindowDefinition, type FloatingWindowId, type FloatingWindowsApi } from './ui/floating';
 import { useShortcuts } from './keyboard/useShortcuts';
@@ -420,6 +421,9 @@ export function MapLayout({
         </>
     );
 
+    const windProfile = nexradStation && nexradCardState ? {
+        siteId: nexradStation.siteId, volumes: nexradStation.volumes, shownVolumeId: nexradCardState.selection.timestamp, stormMotion: layerState.nexradStormMotion,
+    } : null;
     const layerMemory = useFamilyMemory();
     const layerCount = countActiveLayers({ layerState, activeLayers }, isGoesLayerId);
     const windowDefinitions: FloatingWindowDefinition[] = [
@@ -512,6 +516,7 @@ export function MapLayout({
         },
         radarVolumeWindow(volume, colormaps),
         ...(cellWindow ? [stormCellWindow(cellWindow)] : []),
+        ...(windProfile ? [windProfileWindow(windProfile)] : []),
         ...(split ? [split.window] : []),
     ];
 
@@ -700,6 +705,8 @@ export function MapLayout({
                         <NexradStationCard
                             cardState={nexradCardState}
                             aboveScaleStrip={!isConnected}
+                            windProfileOpen={windows.isOpen('profile')}
+                            onToggleWindProfile={() => windows.toggle('profile')}
                             receivingText={nexradScanTrack && ['overdue', 'offline', 'error'].includes(nexradScanTrack.status.kind) ? nexradScanTrack.status.text : null}
                             announcement={nexradScanTrack ? receivingAnnouncement(nexradScanTrack.status) : ''}
                         />
@@ -726,6 +733,7 @@ export function MapLayout({
                         <MobileMapChrome
                             status={phoneStatus}
                             station={nexradCardState}
+                            windProfile={windProfile}
                             locationAlerts={settings.enableLocationAlerts ? activeLocationAlerts : []}
                             onOpenAlert={(alert) => onShowAlert(alert.feature)}
                             tools={<MapToolbar layout="chips">{tools}</MapToolbar>}

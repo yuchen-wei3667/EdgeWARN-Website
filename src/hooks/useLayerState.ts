@@ -5,6 +5,7 @@ import { trackEvent } from '@/utils/analytics';
 import { useObsLayerState } from './useObsLayerState';
 import { deriveRadarSource } from '@/types/layers';
 import type { NexradProduct } from '@/types/nexrad';
+import type { StormMotion } from '@/utils/nexrad/velocity';
 import { resolveSpcConfig } from '@/utils/spcConfig';
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
 import { useSettings } from './useSettings';
@@ -92,6 +93,8 @@ export function useLayerState(): LayerStateManager {
     const [nexradSiteId, setNexradSiteIdRaw] = useState<string | null>(null);
     const [nexradProduct, setNexradProductRaw] = useState<NexradProduct>('DBZH');
     const [nexradAngle, setNexradAngleRaw] = useState(0.5);
+    const [nexradDealias, setNexradDealiasRaw] = useState(true);
+    const [nexradStormMotion, setNexradStormMotionRaw] = useState<StormMotion | null>(null);
     const toggleNexradRadar = useCallback(() => {
         // Switching the layer off closes the station, which ends radar mode.
         if (showNexradRadar) setNexradSiteIdRaw(null);
@@ -112,8 +115,12 @@ export function useLayerState(): LayerStateManager {
         if (siteId) {
             setNexradProductRaw('DBZH');
             setNexradAngleRaw(0.5);
+            // A storm motion belongs to the storms of one radar; the dealiasing choice is the user's and stays.
+            setNexradStormMotionRaw(null);
         }
     }, []);
+    const setNexradDealias = useCallback((on: boolean) => setNexradDealiasRaw(on), []);
+    const setNexradStormMotion = useCallback((motion: StormMotion | null) => setNexradStormMotionRaw(motion), []);
     const setNexradProduct = useCallback((product: NexradProduct) => setNexradProductRaw(product), []);
     const setNexradAngle = useCallback((angle: number) => setNexradAngleRaw(angle), []);
     const radarSource = deriveRadarSource(showNexradRadar, nexradSiteId);
@@ -426,6 +433,7 @@ export function useLayerState(): LayerStateManager {
         // NEXRAD
         showNexradRadar, nexradOpacity, toggleNexradRadar, setShowNexradRadar, setNexradOpacity,
         nexradSiteId, nexradProduct, nexradAngle, radarSource, setNexradSiteId, setNexradProduct, setNexradAngle,
+        nexradDealias, setNexradDealias, nexradStormMotion, setNexradStormMotion,
         // EdgeWARN
         showStormCells, toggleStormCells,
         showStormProb, stormProbOpacity, toggleStormProb, setStormProbOpacity, stormProbAvailable, setStormProbAvailable,

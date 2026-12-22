@@ -225,6 +225,21 @@ export default function Documentation() {
                   The station card chooses the product (reflectivity, radial velocity, spectrum width, differential
                   phase, correlation coefficient, differential reflectivity) and the elevation angle.
                 </li>
+                <li>
+                  With velocity on, switch between <strong>Radial</strong>, <strong>Storm relative</strong> and{' '}
+                  <strong>Shear</strong>. Storm relative takes off the average motion of the storms the radar is
+                  tracking; open it to turn the dial or change the speed yourself. Shear shows rotation: yellow to red
+                  is cyclonic, blue is anticyclonic.
+                </li>
+                <li>
+                  <strong>Dealias</strong> corrects winds too fast for the radar to measure directly. It can be wrong
+                  in the tightest rotation, so turn it off to check the raw velocity before relying on a couplet.
+                </li>
+                <li>
+                  The wind button opens the radar&apos;s <strong>Wind profile</strong>: a hodograph with shear and
+                  helicity, and the wind at each height over the last hour. Point at an earlier time to see its
+                  hodograph. The radar can&apos;t measure wind near the ground, so 0–1 km values often read low.
+                </li>
                 <li>While a station is open, MRMS radar is hidden, and the timeline shows the station&apos;s scans instead of 2-minute frames.</li>
                 <li>
                   Each scan has a mark per elevation: cyan when it has arrived, amber while it is still arriving, dashed
