@@ -1,7 +1,9 @@
 import { OmDataType, OmFileReader } from '@openmeteo/file-reader';
+import { SOUNDING_TERRAIN_NODATA_M } from '../../../config/sounding.ts';
 import { ExpiringMap } from '../../helpers/expiringMap.ts';
-import type { PointSeriesDone, PointSeriesMessage, PointSeriesRequest, PointSeriesVariable, PointStaticRequest, PointWorkerResponse } from '../pointSeriesProtocol.ts';
+import type { PointSectionDone, PointSectionRequest, PointSeriesDone, PointSeriesMessage, PointSeriesRequest, PointSeriesVariable, PointStaticRequest, PointWorkerResponse, SectionStage } from '../pointSeriesProtocol.ts';
 import { ModelHttpError, ModelMissing, RangeSource, type RangeReadStats } from '@edgewarn/web-utils/models';
+import { mergingBackend } from './mergingBackend.ts';
 import { OmSpatialChildren, pool } from './spatialChildren.ts';
 
 /**
@@ -26,6 +28,17 @@ const STEP_CONCURRENCY = 6;
  * from the end (HRRR, measured), so 4 KB left two more round trips per file.
  */
 const SPATIAL_TAIL_BYTES = 8192;
+/**
+ * A cross section reads all of its variables at once, so their index entries are asked for together and merge: across
+ * this gap (index entries sit about 14 KB apart, chunk rows about 12 KB) into requests of at most this size.
+ */
+const SECTION_VARIABLE_CONCURRENCY = 256;
+const SECTION_MERGE_GAP_BYTES = 16 * 1024;
+const SECTION_MERGE_MAX_BYTES = 128 * 1024;
+/** The end of a step file read when a section opens it: HRRR's root and all 263 variable headers sit in the last 40 KB. */
+const SECTION_TAIL_BYTES = 48 * 1024;
+/** Lines at one valid time whose sampled levels are kept, so going back to a field or an hour reads and decodes nothing. */
+const SECTION_LINES_KEPT = 24;
 
 /** What a run's `meta.json` says: the write it is at, whether the run is finished, its variables and its listed valid times (ms). */
 export interface RunMeta { version: string; complete: boolean; variables: ReadonlySet<string>; validTimes: readonly number[] }
@@ -49,11 +62,48 @@ export function pointCells(i: number, j: number, nx: number, ny: number, nearest
 const parseValidTime = (text: string): number => Date.parse(text.endsWith('Z') ? text.replace(/Z$/, ':00Z') : text);
 export const spatialFileName = (ms: number): string => `${new Date(ms).toISOString().slice(0, 16).replace(':', '')}.om`;
 
+/**
+ * Bilinear (or nearest) values of a `[row, column]` array at fractional positions, reading only the chunks those cells fall in (one
+ * read per chunk; the byte source merges a chunk row's neighbours into one request). A line across a 3 km grid touches
+ * a dozen or two of the 32 x 32 chunks, a few KB, where the whole field is about a megabyte. A cell at or below
+ * `nodata` counts as 0, before it is blended with its neighbours.
+ */
+export async function sampleAlong(reader: OmFileReader, is: readonly number[], js: readonly number[], signal: AbortSignal, nearest = false, nodata = -Infinity): Promise<Float32Array> {
+    const dims = reader.getDimensions();
+    if (dims.length !== 2) throw new Error('A cross section needs a [row, column] array');
+    const [ny, nx] = dims;
+    const [cy, cx] = reader.getChunkDimensions();
+    const cells = is.map((i, k) => pointCells(i, js[k], nx, ny, nearest));
+    const chunkOf = (x: number, y: number) => `${Math.floor(x / cx)},${Math.floor(y / cy)}`;
+    const wanted = new Set<string>();
+    for (const c of cells) for (let dy = 0; dy < c.height; dy++) for (let dx = 0; dx < c.width; dx++) wanted.add(chunkOf(c.x0 + dx, c.y0 + dy));
+    const blocks = new Map<string, { x0: number; y0: number; width: number; data: Float32Array }>();
+    await Promise.all([...wanted].map(async (key) => {
+        const [bx, by] = key.split(',').map(Number);
+        const x0 = bx * cx, y0 = by * cy, x1 = Math.min(nx, x0 + cx), y1 = Math.min(ny, y0 + cy);
+        const data = await reader.read({ type: OmDataType.FloatArray, signal, ranges: [{ start: y0, end: y1 }, { start: x0, end: x1 }] });
+        blocks.set(key, { x0, y0, width: x1 - x0, data });
+    }));
+    const at = (x: number, y: number): number => {
+        const b = blocks.get(chunkOf(x, y))!;
+        const value = b.data[(y - b.y0) * b.width + (x - b.x0)];
+        return value <= nodata ? 0 : value;
+    };
+    return Float32Array.from(cells, (c) => {
+        let sum = 0, k = 0;
+        for (let dy = 0; dy < c.height; dy++) for (let dx = 0; dx < c.width; dx++) sum += at(c.x0 + dx, c.y0 + dy) * c.weights[k++];
+        return sum;
+    });
+}
+
 const weigh = (block: Float32Array, weights: readonly number[], stride: number, t: number): number => {
     let sum = 0;
     for (let c = 0; c < weights.length; c++) sum += block[c * stride + t] * weights[c];
     return sum;
 };
+
+/** The bucket answers 403 or 404 for a file it does not have. */
+const isAbsent = (error: unknown): boolean => error instanceof ModelHttpError && (error.status === 403 || error.status === 404);
 
 export class OmPointRunner {
     private readonly post: (message: PointWorkerResponse) => void;
@@ -62,6 +112,8 @@ export class OmPointRunner {
     private meta = new ExpiringMap<string, Promise<RunMeta>>();
     private children = new OmSpatialChildren();
     private active = new Map<number, AbortController>();
+    private sections = new ExpiringMap<string, Map<string, Float32Array>>();
+    private terrain: { key: string; values: Float32Array | null } | null = null;
 
     constructor(options: { post: (message: PointWorkerResponse) => void; fetch?: typeof fetch; cacheBytes?: number }) {
         this.post = options.post;
@@ -80,6 +132,12 @@ export class OmPointRunner {
                 const value = await this.readStatic(message, stats, controller.signal);
                 if (controller.signal.aborted) return;
                 this.post({ type: 'static', id: message.id, value, bytesFetched: stats.bytesFetched, requests: stats.requests });
+                return;
+            }
+            if (message.type === 'section') {
+                const read = await this.readSection(message, stats, controller.signal);
+                if (controller.signal.aborted) return;
+                this.post({ type: 'section', id: message.id, ...read, bytesFetched: stats.bytesFetched, requests: stats.requests, ms: Date.now() - t0 });
                 return;
             }
             const read = (message.runUrl ? await this.readRun(message, message.runUrl, stats, controller.signal) : null)
@@ -113,6 +171,97 @@ export class OmPointRunner {
                 ranges: [{ start: cells.y0, end: cells.y0 + 1 }, { start: cells.x0, end: cells.x0 + 1 }],
             });
             return block[0];
+        } finally {
+            reader.dispose();
+        }
+    }
+
+    /**
+     * A cross section: each quantity's variables at every level, sampled along the line from the valid time's
+     * `data_spatial/` file, and the terrain along the same line. `meta.json` says which variables the copy has, so a
+     * quantity can fall back to another family (a wind speed where the copy has no u and v) without a failed read. The
+     * step file and the terrain open while `meta.json` is still on its way, since nearly every read needs all three.
+     */
+    private async readSection(req: PointSectionRequest, stats: RangeReadStats, signal: AbortSignal): Promise<Pick<PointSectionDone, 'families' | 'values' | 'terrain'>> {
+        const report = (stage: SectionStage, done: number, total: number) => {
+            if (!signal.aborted) this.post({ type: 'section-progress', id: req.id, stage, done, total, bytes: stats.bytesFetched });
+        };
+        report('run', 0, 1);
+        const url = `${req.spatialUrl}/${spatialFileName(req.validMs)}`;
+        const line = `${req.i.join()}|${req.j.join()}`;
+        const sampled = this.sampledLine(`${url}|${line}`);
+        const terrainRead = req.terrainUrl ? this.readTerrain(req.terrainUrl, line, req, stats, signal) : Promise.resolve(null);
+        const step = OmFileReader.create(mergingBackend(this.source.backend(url, 'listed', stats, signal, SECTION_TAIL_BYTES), SECTION_MERGE_GAP_BYTES, SECTION_MERGE_MAX_BYTES));
+        // Both are awaited below, but a run without this step fails on `meta.json` first, and they must not go unhandled then.
+        terrainRead.catch(() => {});
+        step.catch(() => {});
+        try {
+            const meta = await this.describeRun(req.spatialUrl, stats).catch((error) => {
+                throw isAbsent(error) ? new ModelMissing('Open-Meteo has not copied this run yet. Pick an earlier run.') : error;
+            });
+            if (!meta.validTimes.includes(req.validMs)) throw new ModelMissing(`Open-Meteo has no ${new Date(req.validMs).toISOString().slice(0, 16)}Z step in this run yet`);
+            const name = (family: string, p: number) => `${family}_${p}hPa`;
+            const families = req.quantities.map((sets) => sets.find((set) => set.every((f) => req.levels.some((p) => meta.variables.has(name(f, p))))));
+            const lacking = families.findIndex((set) => !set);
+            if (lacking >= 0) throw new ModelMissing(`Open-Meteo's copy of this model has no ${req.quantities[lacking][0].join(' and ').replaceAll('_', ' ')} on pressure levels.`);
+            const chosen = families as string[][];
+            const names = [...new Set(chosen.flat().flatMap((f) => req.levels.map((p) => name(f, p))))].filter((v) => meta.variables.has(v));
+            const missing = names.filter((variable) => !sampled.has(variable));
+            let read = names.length - missing.length;
+            report('levels', read, names.length);
+            if (missing.length) {
+                const reader = await step;
+                await pool(missing, SECTION_VARIABLE_CONCURRENCY, async (variable) => {
+                    const child = await this.children.find(reader, req.model, variable);
+                    if (child) {
+                        // A direction cannot be blended: halfway between 350 and 10 degrees is not 180.
+                        try { sampled.set(variable, await sampleAlong(child, req.i, req.j, signal, variable.startsWith('wind_direction'))); } finally { child.dispose(); }
+                    }
+                    report('levels', ++read, names.length);
+                });
+            }
+            report('terrain', 0, 1);
+            // The levels are worth drawing without their ground. The failure is not kept, so the next section reads it again.
+            const terrain = await terrainRead.catch(() => null);
+            const values = Object.fromEntries(names.flatMap((variable) => (sampled.has(variable) ? [[variable, sampled.get(variable)!]] : [])));
+            return { families: chosen, values, terrain };
+        } finally {
+            void step.then((reader) => reader.dispose(), () => {});
+        }
+    }
+
+    /** What has been sampled along a line from one step file, by variable; the least recently used line goes first. */
+    private sampledLine(key: string): Map<string, Float32Array> {
+        const kept = this.sections.get(key);
+        if (kept) { this.sections.touch(key); return kept; }
+        const fresh = new Map<string, Float32Array>();
+        this.sections.set(key, fresh);
+        for (const old of this.sections.keys()) {
+            if (this.sections.size <= SECTION_LINES_KEPT) break;
+            this.sections.delete(old);
+        }
+        return fresh;
+    }
+
+    /**
+     * Terrain height along a section's line, or null for a copy without a terrain file (AIGFS), whose section draws
+     * without its ground. It never changes, so the last line's is kept while the hour and field do.
+     */
+    private async readTerrain(url: string, line: string, req: PointSectionRequest, stats: RangeReadStats, signal: AbortSignal): Promise<Float32Array | null> {
+        const key = `${url}|${line}`;
+        if (this.terrain?.key === key) return this.terrain.values;
+        let reader: OmFileReader;
+        try {
+            reader = await OmFileReader.create(mergingBackend(this.source.backend(url, 'static', stats, signal, SPATIAL_TAIL_BYTES), SECTION_MERGE_GAP_BYTES, SECTION_MERGE_MAX_BYTES));
+        } catch (error) {
+            if (!isAbsent(error)) throw error;
+            this.terrain = { key, values: null };
+            return null;
+        }
+        try {
+            const values = await sampleAlong(reader, req.i, req.j, signal, false, SOUNDING_TERRAIN_NODATA_M);
+            this.terrain = { key, values };
+            return values;
         } finally {
             reader.dispose();
         }

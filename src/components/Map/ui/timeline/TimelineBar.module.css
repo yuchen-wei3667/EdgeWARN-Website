@@ -762,7 +762,8 @@
 .card {
     position: absolute;
     left: var(--tl-pad);
-    bottom: calc(100% + var(--tl-float-offset));
+    /* --tl-legend-lift: set by a page that docks a strip between the map and the bar (the models cross section), so the card stays on the map */
+    bottom: calc(100% + var(--tl-float-offset) + var(--tl-legend-lift, 0px));
     width: min(var(--tl-card-width), calc(100% - 2 * var(--tl-pad)));
     padding: var(--tl-card-pad-y) var(--tl-card-pad-x);
     border: var(--tl-hairline) solid var(--tl-line-strong);

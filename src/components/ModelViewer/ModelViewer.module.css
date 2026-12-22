@@ -207,6 +207,34 @@
     --mv-raob-dot-chosen: 0.5625rem;
     --mv-raob-halo: 0.125rem;
     --mv-raob-pane-width: 50%;
+    /* cross section: a strip docked between the map and the step bar; the map shrinks to make room, so nothing is covered */
+    --mv-section-height: clamp(16rem, 38vh, 30rem);
+    --mv-section-grip-height: 0.75rem;
+    --mv-section-grip-width: 2.5rem;
+    --mv-section-grip-bar: 0.25rem;
+    /* the field menu: the button fits the longest name, so it keeps its width; touch gets the full target */
+    --mv-section-select-height: 2rem;
+    --mv-section-select-width: 12.5rem;
+    --mv-section-chevron: 0.875rem;
+    --mv-section-menu-height: 30rem;
+    /* the height free above the button, written by the menu */
+    --mv-section-menu-room: 100vh;
+    /* small headings are spaced out a little to stay legible */
+    --mv-section-group-tracking: 0.02em;
+    --mv-section-touch: 2.75rem;
+    --mv-section-time: 320ms;
+    --mv-section-loading-opacity: 0.55;
+    /* pulls the readout back by its own size, to the left of or above the crosshair */
+    --mv-section-tip-back: -100%;
+    --mv-section-cross: #f8fafc;
+    --mv-section-cross-halo: rgba(6, 12, 26, 0.6);
+    /* the plot's frame and the crosshair in it, written by the panel in CSS pixels of the canvas */
+    --mv-plot-left: 0;
+    --mv-plot-top: 0;
+    --mv-plot-width: 100%;
+    --mv-plot-height: 100%;
+    --mv-cross-x: 0;
+    --mv-cross-y: 0;
 
     display: contents;
 }
@@ -1005,3 +1033,75 @@
 .layerDraw:focus-visible,
 .layerRemove:focus-visible,
 .layerRow input:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: var(--mv-focus-width); }
+
+/* Cross section: the sheet, its header (field picker, status, close), the plot and the hover readout. */
+.section { position: relative; flex: none; height: var(--mv-section-size, var(--mv-section-height)); display: flex; flex-direction: column; border-top: var(--mv-hairline) solid var(--mv-line); background: var(--mv-surface); color: var(--mv-text); animation: section-open var(--mv-section-time) var(--mv-sheet-ease); }
+@keyframes section-open { from { height: 0; } }
+.sectionGrip { flex: none; display: flex; align-items: center; justify-content: center; height: var(--mv-section-grip-height); cursor: row-resize; touch-action: none; }
+.sectionGrip::before { content: ''; width: var(--mv-section-grip-width); height: var(--mv-section-grip-bar); border-radius: var(--mv-section-grip-bar); background: var(--mv-line); transition: background var(--mv-fast); }
+.sectionGrip:hover::before, .sectionGrip[data-dragging='true']::before { background: var(--mv-muted); }
+.sectionGrip:focus-visible { outline: none; }
+.sectionGrip:focus-visible::before { background: var(--mv-accent); }
+.sectionHead { display: flex; align-items: center; gap: var(--mv-space-3); padding: var(--mv-space-1) var(--mv-space-1) 0 var(--mv-space-3); }
+/* In a narrow strip the notes give way first, then the title; the field menu and the buttons always fit. */
+.sectionTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: var(--mv-text-sm); font-weight: var(--mv-weight-strong); white-space: nowrap; }
+.sectionEnds { margin-left: var(--mv-space-1); font-weight: var(--mv-weight-medium); color: var(--mv-faint); }
+.sectionPicker { position: relative; display: flex; flex: none; }
+.sectionSelect { display: flex; align-items: center; justify-content: space-between; gap: var(--mv-space-2); width: var(--mv-section-select-width); min-height: var(--mv-section-select-height); padding: 0 var(--mv-space-2) 0 var(--mv-space-3); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-surface-2); color: var(--mv-text); font: inherit; font-size: var(--mv-text-sm); font-weight: var(--mv-weight-medium); text-align: left; white-space: nowrap; cursor: pointer; transition: border-color var(--mv-fast); }
+.sectionSelect svg { flex: none; width: var(--mv-section-chevron); height: var(--mv-section-chevron); color: var(--mv-muted); }
+.sectionSelect:active, .sectionSelect[aria-expanded='true'] { border-color: var(--mv-accent); }
+.sectionSelect:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: var(--mv-focus-width); }
+/* The menu grows out of its button, up over the map. Headings are small, quiet and flush left; the fields under them are larger, brighter and indented. */
+.sectionMenu { position: absolute; bottom: 100%; left: 0; z-index: var(--mv-z-menu); box-sizing: border-box; width: 100%; max-height: min(var(--mv-section-menu-height), calc(var(--mv-section-menu-room) - var(--mv-space-3))); margin-bottom: var(--mv-space-1); padding: var(--mv-space-1); overflow-y: auto; overscroll-behavior: contain; border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-lg); background: var(--mv-surface-2); box-shadow: var(--mv-shadow); transform-origin: bottom left; animation: raobIn var(--mv-raob-pop-time) var(--mv-raob-ease); }
+.sectionGroup + .sectionGroup { margin-top: var(--mv-space-1); padding-top: var(--mv-space-1); border-top: var(--mv-hairline) solid var(--mv-line); }
+.sectionGroupName { padding: var(--mv-space-2) var(--mv-space-2) var(--mv-space-1); color: var(--mv-muted); font-size: var(--mv-text-xs); font-weight: var(--mv-weight-strong); letter-spacing: var(--mv-section-group-tracking); }
+.sectionOption { display: flex; align-items: center; gap: var(--mv-space-2); width: 100%; min-height: var(--mv-section-select-height); padding: 0 var(--mv-space-2); border: 0; border-radius: var(--mv-radius-md); background: transparent; color: var(--mv-text); font: inherit; font-size: var(--mv-text-sm); font-weight: var(--mv-weight-medium); text-align: left; white-space: nowrap; cursor: pointer; }
+/* The tick's place is kept on every row: it is what indents the fields under their heading. */
+.sectionOption svg { flex: none; width: var(--mv-section-chevron); height: var(--mv-section-chevron); visibility: hidden; }
+.sectionOption[aria-selected='true'] { color: var(--mv-accent); }
+.sectionOption[aria-selected='true'] svg { visibility: visible; }
+.sectionOption:active { background: var(--mv-accent-soft); }
+.sectionOption:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: calc(var(--mv-focus-width) * -1); }
+@media (hover: hover) and (pointer: fine) {
+    .sectionSelect:hover { border-color: var(--mv-accent); }
+    .sectionOption:hover { background: var(--mv-accent-soft); }
+    .sectionZoom button:hover:not([aria-disabled='true']) { color: var(--mv-text); }
+}
+@media (pointer: coarse) {
+    .sectionSelect, .sectionOption { min-height: var(--mv-section-touch); }
+    .sectionZoom button { width: var(--mv-section-touch); height: var(--mv-section-touch); }
+}
+.sectionHint { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: var(--mv-text-xs); color: var(--mv-muted); white-space: nowrap; }
+.sectionZoom, .sectionHead > .close { flex: none; }
+.sectionZoom { display: flex; }
+.sectionZoom button { transition: color var(--mv-fast), background var(--mv-fast), transform var(--mv-fast); }
+.sectionZoom button:active:not([aria-disabled='true']) { background: var(--mv-surface-2); color: var(--mv-text); transform: scale(var(--mv-loc-press)); }
+.sectionZoom button[aria-disabled='true'] { opacity: var(--mv-disabled-opacity); cursor: default; }
+.sectionStatus { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: var(--mv-text-xs); font-variant-numeric: tabular-nums; color: var(--mv-faint); }
+.sectionStatus[data-kind='loading'] { color: var(--mv-warn); }
+.sectionPlot { position: relative; flex: 1; min-height: 0; transition: opacity var(--mv-fast); }
+.sectionPlot:focus-visible { outline: var(--mv-focus-width) solid var(--mv-accent); outline-offset: calc(var(--mv-focus-width) * -1); }
+.sectionPlot[data-loading='true'] { opacity: var(--mv-section-loading-opacity); }
+.sectionFailure { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: var(--mv-space-4); color: var(--mv-bad); font-size: var(--mv-text-sm); line-height: var(--mv-leading); text-align: center; pointer-events: none; }
+.sectionCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default; touch-action: none; }
+.sectionCanvas[data-zone='plot'] { cursor: crosshair; }
+.sectionCanvas[data-zone='pressure'] { cursor: ns-resize; }
+.sectionCanvas[data-zone='distance'] { cursor: ew-resize; }
+.sectionCanvas[data-dragging='true'] { cursor: grabbing; }
+/* The crosshair fills the plot area; its two lines and the readout follow the pointer, the readout on the side with room. */
+.sectionCross { position: absolute; left: var(--mv-plot-left); top: var(--mv-plot-top); width: var(--mv-plot-width); height: var(--mv-plot-height); pointer-events: none; }
+.sectionCross::before, .sectionCross::after { content: ''; position: absolute; background: var(--mv-section-cross); box-shadow: 0 0 0 var(--mv-hairline) var(--mv-section-cross-halo); }
+.sectionCross::before { left: var(--mv-cross-x); top: 0; width: var(--mv-hairline); height: 100%; }
+.sectionCross::after { left: 0; top: var(--mv-cross-y); width: 100%; height: var(--mv-hairline); }
+.sectionReadout { position: absolute; z-index: 1; left: var(--mv-cross-x); top: var(--mv-cross-y); margin: 0; padding: var(--mv-space-1) var(--mv-space-2); border: var(--mv-hairline) solid var(--mv-line); border-radius: var(--mv-radius-md); background: var(--mv-glass); color: var(--mv-muted); font-size: var(--mv-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; transform: translate(var(--mv-space-3), calc(var(--mv-section-tip-back) - var(--mv-space-3))); }
+.sectionReadout[data-side='left'] { transform: translate(calc(var(--mv-section-tip-back) - var(--mv-space-3)), calc(var(--mv-section-tip-back) - var(--mv-space-3))); }
+.sectionReadout[data-edge='below'] { transform: translate(var(--mv-space-3), var(--mv-space-3)); }
+.sectionReadout[data-edge='below'][data-side='left'] { transform: translate(calc(var(--mv-section-tip-back) - var(--mv-space-3)), var(--mv-space-3)); }
+.sectionReadout strong { margin-right: var(--mv-space-1); font-size: var(--mv-text-sm); font-weight: var(--mv-weight-strong); color: var(--mv-text); }
+@media (prefers-reduced-motion: reduce) {
+    .section, .sectionMenu { animation: none; }
+    .sectionPlot, .sectionSelect, .sectionZoom button, .sectionGrip::before { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .sectionReadout { background: var(--mv-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
