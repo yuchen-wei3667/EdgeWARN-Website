@@ -43,7 +43,6 @@ export function useReliefCamera(maps: readonly MapLibreMap[], on: boolean): void
         if (shownFor.current.get(lead) === on) return;
         const first = !shownFor.current.has(lead);
         shownFor.current.set(lead, on);
-        if (first && !on) return;
         const bearing = lead.getBearing();
         const target = on
             ? { pitch: RELIEF_CAMERA.pitch, bearing: Math.abs(bearing) > 0.5 ? bearing : RELIEF_CAMERA.bearing }
