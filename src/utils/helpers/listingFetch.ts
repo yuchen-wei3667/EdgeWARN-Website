@@ -5,6 +5,7 @@ const LIVE_LISTING_MS = 10_000;
 /** A listing whose newest file is older than this is a past hour: it gains no more. */
 const SETTLED_AGE_MS = 2 * 3_600_000;
 const MAX_LISTINGS = 400;
+const LISTING_TIMEOUT_MS = 15_000;
 
 interface Listing { status: number; xml: string }
 
@@ -19,7 +20,8 @@ function reuseMs(xml: string, now: number): number | undefined {
 }
 
 async function load(url: string): Promise<Listing> {
-    const response = await fetch(url);
+    // Callers share this request, so a stalled one must end by itself for the next caller to send a new one.
+    const response = await fetch(url, { signal: AbortSignal.timeout(LISTING_TIMEOUT_MS) });
     return { status: response.status, xml: await response.text() };
 }
 

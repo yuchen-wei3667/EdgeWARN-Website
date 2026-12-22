@@ -50,6 +50,22 @@ test('errors pass through and are not kept', async () => {
     });
 });
 
+test('a listing that stalls times out, and the next caller sends a new request', async (t) => {
+    const stall = new AbortController();
+    t.mock.method(AbortSignal, 'timeout', () => stall.signal);
+    const original = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (_url, init) => (++calls > 1 ? Promise.resolve(new Response(page(0)))
+        : new Promise((_, reject) => { init.signal.addEventListener('abort', () => reject(init.signal.reason)); }));
+    try {
+        const stuck = listingFetch('https://b/?stall');
+        stall.abort(new DOMException('timed out', 'TimeoutError'));
+        await assert.rejects(stuck, { name: 'TimeoutError' });
+        assert.equal((await listingFetch('https://b/?stall')).status, 200);
+        assert.equal(calls, 2);
+    } finally { globalThis.fetch = original; }
+});
+
 test('one caller aborting leaves the listing to the others', async () => {
     let answer;
     await withFetch(() => new Promise((r) => { answer = () => r(new Response(page(0))); }), async (calls) => {
