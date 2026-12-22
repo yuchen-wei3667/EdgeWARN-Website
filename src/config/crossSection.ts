@@ -24,7 +24,7 @@ export const CROSS_SECTION_PLOT = {
     pressureLabelGap: 17,
     distanceLabelGap: 88,
     /** Pressure labels in the order they claim room: the standard levels first, then finer ones as the plot allows. */
-    pressureTicks: [[850, 700, 500, 300, 200, 100], [1000, 925, 400, 250, 150], [50, 70], [600, 800, 900, 950, 750, 650, 550, 450, 350]],
+    pressureTicks: [[850, 700, 500, 300, 200], [1000, 925, 400, 250], [600, 800, 900, 950, 750, 650, 550, 450, 350]],
     /** The A and B ends of the line, as the map marks them. */
     end: { radius: 9, fill: '#22d3ee', ink: '#04101c', font: '600 11px Sora, system-ui, sans-serif', clearance: 40 },
     /** The ground under the surface pressure: hatched, so it does not read as missing data. */

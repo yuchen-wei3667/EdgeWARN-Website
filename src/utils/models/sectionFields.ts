@@ -45,7 +45,7 @@ export interface SectionScale {
     decimals: number;
     /** The few values worth a labelled line, ascending; none for a field so patchy that lines would hide it. */
     lines: readonly number[];
-    /** The colour bar's marks, ascending; the lines are among them. */
+    /** The colour bar's marks, ascending; the lines within its colours are among them. */
     ticks: readonly number[];
     /** The marks sit at even steps of the colours, whatever their values, instead of the colours running evenly with the value. */
     isStepped?: boolean;
@@ -82,11 +82,12 @@ const mirrored = (values: readonly number[]): number[] => [...values.map((value)
 
 const KELVIN_TO_CELSIUS = -273.15;
 
+/** The colours stop at -30 °C; the coldest line is past them, to give the one-coloured air above some shape. */
 const temperatureScale = ({ tempUnit }: SectionUnits): SectionScale => ({
     unit: tempLabel({ tempUnit }), decimals: 0, toDisplay: (celsius) => convertCelsius(celsius, { tempUnit }), isSmoothed: true,
     ...(tempUnit === 'C'
-        ? { ticks: every(10, -90, 50), lines: [-40, -20, 0, 20], strong: 0 }
-        : { ticks: [...every(20, -120, 20), 32, ...every(20, 40, 120)], lines: [-40, 0, 32, 60], strong: 32 }),
+        ? { ticks: every(10, -30, 40), lines: [-40, -20, 0, 20], strong: 0 }
+        : { ticks: [-20, 0, 20, 32, ...every(20, 40, 100)], lines: [-40, 0, 32, 60], strong: 32 }),
 });
 
 /** Dry air has no dewpoint; the driest air a copy stores as 0% is taken as this humid, which moves its θe by well under 1 K. */
@@ -125,12 +126,13 @@ const windPartScale = (units: SectionUnits): SectionScale => ({ ...inWindUnit(un
 
 /**
  * In menu order, group by group. The map changes its temperature and wind scales with the level; a section shows every
- * level at once, so it takes the temperature scale that spans them all and the mid-level wind scale.
+ * level at once, so it takes the low-level temperature scale, with its sharp change at freezing, and the mid-level wind
+ * scale.
  */
 export const SECTION_FIELDS: readonly SectionField[] = [
-    { id: 'temperature', group: 'Temperature', label: 'Temperature', inputs: ['temperature'], value: ({ t }) => t, scale: temperatureScale, colormap: { name: 'RAP_Temperature', offset: KELVIN_TO_CELSIUS } },
+    { id: 'temperature', group: 'Temperature', label: 'Temperature', inputs: ['temperature'], value: ({ t }) => t, scale: temperatureScale, colormap: { name: 'RAP_Temperature_LL', offset: KELVIN_TO_CELSIUS } },
     { id: 'theta_e', group: 'Temperature', label: 'Theta-E', inputs: ['temperature', 'humidity'], value: (air) => equivalentPotentialTemperature(air.p, air.t, dewpointOf(air)), scale: potentialScale, colormap: POTENTIAL_COLORMAP },
-    { id: 'theta', group: 'Temperature', label: 'Theta', inputs: ['temperature'], value: ({ p, t }) => thetaK(p, t), scale: potentialScale, colormap: POTENTIAL_COLORMAP },
+    { id: 'theta', group: 'Temperature', label: 'Potential temperature', inputs: ['temperature'], value: ({ p, t }) => thetaK(p, t), scale: potentialScale, colormap: POTENTIAL_COLORMAP },
     {
         id: 'relative_humidity', group: 'Moisture', label: 'Humidity', inputs: ['humidity'], value: ({ rh }) => rh, colormap: { name: 'RAP_RelativeHumidity' },
         scale: () => ({ unit: '%', decimals: 0, toDisplay: (v) => v, ticks: every(10, 0, 100), lines: [70, 90], isSmoothed: true }),

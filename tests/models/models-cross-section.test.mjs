@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OPEN_METEO_BUCKET } from '@edgewarn/web-utils/models';
+import { getModelField, OPEN_METEO_BUCKET } from '@edgewarn/web-utils/models';
 import {
-    SECTION_MAX_SAMPLES, sectionGrid, sectionRequest, sectionRunUrl, sectionSamples, sectionTarget, standardHeight, standardPressure,
+    SECTION_MAX_SAMPLES, SECTION_TOP_HPA, sectionGrid, sectionRequest, sectionRunUrl, sectionSamples, sectionTarget, standardHeight, standardPressure,
 } from '../../src/utils/models/crossSection.ts';
 import { extractColormaps, findColormapByKey, mapValueToRgba } from '@edgewarn/web-utils/colormap';
 import colormapBundle from '../../public/colormaps.json' with { type: 'json' };
@@ -11,6 +11,7 @@ import {
     barLabels, distanceTicks, drawSection, formatDisplay, formatReading, plotArea, prepareSection, pressureOfY, pressureTicks, rowOfPressure, sampleOfX, smoothAlong, valueAt, yOfPressure,
 } from '../../src/components/ModelViewer/crossSection/sectionDraw.ts';
 import { FULL_WINDOW, isClosest, isFull, MAX_ZOOM, panBy, viewOf, wheelFactor, zoneAt, zoomAbout } from '../../src/components/ModelViewer/crossSection/sectionZoom.ts';
+import { typeAhead } from '../../src/components/ModelViewer/crossSection/typeAhead.ts';
 import { sampleAlong } from '../../src/utils/models/om/pointRunner.ts';
 
 /**
@@ -24,9 +25,11 @@ const KANSAS_CITY = { lat: 39.10, lng: -94.58 };
 test('sectionTarget reads a model from its Open-Meteo profile copy and leaves models without one out', () => {
     const hrrr = sectionTarget('hrrr');
     assert.equal(hrrr.slug, 'ncep_hrrr_conus');
-    assert.equal(hrrr.levels.length, 37);
+    // Every 25 hPa from the ground to the section's top; the copy goes on to 100 hPa.
+    assert.equal(hrrr.levels.length, 33);
     assert.equal(hrrr.levels[0], 1000);
-    assert.equal(hrrr.levels.at(-1), 100);
+    assert.equal(hrrr.levels.at(-1), SECTION_TOP_HPA);
+    assert.equal(sectionTarget('gfs').levels.at(-1), SECTION_TOP_HPA);
     assert.equal(hrrr.roundMinutes, null);
     assert.equal(sectionTarget('gfs').slug, 'ncep_gfs025');
     assert.equal(sectionTarget('nam'), null);
@@ -100,8 +103,9 @@ test('every field has a bundled colormap and lines only a few round values in th
             const scale = field.scale(units), { ticks, lines } = scale;
             assert.ok(findColormapByKey(COLORMAPS, field.colormap.name)?.interpolate, `${field.id} blends a colormap of the catalog`);
             assert.ok(ticks.every((tick, k) => k === 0 || tick > ticks[k - 1]), `${field.id} marks ascend`);
-            assert.ok(lines.length <= 4 && lines.every((line) => ticks.includes(line)), `${field.id} lines are a few of its marks`);
             const { positionOf } = sectionColors(field, scale, COLORMAPS);
+            const isOnBar = (line) => positionOf(line) >= 0 && positionOf(line) <= 1;
+            assert.ok(lines.length <= 4 && lines.every((line) => ticks.includes(line) || !isOnBar(line)), `${field.id} lines are few, and marked where the bar reaches`);
             for (const tick of ticks) assert.ok(positionOf(tick) >= -1e-9 && positionOf(tick) <= 1 + 1e-9, `${field.id} mark ${tick} in ${scale.unit} is on the colour bar`);
         }
     }
@@ -171,7 +175,9 @@ test('a field\'s ramp has the map\'s colour for every value, whatever the unit, 
         const at = Math.round(positionOf(scale.toDisplay(own)) * (ramp.length / 4 - 1)) * 4;
         mapValueToRgba(stored, map, map.range).forEach((channel, c) => assert.ok(Math.abs(ramp[at + c] - channel) <= 2, `${id} at ${own}: ${ramp.slice(at, at + 4)}`));
     };
-    for (const celsius of [-70, -40, -7, 0, 12, 31]) near('temperature', celsius, celsius + 273.15);
+    // The map's own low-level temperature fields, not whatever colormap the section names.
+    for (const level of [925, 850, 700]) assert.equal(sectionField('temperature').colormap.name, getModelField(`HRRR_TMP_${level}MB`).colormap.name);
+    for (const celsius of [-28, -7, -1, 1, 12, 31]) near('temperature', celsius, celsius + 273.15);
     for (const ms of [5, 20, 30, 50, 70]) near('wind_speed', ms, ms);
     for (const kelvin of [285, 312, 335, 360]) near('theta_e', kelvin, kelvin);
     const field = sectionField('relative_humidity'), { ramp, positionOf } = sectionColors(field, field.scale(units), []);
@@ -254,9 +260,9 @@ test('plot geometry maps pressure on a log scale and samples by distance, over t
 
 test('axis labels are standard levels and round distances that never collide, finer over a smaller view', () => {
     const area = plotArea(970, 280);
-    const full = { km0: 0, km1: 924, p0: 1000, p1: 100 };
+    const full = { km0: 0, km1: 924, p0: 1000, p1: SECTION_TOP_HPA };
     const levels = pressureTicks(full, area);
-    for (const p of [850, 700, 500, 300, 200, 100]) assert.ok(levels.some((tick) => tick.p === p), `${p} hPa is labelled`);
+    for (const p of [850, 700, 500, 300, 200]) assert.ok(levels.some((tick) => tick.p === p), `${p} hPa is labelled`);
     for (let i = 1; i < levels.length; i++) assert.ok(levels[i - 1].y - levels[i].y >= 17);
     const near = pressureTicks({ ...full, p1: 750 }, area).map((tick) => tick.p);
     assert.ok(near.includes(950) && near.includes(900) && near.includes(800), near.join());
@@ -304,14 +310,24 @@ test('a wheel notch, a line-stepping wheel and a trackpad pinch zoom at a sane r
     assert.deepEqual([[400, 100], [10, 100], [400, 270], [10, 270], [960, 100]].map(([x, y]) => zoneAt(x, y, area)), ['plot', 'pressure', 'distance', null, null]);
 });
 
+test('typing in the field menu finds a field by its first letters, and a repeated letter steps through its matches', () => {
+    const labels = ['Temperature', 'Theta-E', 'Potential temperature', 'Wind', 'Wind along the line', 'Wind across the line'];
+    assert.equal(typeAhead(labels, 't', -1), 0);
+    assert.equal(typeAhead(labels, 't', 0), 1);
+    assert.equal(typeAhead(labels, 'tt', 1), 0, 'round to the start');
+    assert.equal(typeAhead(labels, 'th', 0), 1);
+    assert.equal(typeAhead(labels, 'WIND AC', 3), 5);
+    assert.equal(typeAhead(labels, 'x', 2), 2);
+});
+
 test('the colour bar labels freezing and the lines before other marks', () => {
     const labelsOf = (id, height) => {
         const field = sectionField(id), scale = field.scale({ tempUnit: 'F', windSpeedUnit: 'mph' });
         return barLabels(scale, sectionColors(field, scale, COLORMAPS).positionOf, height);
     };
     const labels = labelsOf('temperature', 235);
-    for (const line of [-40, 0, 32, 60]) assert.ok(labels.includes(line), `${line} is labelled`);
-    assert.ok(!labels.includes(40) && !labels.includes(20), 'too close to 32');
+    for (const line of [0, 32, 60]) assert.ok(labels.includes(line), `${line} is labelled`);
+    assert.ok(!labels.includes(40), 'too close to 32');
     const vertical = labelsOf('vertical_velocity', 260);
     assert.deepEqual(vertical, vertical.map((mark) => -mark).reverse(), 'both signs alike');
 });

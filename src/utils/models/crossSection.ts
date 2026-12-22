@@ -11,7 +11,7 @@ import { SECTION_INPUTS, type SectionAir, type SectionField } from './sectionFie
  *
  * A section is read from Open-Meteo's copy (`data_spatial/`, every variable a 2-D array in 32 x 32 chunks), the same
  * copy the sounding reads, because only the chunks the line crosses need to come down: under 1 MB in 48 requests for
- * 37 levels of HRRR temperature over 900 km, where NOAA's GRIB2 path reads each level's whole message (21.6 MB), since
+ * all 37 levels of HRRR temperature over 900 km, where NOAA's GRIB2 path reads each level's whole message (21.6 MB), since
  * its packing cannot be decoded in part.
  */
 
@@ -20,6 +20,8 @@ export interface SectionLine { a: SectionPoint; b: SectionPoint }
 
 /** Samples along a line: about one per grid cell, at most this many. */
 export const SECTION_MAX_SAMPLES = 400;
+/** The top of a section, hPa: levels above it are neither read nor drawn. */
+export const SECTION_TOP_HPA = 200;
 
 interface SectionTarget {
     /** The dataset asked for. */
@@ -39,9 +41,11 @@ export function sectionTarget(model: string): SectionTarget | null {
     const borrow = requested.profiles?.borrowFrom;
     const dataset = borrow && isModelId(borrow.dataset) ? getDataset(borrow.dataset) : requested;
     const column = dataset.profiles?.column;
-    if (!column || column.kind !== 'open-meteo' || column.levels.length < 2) return null;
+    if (!column || column.kind !== 'open-meteo') return null;
+    const levels = column.levels.filter((p) => p >= SECTION_TOP_HPA).sort((x, y) => y - x);
+    if (levels.length < 2) return null;
     return {
-        label: requested.label, slug: column.model, levels: [...column.levels].sort((x, y) => y - x),
+        label: requested.label, slug: column.model, levels,
         projection: projectionFor(column.grid), roundMinutes: borrow ? borrow.roundMinutes : null,
     };
 }
