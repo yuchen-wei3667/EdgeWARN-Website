@@ -9,6 +9,7 @@ import { HomeFrame } from './HomeFrame';
 import { TodayHero, TodayRightNow, TodayStatus } from './TodayNow';
 import { TodayHours } from './TodayHours';
 import { TodayDetailsCard, TodayRadarCard } from './TodayDetails';
+import { TodayRivers } from './TodayRivers';
 import { TodayWarning } from './TodayWarning';
 import { StateCard } from './StateCard';
 import { pageState } from './pageState';
@@ -23,7 +24,7 @@ import styles from './home.module.css';
 export function HomeToday() {
   const {
     location, placeName, weather, forecastFailure, brief, briefLoading, timeZone,
-    radarUpdatedAt, handleRadarTimestamp,
+    radarUpdatedAt, handleRadarTimestamp, rivers,
   } = useDashboard();
   const phone = useMediaQuery(PHONE_QUERY);
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -50,6 +51,7 @@ export function HomeToday() {
           <TodayRightNow forecast={weather.forecast} />
           <TodayHours state={weather.forecast} phone={phone} />
         </> : state === 'loading' ? null : <StateCard kind={state === 'unsupported' ? 'unsupported' : 'error'} />}
+        {state !== 'loading' && <TodayRivers rivers={rivers.data} timeZone={zone} />}
       </HomeFrame>
     );
   }
@@ -60,6 +62,7 @@ export function HomeToday() {
       {(state === 'error' || state === 'unsupported') && <>
         <TodayStatus status={statusLine(weather.alerts, weather.outlook)} />
         <StateCard kind={state} />
+        <TodayRivers rivers={rivers.data} timeZone={zone} />
         {/* Radar does not depend on the forecast, so it stays useful while the forecast is down. */}
         {state === 'error' && (
           <div className={styles.lower}>
@@ -71,9 +74,10 @@ export function HomeToday() {
         <TodayStatus status={statusLine(weather.alerts, weather.outlook)} />
         <TodayHero forecast={weather.forecast} brief={brief} briefLoading={briefLoading} placeName={place} />
         <TodayHours state={weather.forecast} phone={phone} />
+        <TodayRivers rivers={rivers.data} timeZone={zone} />
         <div className={styles.lower}>
           <TodayRadarCard location={location} storms={weather.storms} precipRateInHr={weather.forecast.data?.current.precipRateInHr} onTimestampChange={handleRadarTimestamp} />
-          <TodayDetailsCard forecast={weather.forecast} outlook={weather.outlook} />
+          <TodayDetailsCard forecast={weather.forecast} outlook={weather.outlook} rivers={rivers} location={location} />
         </div>
       </>}
     </HomeFrame>

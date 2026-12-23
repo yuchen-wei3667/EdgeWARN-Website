@@ -188,6 +188,11 @@ export interface LayerStateManager extends ObsLayerState {
     showUsgsGauges: boolean;
     toggleUsgsGauges: () => void;
 
+    // --- NOAA NWPS ---
+    /** River flood stages and official forecasts. Past now, the gauges follow the timeline into the forecast. */
+    showRiverStages: boolean;
+    toggleRiverStages: () => void;
+
     // --- Snow/Ice Prob ---
     snowProbState: SnowProbState;
     iceProbState: IceProbState;

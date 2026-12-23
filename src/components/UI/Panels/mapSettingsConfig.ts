@@ -82,6 +82,7 @@ const LAYER_CONFIGS: LayerItemConfig[] = [
     { id: 'wpc_surface', label: 'WPC Surface Analysis', searchTerms: ['wpc', 'surface', 'analysis', 'fronts', 'pressure', 'isobars'] },
     { id: 'gibs_sst', label: 'Sea Surface Temperature', searchTerms: ['sst', 'sea surface', 'ocean', 'marine', 'water temperature', 'gulf stream', 'gibs', 'nasa', 'mursst'] },
     { id: 'usgs_gauges', label: 'USGS Stream Gauges', searchTerms: ['usgs', 'nwis', 'gauge', 'streamflow', 'discharge', 'river', 'cubic feet', 'stream'] },
+    { id: 'river_stages', label: 'River Flood Stages', searchTerms: ['river', 'flood', 'flooding', 'stage', 'crest', 'forecast', 'gauge', 'nwps', 'ahps', 'hydrograph', 'tide', 'noaa'] },
     { id: 'wssi_day1', label: 'WSSI Day 1', searchTerms: ['wssi', 'winter', 'storm', 'severity', 'index', 'day 1'] },
     { id: 'wssi_day2', label: 'WSSI Day 2', searchTerms: ['wssi', 'winter', 'storm', 'severity', 'index', 'day 2'] },
     { id: 'wssi_day3', label: 'WSSI Day 3', searchTerms: ['wssi', 'winter', 'storm', 'severity', 'index', 'day 3'] },

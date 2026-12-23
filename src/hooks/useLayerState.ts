@@ -264,6 +264,11 @@ export function useLayerState(): LayerStateManager {
 
     const toggleUsgsGauges = useCallback(() => setShowUsgsGauges(prev => { trackEvent('map_layer_toggle', { layer: 'usgs_gauges', visible: !prev }); return !prev; }), []);
 
+    // ── NOAA NWPS river stages and forecasts ─────────────
+    const [showRiverStages, setShowRiverStages] = useState(false);
+
+    const toggleRiverStages = useCallback(() => setShowRiverStages(prev => { trackEvent('map_layer_toggle', { layer: 'river_stages', visible: !prev }); return !prev; }), []);
+
     // ── Snow Probability ─────────────────────────────────
     const [snowProbState, setSnowProbState] = useState<SnowProbState>({
         day1: { '04': false, '08': false, '12': false },
@@ -337,6 +342,7 @@ export function useLayerState(): LayerStateManager {
             (showSpcStormReports ? 1 : 0) +
             (showLSR ? 1 : 0) +
             (showNWSAlerts ? 1 : 0) +
+            (showRiverStages ? 1 : 0) +
             obs.counts.alerts,
         observations:
             (showCoCoRaHS ? 1 : 0) +
@@ -366,7 +372,7 @@ export function useLayerState(): LayerStateManager {
         showTropicalCyclones,
         showStormCells, showStormProb,
         activeSpcDay, showMCD, showWpcMpd, showSpcStormReports, showWpcEroDay1, showWpcEroDay2, showWpcEroDay3, showWpcEroDay4, showWpcEroDay5,
-        showCoCoRaHS, showLSR, showNWSAlerts, showWpc, showGibsSst, showUsgsGauges,
+        showCoCoRaHS, showLSR, showNWSAlerts, showWpc, showGibsSst, showUsgsGauges, showRiverStages,
         showWssiDay1, showWssiDay2, showWssiDay3,
         showNOHRSCDepth, showNOHRSCSWE, snowProbDayCount, iceProbCount,
         activeGoesProductId, obs.counts,
@@ -408,6 +414,7 @@ export function useLayerState(): LayerStateManager {
         setShowNOHRSCSWE(false);
         setShowGibsSst(false);
         setShowUsgsGauges(false);
+        setShowRiverStages(false);
         setSnowProbState({
             day1: { '04': false, '08': false, '12': false },
             day2: { '04': false, '08': false, '12': false },
@@ -449,6 +456,8 @@ export function useLayerState(): LayerStateManager {
         showGibsSst, gibsOpacity, toggleGibsSst, setGibsOpacity,
         // USGS
         showUsgsGauges, toggleUsgsGauges,
+        // NWPS
+        showRiverStages, toggleRiverStages,
         // Snow/Ice
         snowProbState, iceProbState,
         toggleSnowProb, toggleSnowDay, toggleIceProb,
