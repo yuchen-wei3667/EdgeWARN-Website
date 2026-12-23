@@ -7,7 +7,8 @@ import type { ForecastBundle } from '@/components/Forecast/types';
 import type { DashboardLocation, NearbyStorm, OutlookHit, SourceState } from '../types';
 import { DashboardMapLink } from '../DashboardMapLink';
 import { DASHBOARD_LOCATION_PARAM, withLocationParam } from '../utils/locationParam';
-import { radarMapHref } from '../utils/homeLinks';
+import { radarMapHref, riverMapHref } from '../utils/homeLinks';
+import { riversValue, type NearbyRiver } from '../utils/nearbyRivers';
 import { temperatureOutlook } from '../utils/homeOutlooks';
 import { otherOutlookRows, radarSummary, severeOutlookValue } from './today';
 import { TodayRadarMap } from './TodayRadar';
@@ -41,8 +42,14 @@ export function TodayRadarCard({ location, storms, precipRateInHr, onTimestampCh
 
 const unit = (value: number | null | undefined, suffix: string) => (value != null ? `${value}${suffix}` : null);
 
-/** Readings, plus two rows that open the Hazards tab on the matching side of its switch. */
-export function TodayDetailsCard({ forecast, outlook }: { forecast: SourceState<ForecastBundle | null>; outlook: SourceState<OutlookHit[]> }) {
+/** Readings, plus rows that open the Hazards tab on the matching side of its switch and the river gauges on the map. */
+export function TodayDetailsCard({ forecast, outlook, rivers, location }: {
+  forecast: SourceState<ForecastBundle | null>;
+  outlook: SourceState<OutlookHit[]>;
+  rivers: SourceState<NearbyRiver[]>;
+  location: DashboardLocation;
+}) {
+  const riverLevels = riversValue(rivers);
   const param = useSearchParams().get(DASHBOARD_LOCATION_PARAM);
   const current = forecast.data?.current;
   const heatCold = temperatureOutlook(forecast.data);
@@ -73,6 +80,13 @@ export function TodayDetailsCard({ forecast, outlook }: { forecast: SourceState<
             <span>Severe outlook</span><span>{severeOutlookValue(outlook)}<ChevronRight aria-hidden="true" /></span>
           </Link>
         </li>
+        {riverLevels && (
+          <li>
+            <DashboardMapLink href={riverMapHref(location)} source="river-details" className={`${styles.linkRow} ${styles.press}`}>
+              <span>Rivers</span><span>{riverLevels}<ArrowUpRight aria-hidden="true" /><span className={styles.srOnly}> (leaves the dashboard)</span></span>
+            </DashboardMapLink>
+          </li>
+        )}
       </ul>
     </section>
   );

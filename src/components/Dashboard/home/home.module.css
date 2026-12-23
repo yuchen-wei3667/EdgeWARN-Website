@@ -183,6 +183,17 @@
   --hd-bar-span: 3.75rem;
   --hd-bar-box: 4.125rem;
 
+  /* rivers: the gauge tube, and the chart with its flood bands (official colours arrive as --hd-river) */
+  --hd-river-row: 4.5rem;
+  --hd-river-basis: 26rem;
+  --hd-river-plot: 11rem;
+  --hd-river-skel: 17rem;
+  --hd-river-tint: 18%;
+  --hd-river-ahead: 50%;
+  --hd-river-dash: 6 5;
+  --hd-tube-w: 0.875rem;
+  --hd-tube-h: 2.5rem;
+
   /* lists: the 10-day rows and the hourly rows */
   --hd-row-h: 3.25rem;
   --hd-row-card-h: 3.5rem;
@@ -2043,6 +2054,224 @@
 }
 
 .rightNow .facts.inline { margin: 0; padding-bottom: var(--hd-space-1); }
+
+/* ── Rivers near you: the gauges at or headed for flood stage, the picked one drawn beside them ── */
+
+.rivers { margin-top: var(--hd-space-12); }
+.home[data-layout='phone'] .rivers { margin-top: var(--hd-space-4); }
+
+.home .riverMapLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-1);
+  font-size: var(--hd-type-support);
+  font-weight: var(--hd-weight-label);
+}
+
+.riverMapLink svg,
+.riverSource svg { width: var(--hd-icon-xs); height: var(--hd-icon-xs); }
+
+.riverBody {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-5) var(--hd-space-8);
+  margin-top: var(--hd-space-4);
+}
+
+.riverList {
+  display: grid;
+  flex: 1 1 var(--hd-details-basis);
+  align-content: start;
+  gap: var(--hd-space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.riverRow {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-4);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--hd-river-row);
+  padding: var(--hd-space-2) var(--hd-space-3);
+  border: 0;
+  border-radius: var(--hd-radius-md);
+  background: transparent;
+  color: var(--hd-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.riverRow[aria-pressed='true'] { background: var(--hd-track-strong); }
+
+.riverRow > span:last-child { display: grid; min-width: 0; }
+.riverRow b { font-size: var(--hd-type-body); font-weight: var(--hd-weight-heading); }
+.riverRow span > span { color: var(--hd-muted); font-size: var(--hd-type-label); overflow-wrap: anywhere; }
+
+.riverTube {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--hd-tube-w);
+  height: var(--hd-tube-h);
+  overflow: hidden;
+  border: var(--hd-focus) solid var(--hd-ink);
+  border-radius: var(--hd-radius-pill);
+  background: var(--hd-ground);
+}
+
+.riverTube i {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(var(--hd-tube-level) * 100%);
+  background: var(--hd-river);
+}
+
+.riverTube i[data-peak] {
+  border-top: var(--hd-space-1) solid var(--hd-river);
+  background: color-mix(in srgb, var(--hd-river) var(--hd-river-ahead), transparent);
+}
+
+.riverTube::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--hd-tube-flood) * 100%);
+  left: 0;
+  border-top: var(--hd-focus) solid var(--hd-ink);
+}
+
+.riverPanel { flex: 2 1 var(--hd-river-basis); min-width: 0; }
+.riverPanel h3 { margin: 0; font-size: var(--hd-type-value); font-weight: var(--hd-weight-heading); }
+
+.riverOutlook {
+  max-width: var(--hd-measure-foot);
+  margin: var(--hd-space-1) 0 0;
+  font-size: var(--hd-type-body);
+  line-height: var(--hd-lead-body);
+}
+
+.riverNote,
+.riverSource {
+  max-width: var(--hd-measure-foot);
+  margin: var(--hd-space-3) 0 0;
+  color: var(--hd-muted);
+  font-size: var(--hd-type-support);
+  line-height: var(--hd-lead-body);
+}
+
+.riverNote b { color: var(--hd-ink); font-weight: var(--hd-weight-heading); }
+.riverSource { font-size: var(--hd-type-label); }
+.riverSource a { display: inline-flex; align-items: center; gap: var(--hd-space-1); }
+.riverSkeleton { height: var(--hd-river-skel); margin-top: var(--hd-space-3); }
+
+.riverChart { margin-top: var(--hd-space-3); }
+
+/* One line whether or not the chart is being read, so nothing below it moves. */
+.riverRead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--hd-space-2);
+  min-height: var(--hd-lead-chip);
+  margin: 0 0 var(--hd-space-2);
+  color: var(--hd-muted);
+  font-size: var(--hd-type-label);
+  line-height: var(--hd-lead-chip);
+  white-space: nowrap;
+}
+
+.riverRead b { color: var(--hd-ink); font-size: var(--hd-type-body); font-variant-numeric: tabular-nums; }
+.riverRead span { overflow: hidden; text-overflow: ellipsis; }
+
+.riverPlot {
+  position: relative;
+  height: var(--hd-river-plot);
+  overflow: hidden;
+  border-radius: var(--hd-radius-sm);
+  background: var(--hd-track);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.riverPlot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.riverPlot path {
+  fill: none;
+  stroke: var(--hd-sky);
+  stroke-width: var(--hd-line-width);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.riverPlot path[data-forecast] { stroke: var(--hd-ink); stroke-dasharray: var(--hd-river-dash); }
+
+.riverBand {
+  position: absolute;
+  top: calc(var(--hd-top) * 100%);
+  right: 0;
+  bottom: calc(var(--hd-bottom) * 100%);
+  left: 0;
+  border-bottom: var(--hd-hair) solid var(--hd-river);
+  background: color-mix(in srgb, var(--hd-river) var(--hd-river-tint), transparent);
+}
+
+/* over the next band up, which a thin band's label reaches into */
+.riverBand span {
+  z-index: 1;
+  position: absolute;
+  bottom: 0;
+  left: var(--hd-space-2);
+  color: var(--hd-ink);
+  font-size: var(--hd-type-min);
+  white-space: nowrap;
+}
+
+.riverNow,
+.riverCursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--hd-now) * 100%);
+  border-left: var(--hd-hair) dashed var(--hd-muted);
+  pointer-events: none;
+}
+
+.riverCursor { left: calc(var(--hd-x) * 100%); border-left: var(--hd-hair) solid var(--hd-ink); opacity: 0; }
+
+.riverDot {
+  position: absolute;
+  top: calc(var(--hd-y) * 100%);
+  left: calc(var(--hd-x) * 100%);
+  width: var(--hd-dot);
+  height: var(--hd-dot);
+  border-radius: var(--hd-round);
+  background: var(--hd-ink);
+  opacity: 0;
+  transform: translate(var(--hd-center-back), var(--hd-center-back));
+  pointer-events: none;
+}
+
+.riverPlot[data-read] .riverCursor,
+.riverPlot[data-read] .riverDot { opacity: 1; }
+
+.riverAxis {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  min-height: var(--hd-lead-temp);
+  margin-top: var(--hd-space-1);
+  color: var(--hd-muted);
+  font-size: var(--hd-type-min);
+}
+
+.riverAxis [data-now] { position: absolute; left: calc(var(--hd-now) * 100%); color: var(--hd-ink); transform: translateX(var(--hd-center-back)); }
+.riverAxis [data-end] { right: 0; left: auto; transform: none; }
 
 /* ── Consent strip: one line, solid, pinned above the tab bar ───────── */
 
