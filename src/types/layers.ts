@@ -1,4 +1,5 @@
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
+import type { GoesSatellite } from '@/config/goes';
 import type { EnsembleProduct, ModelId } from '@edgewarn/web-utils/models';
 import type { NexradProduct } from './nexrad';
 import type { ObsLayerState } from './obsLayers';
@@ -141,13 +142,15 @@ export interface LayerStateManager extends ObsLayerState {
     setShowNWSAlerts: (show: boolean) => void;
     toggleWpc: () => void;
 
-    // --- GOES Satellite (GOES-East, non-band only) ---
+    // --- GOES Satellite ---
     activeGoesProductId: string | null;
     goesOpacity: number;
-    /** Which files the band comes from: CONUS, Mesoscale 1 or Mesoscale 2. Kept when the band changes. */
+    /** Which satellite and which of its sectors the band comes from. Both are kept when the band changes. */
+    goesSatellite: GoesSatellite;
     goesSector: GoesSectorId;
     setActiveGoesProductId: (productId: string | null) => void;
     setGoesOpacity: (opacity: number) => void;
+    setGoesSatellite: (satellite: GoesSatellite) => void;
     setGoesSector: (sector: GoesSectorId) => void;
 
     // --- WPC ERO (mutually exclusive) ---

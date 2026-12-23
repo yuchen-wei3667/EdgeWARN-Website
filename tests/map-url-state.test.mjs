@@ -15,6 +15,8 @@ const snapshot = (overrides = {}) => ({
     mrms: MRMS,
     defaultMrms: MRMS,
     goes: null,
+    goesSatellite: 'east',
+    defaultGoesSatellite: 'east',
     goesSector: 'C',
     defaultGoesSector: 'C',
     model: null,
@@ -137,12 +139,21 @@ test('GOES sector is written only with a product and only when not the default',
     assert.equal(write({ goes: 'GOES_ABI_C13_BrightnessTemp', goesSector: 'F' }), 'goes=GOES_ABI_C13_BrightnessTemp&sector=F');
 });
 
+test('the GOES satellite is written only for GOES-West, and reads back', () => {
+    assert.equal(write({ goesSatellite: 'west' }), '', 'nothing without a product');
+    const link = write({ goes: 'GOES_ABI_C13_BrightnessTemp', goesSatellite: 'west', goesSector: 'F' });
+    assert.equal(link, 'goes=GOES_ABI_C13_BrightnessTemp&sat=west&sector=F');
+    assert.equal(parse(link).state.goesSatellite, 'west');
+    assert.equal(parse('goes=GOES_ABI_C13_BrightnessTemp').state.goesSatellite, null);
+});
+
 test('a heavy view stays short', () => {
     const text = write({
         view: { lat: 40.7128, lon: -74.006, zoom: 9.5 },
         on: new Set(OVERLAY_TOKENS),
         mrms: 'PrecipRate_00.00',
         goes: 'GOES_ABI_C13_BrightnessTemp',
+        goesSatellite: 'west',
         goesSector: 'M1',
         model: { dataset: 'hrrr', field: 'HRRR_REFC' },
         run: Date.UTC(2026, 9, 25, 12),

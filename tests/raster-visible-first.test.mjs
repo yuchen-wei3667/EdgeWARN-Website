@@ -41,7 +41,7 @@ function mrmsLayer(pipeline, options) {
 function goesLayer(pipeline, options) {
     const band = getGoesBand('GOES_ABI_C13_BrightnessTemp');
     setGoesFrames(goesFrameKey(band.id, 'C'), [{ timestamp: STAMP, band: { key: 'k', size: 4e6 }, mcmip: null }]);
-    return new GoesMapLibreLayer({ band, sector: 'C', timestamp: STAMP, colormap: null, pipeline, ...options });
+    return new GoesMapLibreLayer({ band, satellite: 'east', sector: 'C', timestamp: STAMP, colormap: null, pipeline, ...options });
 }
 
 for (const [name, make] of [['MRMS', mrmsLayer], ['GOES', goesLayer]]) {

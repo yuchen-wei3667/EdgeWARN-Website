@@ -5,7 +5,7 @@ import { subscribeStyleRecovery } from './styleRecovery';
 import { useCallback, useEffect, useRef } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { Colormap, LayerState } from '@/types';
-import { GOES_PRODUCTS, getGoesComposite, GOES_RGB_PRODUCTS, DEFAULT_GOES_SECTOR, getGoesBand, goesFrameKey, type GoesSectorId } from '@edgewarn/web-utils/goes';
+import { GOES_PRODUCTS, getGoesComposite, GOES_RGB_PRODUCTS, DEFAULT_GOES_SECTOR, getGoesBand, type GoesSectorId } from '@edgewarn/web-utils/goes';
 import { MrmsMapLibreLayer } from './MrmsMapLibreLayer';
 import { getMrmsPipeline, isMrmsPipelineSupported } from '../layers/mrms/mrmsPipelineSingleton';
 import { isMrmsProduct, pickMrmsFrame } from '../layers/mrms/mrmsSource';
@@ -15,9 +15,9 @@ import { GoesMapLibreLayer } from './GoesMapLibreLayer';
 import { GoesCompositeMapLibreLayer } from './GoesCompositeMapLibreLayer';
 import { getGoesPipeline, getGoesTileCache, isGoesPipelineSupported } from '../layers/goes/goesPipelineSingleton';
 import { isGoesS3Product, pickGoesFrame } from '../layers/goes/goesSource';
-import { goesSectorStore } from '../layers/goes/goesSectorStore';
-import type { LonLat } from '@edgewarn/web-utils/goes';
-import { getGoesBudgets } from '@/config/goes';
+import { goesSectorStore, type GoesFootprint } from '../layers/goes/goesSectorStore';
+import { goesViewKey } from '../layers/goes/goesView';
+import { DEFAULT_GOES_SATELLITE, getGoesBudgets, type GoesSatellite } from '@/config/goes';
 import { resolveProductColormap } from '../utils/colormapResolution';
 import { isStyleReady } from './geojsonUtils';
 import { getBeforeId, LAYER_SLOT } from './layerOrder';
@@ -39,7 +39,8 @@ interface Props {
     isPlaying?: boolean;
     /** Load every listed frame of each layer, at the playback level, before playback starts. */
     preload?: boolean;
-    /** GOES sector for bands decoded from S3. */
+    /** GOES satellite and sector for bands decoded from S3. */
+    goesSatellite?: GoesSatellite;
     goesSector?: GoesSectorId;
     onOverlayUpdate?: (readyProducts: string[]) => void;
     /** A frame's first tile reached the GPU. `frameKey` is the product's key in `productTimestamps`. */
@@ -60,7 +61,7 @@ export interface RawTileSample { value: number; pooled?: boolean }
 type RadarLayer = MrmsMapLibreLayer | GoesMapLibreLayer | GoesCompositeMapLibreLayer;
 
 /** Render GOES and MRMS exclusively from NOAA S3 data decoded in the browser. */
-export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, currentTimestamp, crisp, colormaps = [], isPlaying = false, preload = false, goesSector = DEFAULT_GOES_SECTOR, onOverlayUpdate, onFrameContent, onShownFrames, stepsBack = false, reportFootprint = true }: Props) {
+export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, currentTimestamp, crisp, colormaps = [], isPlaying = false, preload = false, goesSatellite = DEFAULT_GOES_SATELLITE, goesSector = DEFAULT_GOES_SECTOR, onOverlayUpdate, onFrameContent, onShownFrames, stepsBack = false, reportFootprint = true }: Props) {
     const onFrameContentRef = useRef(onFrameContent);
     useEffect(() => { onFrameContentRef.current = onFrameContent; }, [onFrameContent]);
     const onShownFramesRef = useRef(onShownFrames);
@@ -70,7 +71,7 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
         onShownFramesRef.current?.(Object.fromEntries(shownRef.current));
     }, []);
     const markShown = useCallback((frameKey: string, timestamp: string) => {
-        // A report from a layer that has since changed sector has no entry and is ignored.
+        // A report from a layer that has since changed satellite or sector has no entry and is ignored.
         if (!shownRef.current.has(frameKey) || shownRef.current.get(frameKey) === timestamp) return;
         shownRef.current.set(frameKey, timestamp);
         publishShown();
@@ -118,7 +119,7 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
                 if (!isMrmsProduct(product) && !isGoesS3Product(product)) continue;
                 const goesComposite = isGoesS3Product(product) ? getGoesComposite(product) : undefined;
                 const goesBand = isGoesS3Product(product) ? (getGoesBand(product) ?? goesComposite) : undefined;
-                const frames = (goesBand ? productTimestamps[goesFrameKey(product, goesSector)] : productTimestamps[product]) ?? [];
+                const frames = (goesBand ? productTimestamps[goesViewKey(product, goesSatellite, goesSector)] : productTimestamps[product]) ?? [];
                 const timestamp = isMrmsProduct(product)
                     ? pickMrmsFrame(currentTimestamp, frames)
                     : pickGoesFrame(currentTimestamp, frames);
@@ -126,8 +127,8 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
                 const s3Product = isMrmsProduct(product) ? getMrmsProduct(product) : undefined;
                 if (isMrmsProduct(product) && (!s3Product || !isMrmsPipelineSupported())) continue;
                 if (goesBand && !isGoesPipelineSupported()) continue;
-                // A sector switch counts as a new source, so the ready signal fires again.
-                const sourceId = goesBand ? `${goesSector}|${timestamp}` : timestamp;
+                // A satellite or sector switch counts as a new source, so the ready signal fires again.
+                const sourceId = goesBand ? `${goesViewKey(product, goesSatellite, goesSector)}|${timestamp}` : timestamp;
                 desired.add(product);
                 ordered.push(product);
                 let layer = layersRef.current.get(product);
@@ -144,12 +145,13 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
                     const reportFrame = (timestamp: string, frameKey: string = product) => onFrameContentRef.current?.(frameKey, timestamp);
                     const reportShown = (timestamp: string, frameKey: string = product) => markShown(frameKey, timestamp);
                     const onFootprint = reportFootprint
-                        ? (sector: GoesSectorId, ring: LonLat[]) => goesSectorStore.setFootprint({ sector, ring })
+                        ? (footprint: GoesFootprint) => goesSectorStore.setFootprint(footprint)
                         : undefined;
                     if (goesComposite) {
                         const budgets = getGoesBudgets(readDeviceEnv());
                         layer = new GoesCompositeMapLibreLayer({
                             composite: goesComposite,
+                            satellite: goesSatellite,
                             sector: goesSector,
                             timestamp,
                             pipeline: getGoesPipeline(),
@@ -166,6 +168,7 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
                     } else if (goesBand && 'band' in goesBand) {
                         layer = new GoesMapLibreLayer({
                             band: goesBand,
+                            satellite: goesSatellite,
                             sector: goesSector,
                             timestamp,
                             colormap: resolveProductColormap(product, colormaps),
@@ -218,7 +221,7 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
                 }
                 if (layer instanceof GoesMapLibreLayer || layer instanceof GoesCompositeMapLibreLayer) {
                     const at = frames.indexOf(timestamp);
-                    layer.setSector(goesSector, timestamp).setOpacity(state.opacity).setCrisp(crisp).setPlaying(isPlaying || preload)
+                    layer.setView(goesSatellite, goesSector, timestamp).setOpacity(state.opacity).setCrisp(crisp).setPlaying(isPlaying || preload)
                         .setColormap(resolveProductColormap(product, colormaps))
                         .setPrefetch(preload ? [...frames] : at >= 0 ? frames.slice(at + 1, at + 1 + PREFETCH_SPAN) : [])
                         .setPreload(preload);
@@ -257,7 +260,7 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
             // One entry per drawn layer, keyed like productTimestamps; a layer keeps its shown frame.
             const shown = new Map<string, string | null>();
             for (const product of layersRef.current.keys()) {
-                const key = isGoesS3Product(product) ? goesFrameKey(product, goesSector) : product;
+                const key = isGoesS3Product(product) ? goesViewKey(product, goesSatellite, goesSector) : product;
                 shown.set(key, shownRef.current.get(key) ?? null);
             }
             const changed = shown.size !== shownRef.current.size || [...shown].some(([key, value]) => shownRef.current.get(key) !== value);
@@ -300,7 +303,7 @@ export function useRadarMapLibreLayer({ map, activeLayers, productTimestamps, cu
             stopStyleRecovery();
             map.off('load', handleLoad);
         };
-    }, [activeLayers, colormaps, crisp, currentTimestamp, isPlaying, preload, goesSector, map, productTimestamps, publishReady, publishShown, markShown, stepsBack, reportFootprint]);
+    }, [activeLayers, colormaps, crisp, currentTimestamp, isPlaying, preload, goesSatellite, goesSector, map, productTimestamps, publishReady, publishShown, markShown, stepsBack, reportFootprint]);
 
     useEffect(() => () => {
         const map = mapRef.current;

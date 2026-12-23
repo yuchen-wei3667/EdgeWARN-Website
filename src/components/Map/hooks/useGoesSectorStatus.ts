@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { GOES_HEAD_BYTES } from '@/config/goes';
+import { GOES_HEAD_BYTES, type GoesSatellite } from '@/config/goes';
 import { getGoesBand, getGoesSector, type GoesSectorId, getGoesComposite, pyramidFromWire } from '@edgewarn/web-utils/goes';
 import { fetchGoesTimeline, goesUrl } from '@edgewarn/web-utils/goes/feed';
 import { gridFootprint, ringCentre } from '@edgewarn/web-utils/goes/feed';
-import { withScanMode } from '@/utils/goes/listing';
+import { liveListing, liveSatellite } from '@/utils/goes/listing';
 import { getGoesPipeline, isGoesPipelineSupported } from '../layers/goes/goesPipelineSingleton';
 import { regionName } from '../layers/goes/goesRegions';
 import { effectiveSector, sectorStatus } from '../layers/goes/goesSectorModel';
@@ -35,8 +35,9 @@ function afterFirstScan(then: () => void): () => void {
  * Keeps the mesoscale sectors' newest scan, paused state and region name current while a GOES band is
  * on, for the sector menu. If the selected sector pauses, falls back to CONUS.
  */
-export function useGoesSectorStatus({ bandId, sector, setSector, enabled }: {
+export function useGoesSectorStatus({ bandId, satellite, sector, setSector, enabled }: {
     bandId: string | null;
+    satellite: GoesSatellite;
     sector: GoesSectorId;
     setSector: (sector: GoesSectorId) => void;
     enabled: boolean;
@@ -53,19 +54,19 @@ export function useGoesSectorStatus({ bandId, sector, setSector, enabled }: {
         const poll = async () => {
             for (const id of MESO) {
                 try {
-                    const frames = await fetchGoesTimeline(getGoesSector(id), band, undefined, withScanMode());
+                    const frames = await fetchGoesTimeline(getGoesSector(id), band, undefined, liveListing(satellite));
                     const newest = frames.at(-1) ?? null;
                     let region = regionReadAt.get(id)?.region ?? null;
                     const last = regionReadAt.get(id);
                     if (newest && (!last || (last.key !== newest.band.key && Date.now() - last.at > REGION_REFRESH_MS))) {
                         const wire = await getGoesPipeline().meta({
-                            url: goesUrl(newest.band.key), size: newest.band.size, variable: 'CMI', headBytes: GOES_HEAD_BYTES.cmip,
+                            url: goesUrl(newest.band.key, liveSatellite(satellite).origin), size: newest.band.size, variable: 'CMI', headBytes: GOES_HEAD_BYTES.cmip,
                         }, { gridOnly: true });
                         const centre = ringCentre(gridFootprint(pyramidFromWire(wire)));
                         region = centre ? regionName(centre.lon, centre.lat) : null;
                         regionReadAt.set(id, { at: Date.now(), key: newest.band.key, region });
                     }
-                    if (!cancelled) goesSectorStore.setStatus(id, sectorStatus(newest?.timestamp ?? null, Date.now(), region));
+                    if (!cancelled) goesSectorStore.setStatus(satellite, id, sectorStatus(newest?.timestamp ?? null, Date.now(), region));
                 } catch {
                     // Listing failed: keep the last known status. The timeline refresh raises the banner.
                 }
@@ -82,11 +83,11 @@ export function useGoesSectorStatus({ bandId, sector, setSector, enabled }: {
             stopWaiting();
             clearInterval(timer);
         };
-    }, [bandId, enabled, moving]);
+    }, [bandId, enabled, moving, satellite]);
 
     useEffect(() => {
         if (!enabled) return;
-        const next = effectiveSector(sector, status);
+        const next = effectiveSector(sector, status[satellite]);
         if (next !== sector) setSector(next);
-    }, [enabled, sector, setSector, status]);
+    }, [enabled, satellite, sector, setSector, status]);
 }

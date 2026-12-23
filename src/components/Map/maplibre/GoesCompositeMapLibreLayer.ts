@@ -4,14 +4,17 @@ import { ExpiringMap, ExpiringSet } from '../../../utils/helpers/expiringMap.ts'
 import type { GoesTileCache } from '../../../utils/goes/tileCache.ts';
 
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
-import { channelOf, getGoesSector, goesFrameKey, bandLevelOffset, COMPOSITE_TOP_LEVEL, compositeBands, subsolarPoint, pyramidFromWire } from '@edgewarn/web-utils/goes';
+import { channelOf, getGoesSector, bandLevelOffset, COMPOSITE_TOP_LEVEL, compositeBands, subsolarPoint, pyramidFromWire } from '@edgewarn/web-utils/goes';
 import type { GoesBand, GoesSectorId, GoesComposite, LonLat, PyramidGrid } from '@edgewarn/web-utils/goes';
-import { GOES_TILE_SIZE } from '@/config/goes';
+import { GOES_TILE_SIZE, type GoesSatellite } from '@/config/goes';
 import type { GoesTileKey } from '@/utils/goes/protocol';
 import { gridFootprint, levelForView, planDraws, viewportTiles } from '@edgewarn/web-utils/goes/feed';
 import type { GoesDraw, LonLatBounds } from '@edgewarn/web-utils/goes/feed';
 import { goesLoadStore } from '../layers/goes/goesLoadStore';
+import type { GoesFootprint } from '../layers/goes/goesSectorStore';
+import { goesViewKey } from '../layers/goes/goesView';
 import { nominalGoesGrid } from '../layers/goes/goesNominalGrid';
+import { worldShifts } from '../layers/goes/goesWorldCopies';
 import { timestampToDate } from '@edgewarn/web-utils/goes/feed';
 import { GOES_PRIORITY } from '../layers/goes/GoesTilePipeline';
 import type { GoesPipelineTile, GoesSubscription, GoesTilePipeline } from '../layers/goes/GoesTilePipeline';
@@ -26,6 +29,7 @@ import { MapLayerEvents } from '../layers/tiles/layerEvents';
 
 interface GoesCompositeMapLibreLayerOptions {
     composite: GoesComposite;
+    satellite: GoesSatellite;
     sector: GoesSectorId;
     timestamp: string;
     pipeline: GoesTilePipeline;
@@ -42,7 +46,7 @@ interface GoesCompositeMapLibreLayerOptions {
     /** The layer now draws this frame. */
     onFrameShown?: (timestamp: string, frameKey: string) => void;
     onError?: (message: string, retryable: boolean) => void;
-    onFootprint?: (sector: GoesSectorId, ring: LonLat[]) => void;
+    onFootprint?: (footprint: GoesFootprint) => void;
     settleMs?: number;
 }
 
@@ -90,6 +94,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
     private readonly offsets: number[];
     private readonly pipeline: GoesTilePipeline;
     private readonly options: GoesCompositeMapLibreLayerOptions;
+    private satellite: GoesSatellite;
     private sector: GoesSectorId;
     private timestamp: string;
     /** The frame being drawn. It stays on screen until the target frame is fully drawable, then they swap. */
@@ -152,6 +157,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
         this.composite = options.composite;
         this.bands = compositeBands(options.composite);
         this.offsets = this.bands.map(bandLevelOffset);
+        this.satellite = options.satellite;
         this.sector = options.sector;
         this.timestamp = options.timestamp;
         this.shownTimestamp = options.timestamp;
@@ -163,12 +169,12 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
 
     /** Pipeline frames are namespaced by composite, so `dropFrames` never touches a band layer's tiles. */
     private get prefix(): string { return `${this.composite.id}/`; }
-    private get frameKey(): string { return goesFrameKey(this.composite.id, this.sector); }
+    private get frameKey(): string { return goesViewKey(this.composite.id, this.satellite, this.sector); }
     private frameOf(timestamp: string): string { return `${this.frameKey}|${timestamp}`; }
     private get frame(): string { return this.frameOf(this.timestamp); }
     private get shownFrame(): string { return this.frameOf(this.shownTimestamp); }
     private componentFrame(band: number, timestamp: string): string {
-        return `${this.prefix}${goesFrameKey(this.bands[band].id, this.sector)}|${timestamp}`;
+        return `${this.prefix}${goesViewKey(this.bands[band].id, this.satellite, this.sector)}|${timestamp}`;
     }
     private fusedId(frame: string, key: GoesTileKey): string { return `${frame}|${keyId(key)}`; }
 
@@ -247,6 +253,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
         gl.activeTexture(gl.TEXTURE0);
         const now = performance.now();
 
+        const shifts = this.map ? worldShifts(grid.lon0, this.viewBounds(this.map)) : [0];
         for (const draw of this.draws) {
             const record = this.fused.get(this.fusedId(this.shownFrame, draw.tile));
             if (!record) continue;
@@ -259,7 +266,10 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
             gl.bindTexture(gl.TEXTURE_2D, record.texture);
             gl.uniform3f(this.drawUniforms.u_map, draw.map.scale, draw.map.ox, draw.map.oy);
-            gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+            for (const shift of shifts) {
+                gl.uniform1f(this.drawUniforms.u_worldShift, shift);
+                gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+            }
         }
 
         gl.bindVertexArray(null);
@@ -281,14 +291,15 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
         return this;
     }
 
-    setSector(sector: GoesSectorId, timestamp: string): this {
-        if (sector === this.sector) return this.setSource(timestamp);
+    setView(satellite: GoesSatellite, sector: GoesSectorId, timestamp: string): this {
+        if (satellite === this.satellite && sector === this.sector) return this.setSource(timestamp);
         this.cancelRequests();
         this.pinFrame(this.timestamp, false);
         this.pinFrame(this.shownTimestamp, false);
         // The old sector's fused tiles are deleted by the next prerender's budget pass.
         for (const [id, entry] of this.staged) this.unstage(id, entry);
         this.pipeline.dropFrames(this.prefix);
+        this.satellite = satellite;
         this.sector = sector;
         this.timestamp = timestamp;
         // The old sector's tiles are going, so there is nothing to keep on screen.
@@ -476,7 +487,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
         // A preload uses the level playback draws.
         const level = this.preloading ? this.level : Math.min(COMPOSITE_TOP_LEVEL, this.level + 1);
         const tiles = viewportTiles(this.viewBounds(map), level, grid, 0);
-        const sig = `${this.sector}|${level}|${JSON.stringify(tiles)}`;
+        const sig = `${this.frameKey}|${level}|${JSON.stringify(tiles)}`;
         const frameKey = this.frameKey;
         for (const timestamp of wantedStamps) {
             if (timestamp === this.timestamp) continue;
@@ -569,7 +580,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
     private gridFor(frame: string, record: GoesCompositeFrame): PyramidGrid | null {
         const known = this.grids.get(frame);
         if (known) return known;
-        const nominal = nominalGoesGrid(this.sector, 2);
+        const nominal = nominalGoesGrid(this.satellite, this.sector, 2);
         if (nominal) {
             this.rememberGrid(frame, nominal);
             if (frame === this.frame) this.publishFootprint();
@@ -608,7 +619,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
     private publishFootprint(): void {
         const grid = this.grids.get(this.frame);
         this.footprint = grid ? gridFootprint(grid) : [];
-        this.options.onFootprint?.(this.sector, this.footprint);
+        this.options.onFootprint?.({ satellite: this.satellite, sector: this.sector, ring: this.footprint });
     }
 
     private viewBounds(map: MapLibreMap): LonLatBounds {
@@ -685,7 +696,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
     /** Upload the fused tiles read from disk. Returns true if any became drawable. */
     private uploadRestored(gl: WebGL2RenderingContext): boolean {
         if (!this.restored.size) return false;
-        const sectorPrefix = `${this.frameKey}|`;
+        const viewPrefix = `${this.frameKey}|`;
         const store = [gl.UNPACK_ALIGNMENT, gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL].map((p) => [p, gl.getParameter(p)] as const);
         // The bytes are exactly what the fusion pass wrote: no flip and no premultiply on the way back in.
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
@@ -695,7 +706,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
         const now = performance.now();
         let any = false;
         for (const [fid, r] of this.restored) {
-            if (this.fused.has(fid) || !r.frame.startsWith(sectorPrefix)) continue;
+            if (this.fused.has(fid) || !r.frame.startsWith(viewPrefix)) continue;
             const texture = createNearestTexture(gl);
             if (!texture) continue;
             gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, r.width, r.height);
@@ -837,17 +848,17 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
 
     /**
      * Over budget: delete fused tiles least recently drawn first, never one the current view wants.
-     * Tiles from another sector are deleted outright.
+     * Tiles from another satellite or sector are deleted outright.
      */
     private enforceBudget(gl: WebGL2RenderingContext): boolean {
         const keep = new Set(this.wanted.flatMap((key) => [this.fusedId(this.frame, key), this.fusedId(this.shownFrame, key)]));
-        const sectorPrefix = `${this.frameKey}|`;
-        const anyForeign = [...this.fused.values()].some((e) => !e.frame.startsWith(sectorPrefix));
+        const viewPrefix = `${this.frameKey}|`;
+        const anyForeign = [...this.fused.values()].some((e) => !e.frame.startsWith(viewPrefix));
         if (!anyForeign && this.fusedBytes <= this.options.fusedBytes) return false;
         let evicted = false;
         const candidates = [...this.fused].sort((a, b) => a[1].lastUsed - b[1].lastUsed);
         for (const [fid, entry] of candidates) {
-            const foreign = !entry.frame.startsWith(sectorPrefix);
+            const foreign = !entry.frame.startsWith(viewPrefix);
             if (!foreign && (this.fusedBytes <= this.options.fusedBytes || keep.has(fid))) continue;
             gl.deleteTexture(entry.texture);
             this.fusedBytes -= entry.bytes;
@@ -901,7 +912,7 @@ export class GoesCompositeMapLibreLayer implements CustomLayerInterface {
         if (!this.drawProgram) {
             this.drawProgram = link(GOES_VERTEX_SHADER, GOES_COMPOSITE_FRAGMENT_SHADER, ['a_pos', 'a_tc']);
             this.drawUniforms = {};
-            for (const name of ['u_matrix', 'u_map', 'u_tex', 'u_opacity']) this.drawUniforms[name] = gl.getUniformLocation(this.drawProgram, name);
+            for (const name of ['u_matrix', 'u_map', 'u_worldShift', 'u_tex', 'u_opacity']) this.drawUniforms[name] = gl.getUniformLocation(this.drawProgram, name);
         }
         if (!this.fuseProgram) {
             this.fuseProgram = link(GOES_FUSE_VERTEX_SHADER, goesFuseFragmentShader(this.composite), ['a_pos']);

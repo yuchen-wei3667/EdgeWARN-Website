@@ -1,5 +1,6 @@
 import { LAYER_CATEGORIES, LAYER_CONFIGS, type LayerCategory } from '../mapSettingsConfig';
 import { GOES_BRIGHTNESS_TEMP_PRODUCTS, GOES_PRODUCT_DESCRIPTIONS, GOES_PRODUCT_LABELS, GOES_PRODUCT_SHORT_LABELS, GOES_REFLECTANCE_PRODUCTS, GOES_COMPOSITES } from '@edgewarn/web-utils/goes';
+import { GOES_SATELLITE_NAMES } from '@/config/goes';
 import { DEFAULT_MRMS_PRODUCT, MRMS_GROUP_ORDER, reconcileCatalog, resolveMrmsId, type MrmsProduct } from '@edgewarn/web-utils/mrms';
 import type { MrmsGroup } from '@/utils/mrms/catalog/types';
 
@@ -209,6 +210,9 @@ function mrmsFamilies(input: LayerCatalogInput): LayerFamily[] {
     return out;
 }
 
+/** Every GOES product comes from either satellite, chosen under the active row. */
+const GOES_SATELLITE_TERMS = [...Object.values(GOES_SATELLITE_NAMES), 'pacus'];
+
 function goesFamilies(): LayerFamily[] {
     const goesTerms = (ids: readonly string[]): string[] =>
         ids.flatMap((id) => [...(CONFIG_TERMS.get(id) ?? []), GOES_PRODUCT_DESCRIPTIONS[id as keyof typeof GOES_PRODUCT_DESCRIPTIONS] ?? '']);
@@ -218,9 +222,9 @@ function goesFamilies(): LayerFamily[] {
     };
     const rgb = GOES_COMPOSITES.map((composite) => ({ id: composite.id, label: composite.label, shortLabel: composite.shortLabel, keywords: goesTerms([composite.id]) }));
     const rows = [
-        family('goes:rgb', 'GOES RGB', 'goes', 'satellite', rgb, [goesTerms(GOES_COMPOSITES.map((c) => c.id))]),
-        family('goes:visible', 'GOES visible and near-IR', 'goes', 'satellite', GOES_REFLECTANCE_PRODUCTS.map(band), [goesTerms(GOES_REFLECTANCE_PRODUCTS)]),
-        family('goes:infrared', 'GOES infrared and water vapor', 'goes', 'satellite', GOES_BRIGHTNESS_TEMP_PRODUCTS.map(band), [goesTerms(GOES_BRIGHTNESS_TEMP_PRODUCTS)]),
+        family('goes:rgb', 'GOES RGB', 'goes', 'satellite', rgb, [goesTerms(GOES_COMPOSITES.map((c) => c.id)), GOES_SATELLITE_TERMS]),
+        family('goes:visible', 'GOES visible and near-IR', 'goes', 'satellite', GOES_REFLECTANCE_PRODUCTS.map(band), [goesTerms(GOES_REFLECTANCE_PRODUCTS), GOES_SATELLITE_TERMS]),
+        family('goes:infrared', 'GOES infrared and water vapor', 'goes', 'satellite', GOES_BRIGHTNESS_TEMP_PRODUCTS.map(band), [goesTerms(GOES_BRIGHTNESS_TEMP_PRODUCTS), GOES_SATELLITE_TERMS]),
     ];
     return rows.filter((row): row is LayerFamily => row !== null);
 }

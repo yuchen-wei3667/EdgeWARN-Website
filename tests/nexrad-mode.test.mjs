@@ -50,7 +50,7 @@ function status(props) {
 }
 const ids = ['20261013-000000', '20261013-000500', '20261013-001000', '20261013-001500'];
 const base = (nexrad, extra = {}) => ({
-    log: new Map(), timestamps: ids, currentIndex: 1, activeLayers: {}, productTimestamps: {}, shownFrames: {}, goesSector: 'CONUS',
+    log: new Map(), timestamps: ids, currentIndex: 1, activeLayers: {}, productTimestamps: {}, shownFrames: {}, goesSatellite: 'east', goesSector: 'C',
     showStormCells: false, showNWSAlerts: false, alertsLoading: false, model: null, observedEndMs: Date.UTC(2026, 9, 13, 0, 15), nexrad, ...extra,
 });
 const frames = new Map();

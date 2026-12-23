@@ -46,7 +46,7 @@ const DATA_SOURCES: Array<[data: string, source: string]> = [
   ['Radar mosaic', 'NOAA MRMS'],
   ['Station radar', 'NEXRAD Level III for finished scans, Level II for the scan arriving, through Unidata on AWS'],
   ['TVS', 'NWS Level III TVS product'],
-  ['Satellite', 'NOAA GOES-East'],
+  ['Satellite', 'NOAA GOES-East and GOES-West'],
   ['Models', modelSourceText()],
   ['Outlooks', 'Storm Prediction Center, Weather Prediction Center'],
   ['Observations', 'METAR, CoCoRaHS, local storm reports, NOHRSC snow'],
@@ -133,8 +133,9 @@ export default function Documentation() {
               </ul>
               <p>
                 Radar comes from MRMS, NOAA&apos;s national mosaic, or from a single NEXRAD station (see{' '}
-                <a href="#nexrad">Station radar</a>). Satellite is GOES-East, as CONUS, Full Disk or the two mesoscale
-                sectors, in single bands or RGB composites.
+                <a href="#nexrad">Station radar</a>). Satellite is GOES-East or GOES-West, in single
+                bands or RGB composites. Pick the satellite and its sector under the active product: CONUS (PACUS, the
+                Pacific and western U.S., on GOES-West), Full Disk or the two mesoscale sectors.
               </p>
             </section>
 
