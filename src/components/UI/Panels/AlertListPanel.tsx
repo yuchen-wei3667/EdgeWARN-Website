@@ -73,7 +73,8 @@ function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, i
     }, [filteredAlerts]);
 
     const hasFilters = selectedSeverity !== 'All' || selectedEventType !== 'All';
-    const initialLoading = Boolean(isLoading && !loadFailed && alerts.length === 0);
+    const unavailable = loadFailed && alerts.length === 0;
+    const initialLoading = Boolean(isLoading && !unavailable && alerts.length === 0);
     const clearFilters = () => { onSeverityChange('All'); onEventTypeChange('All'); };
 
     return (
@@ -82,7 +83,7 @@ function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, i
                 <div className={styles.heading}>
                     <AlertTriangle size={16} aria-hidden="true" />
                     <h2>Active Alerts</h2>
-                    <span className={styles.count} aria-label={`${alerts.length} total active alerts`}>{initialLoading ? '—' : alerts.length}</span>
+                    <span className={styles.count} aria-label={unavailable ? 'Alerts unavailable' : `${alerts.length} total active alerts`}>{initialLoading || unavailable ? '—' : alerts.length}</span>
                 </div>
                 <p>Official weather warnings and advisories</p>
             </header>}
@@ -129,14 +130,14 @@ function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, i
                     </span>
                 </label>
                 <div className={styles.results}>
-                    <span role="status">{isLoading ? 'Updating alerts…' : `${sortedAlerts.length} ${hasFilters ? 'matching' : 'active'} alerts`}</span>
+                    <span role="status">{unavailable ? 'Not loaded' : isLoading ? 'Updating alerts…' : `${sortedAlerts.length} ${hasFilters ? 'matching' : 'active'} alerts`}</span>
                     {hasFilters && <button type="button" onClick={clearFilters}>Clear filters</button>}
                 </div>
             </div>}
             <div className={styles.list} aria-busy={isLoading} data-tour="alerts-list">
                 {initialLoading ? (
                     <div className={styles.empty} role="status">Loading active alerts…</div>
-                ) : loadFailed && alerts.length === 0 ? (
+                ) : unavailable ? (
                     <div className={styles.empty}>
                         <strong>Alerts unavailable</strong>
                         <p>{nwsAlertsFailureText(0)}</p>
