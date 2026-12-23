@@ -96,6 +96,8 @@ interface Props {
     id?: string;
     /** Screen spacing between barbs, CSS pixels. */
     spacingPx?: number;
+    /** Wait after the camera or the hour changes before drawing; 0 for a camera that never moves. */
+    settleMs?: number;
 }
 
 /**
@@ -103,7 +105,7 @@ interface Props {
  * after the camera settles and when the hour changes, never per animation frame. Barbs are in knots,
  * as station-model barbs always are.
  */
-export function useModelBarbs({ map, layerRef, enabled, shownFrame, readoutVersion, id = 'model-barbs', spacingPx = BARB_SPACING_PX }: Props): string | null {
+export function useModelBarbs({ map, layerRef, enabled, shownFrame, readoutVersion, id = 'model-barbs', spacingPx = BARB_SPACING_PX, settleMs = MOVE_SETTLE_MS }: Props): string | null {
     const scheduleRef = useRef<(() => void) | null>(null);
     const [drawnFrame, setDrawnFrame] = useState<string | null>(null);
 
@@ -168,7 +170,7 @@ export function useModelBarbs({ map, layerRef, enabled, shownFrame, readoutVersi
         };
         const schedule = () => {
             if (timer) clearTimeout(timer);
-            timer = setTimeout(update, MOVE_SETTLE_MS);
+            timer = setTimeout(update, settleMs);
         };
 
         scheduleRef.current = schedule;
@@ -189,7 +191,7 @@ export function useModelBarbs({ map, layerRef, enabled, shownFrame, readoutVersi
             }
             unregisterLayerSlot(map, LAYER_ID);
         };
-    }, [map, enabled, layerRef, id, spacingPx]);
+    }, [map, enabled, layerRef, id, spacingPx, settleMs]);
 
     useEffect(() => { scheduleRef.current?.(); }, [shownFrame, readoutVersion]);
 

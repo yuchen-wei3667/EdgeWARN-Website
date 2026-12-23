@@ -269,7 +269,7 @@ export function useModelFieldLayer({
     }, [dataset.shortLabel, field, colormap, model, units, strictFrames, frameKey]);
 
     const barbsOn = showBarbs && field !== null && isVectorField(field, model) && (!strictFrames || retainPreviousFrame || shownFrame === frameKey);
-    const barbsFrame = useModelBarbs({ map, layerRef, enabled: barbsOn, shownFrame, readoutVersion, spacingPx: barbSpacingPx, ...(layerId ? { id: `${layerId}-barbs` } : {}) });
+    const barbsFrame = useModelBarbs({ map, layerRef, enabled: barbsOn, shownFrame, readoutVersion, spacingPx: barbSpacingPx, ...(fixedView ? { settleMs: 0 } : {}), ...(layerId ? { id: `${layerId}-barbs` } : {}) });
     // Barbs are drawn from the shown frame's readout data a moment after the frame is shown; an export waits for them.
     const barbsDrawn = !barbsOn || (shownFrame !== null && barbsFrame === shownFrame);
 

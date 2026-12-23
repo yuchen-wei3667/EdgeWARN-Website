@@ -4,7 +4,7 @@ import { ModelMapLibreLayer } from '../../src/components/Map/maplibre/ModelMapLi
 import { ModelTilePipeline, MODEL_PRIORITY } from '../../src/components/Map/layers/models/ModelTilePipeline.ts';
 import { getModelField } from '@edgewarn/web-utils/models';
 import { getDataset } from '@edgewarn/web-utils/models';
-import { MODEL_COARSEST_LEVEL } from '../../src/config/models.ts';
+import { MODEL_COARSEST_LEVEL, MODEL_UPLOADS_PER_FRAME } from '../../src/config/models.ts';
 import { modelFrameId } from '../../src/utils/models/protocol.ts';
 
 const ref = minutes => ({ model: 'hrrr', fieldId: 'HRRR_TMP_2M', product: 'mean', initMs: Date.UTC(2026, 9, 25, 12), minutes });
@@ -70,6 +70,20 @@ test('a fixed view loads only the tiles in view, ahead and for the frame itself,
     layer.setFrame(ref(120));
     assert.deepEqual(requests.flatMap(r => r.tiles), asked, 'a frame that is not loaded asks for the same tiles');
     layer.dispose();
+});
+
+test('a fixed view uploads every waiting tile in one draw, a map that can move only a few', () => {
+    const uploadsPerDraw = options => {
+        const { layer } = setup(options);
+        const tiles = Array.from({ length: MODEL_UPLOADS_PER_FRAME + 2 }, (_, tx) => tileOf(modelFrameId(ref(60)), { level: 0, tx, ty: 0 }, new ArrayBuffer(2)));
+        tiles.forEach(tile => layer.store.enqueue(tile));
+        const gl = new Proxy({ createTexture: () => ({}), getParameter: () => 4 }, { get: (target, name) => target[name] ?? (() => {}) });
+        layer.uploadPending(gl);
+        layer.dispose();
+        return tiles.filter(tile => tile.uploaded).length;
+    };
+    assert.equal(uploadsPerDraw(), MODEL_UPLOADS_PER_FRAME);
+    assert.equal(uploadsPerDraw({ fixedView: true }), MODEL_UPLOADS_PER_FRAME + 2);
 });
 
 test('a frame that is not loaded is still shown only once one tile set is on the GPU', () => {

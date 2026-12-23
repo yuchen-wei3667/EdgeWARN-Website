@@ -1088,7 +1088,8 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
     /** Create textures for tiles that arrived, a few per frame. Returns true if any were uploaded. */
     private uploadPending(gl: WebGL2RenderingContext): boolean {
         // The frame under the cursor first, then look-ahead frames, so a preload never delays what is about to show.
-        const tiles = this.store.drainUploads(MODEL_UPLOADS_PER_FRAME, (tile) => tile.frame === this.targetFrame);
+        // A fixed view has no motion to keep smooth: everything goes up at once, instead of over several full redraws.
+        const tiles = this.store.drainUploads(this.options.fixedView ? Infinity : MODEL_UPLOADS_PER_FRAME, (tile) => tile.frame === this.targetFrame);
         if (tiles.length === 0) return false;
         const alignment = gl.getParameter(gl.UNPACK_ALIGNMENT) as number;
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
