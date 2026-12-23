@@ -595,6 +595,7 @@ export default function InteractiveMap() {
         nwsFeatures,
         nwsFeaturesWithGeometry,
         anyAlertsLoading,
+        nwsAlertsFailed,
         cycloneStatus,
         getRawValueAt,
         model,
@@ -1154,6 +1155,7 @@ export default function InteractiveMap() {
             toggleLayer={toggleLayer}
             changeOpacity={changeOpacity}
             anyAlertsLoading={anyAlertsLoading}
+            nwsAlertsFailed={nwsAlertsFailed}
             cycloneStatus={cycloneStatus}
             handleCellClick={handleCellClick}
             nwsFeatures={liveNwsFeatures}

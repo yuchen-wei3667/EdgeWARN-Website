@@ -137,6 +137,8 @@ export function useNWSMapLibreLayer({
     // What was last sent to the map; identical data is not re-sent, which would repaint the layer.
     const publishedRef = useRef<{ records: NWSGeometryRecord[]; signature: string } | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    // Stays set through the retries, until a load works or the layer is turned off.
+    const [loadFailed, setLoadFailed] = useState(false);
 
     useEffect(() => {
         if (!map) return;
@@ -316,12 +318,14 @@ export function useNWSMapLibreLayer({
                 republish();
             }
             shownSnapshotRef.current = timestamp;
+            setLoadFailed(false);
             evictAlertStore({ ttlMs: NWS_ALERT_CACHE_TTL_MS, maxMetadataEntries: NWS_MAX_METADATA_ENTRIES, maxGeometryEntries: NWS_MAX_GEOMETRY_ENTRIES });
             if (process.env.NODE_ENV !== 'production') {
                 debugLog('NWSLayer', 'loadAlertsFromTimestampEndpoint complete', { totalAlerts: features.length, loadedAlerts: nextOrder.length });
             }
         } catch (err) {
             console.warn('[NWSLayer] Failed to load alerts from timestamp endpoint:', err);
+            if (requestId === loadRequestIdRef.current) setLoadFailed(true);
         }
     }, [apiRef, emitFeaturesLoaded, emitGeometriesLoaded, republish]);
 
@@ -392,11 +396,13 @@ export function useNWSMapLibreLayer({
         if (!map) return;
         if (!showNWSAlerts) {
             setIsLoading(false);
+            setLoadFailed(false);
             clearDatasetState(true);
             return;
         }
         if (!apiRef.current) {
             setIsLoading(false);
+            setLoadFailed(false);
             clearDatasetState(false);
             return;
         }
@@ -411,14 +417,19 @@ export function useNWSMapLibreLayer({
                     ? findClosestTimestamp(historicalTimestamp, timestamps, NWS_ALERT_TIMESTAMP_TOLERANCE_MS)
                     : timestamps[timestamps.length - 1];
                 if (!latest) {
+                    setLoadFailed(false);
                     if (shownSnapshotRef.current !== null || datasetOrderRef.current.length > 0) clearDatasetState(false);
                     return;
                 }
-                if (latest === shownSnapshotRef.current) return;
+                if (latest === shownSnapshotRef.current) {
+                    setLoadFailed(false);
+                    return;
+                }
                 setIsLoading(true);
                 await loadAlertsFromTimestampEndpoint(latest, requestId);
             } catch (err) {
                 console.warn('Failed to load NWS', err);
+                if (requestId === loadRequestIdRef.current) setLoadFailed(true);
             } finally {
                 if (requestId === loadRequestIdRef.current) setIsLoading(false);
             }
@@ -437,5 +448,5 @@ export function useNWSMapLibreLayer({
         return () => stopSevereWarningFlash();
     }, [showNWSAlerts, stopSevereWarningFlash]);
 
-    return { isLoading };
+    return { isLoading, loadFailed };
 }

@@ -10,6 +10,7 @@ import {
     setAlertGeometry,
     upsertAlertMetadata,
 } from '@/utils/alerts/nws-alert-store';
+import { fetchNewestNWSAlerts } from '@/utils/alerts/nws-snapshots';
 import { normalizeAlertGeometry, normalizeAlertId } from '@edgewarn/web-utils/alerts';
 
 interface UseBackgroundNWSAlertsOptions {
@@ -57,20 +58,12 @@ export function useBackgroundNWSAlerts({
 
         setIsLoading(true);
         try {
-            // Fetch NWS timestamps
-            const timestamps = await apiRef.current.fetchNWSTimestamps();
-            if (!timestamps || timestamps.length === 0) {
+            const features = await fetchNewestNWSAlerts(apiRef.current);
+            if (!features) {
                 setAlerts([]);
                 setLastUpdated(new Date());
                 return;
             }
-
-            // Get latest timestamp
-            const latestTimestamp = timestamps[timestamps.length - 1];
-
-            // Download NWS data
-            const data = await apiRef.current.downloadNWS(latestTimestamp);
-            const features: NWSAlertFeature[] = data?.data?.features || [];
 
             // Resolve geometries concurrently; each feature's geometry fetch is
             // independent, so awaiting them serially needlessly serialized the

@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronRight, ChevronDown } from 'lucide-react';
 import type { NWSAlertFeature } from '@/types';
 import { getEventColors } from '@edgewarn/web-utils/alerts';
 import { Virtuoso } from 'react-virtuoso';
+import { nwsAlertsFailureText } from '@/utils/alerts/nws-snapshots';
 import { getAlertGeometry } from '@/utils/alerts/nws-alert-store';
 import { getFeatureAlertCacheKey, normalizeAlertGeometry } from '@edgewarn/web-utils/alerts';
 import { compareAlertPriority } from '@edgewarn/web-utils/alerts';
@@ -18,6 +19,8 @@ interface AlertListPanelProps {
     onAlertHover: (alertId: string | null) => void;
     selectedAlertId?: string | null;
     isLoading?: boolean;
+    /** The newest load failed, so an empty list does not mean there are no alerts. */
+    loadFailed?: boolean;
     selectedSeverity: string;
     onSeverityChange: (severity: string) => void;
     selectedEventType: string;
@@ -39,7 +42,7 @@ function expirationLabel(expires: string, now: number | null) {
     return `Expires in ${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
 }
 
-function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, isLoading, selectedSeverity, onSeverityChange, selectedEventType, onEventTypeChange, bare = false, compact = false }: AlertListPanelProps) {
+function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, isLoading, loadFailed = false, selectedSeverity, onSeverityChange, selectedEventType, onEventTypeChange, bare = false, compact = false }: AlertListPanelProps) {
     const [now, setNow] = useState<number | null>(null);
     useEffect(() => {
         const update = () => setNow(Date.now());
@@ -70,7 +73,7 @@ function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, i
     }, [filteredAlerts]);
 
     const hasFilters = selectedSeverity !== 'All' || selectedEventType !== 'All';
-    const initialLoading = Boolean(isLoading && alerts.length === 0);
+    const initialLoading = Boolean(isLoading && !loadFailed && alerts.length === 0);
     const clearFilters = () => { onSeverityChange('All'); onEventTypeChange('All'); };
 
     return (
@@ -133,6 +136,11 @@ function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, i
             <div className={styles.list} aria-busy={isLoading} data-tour="alerts-list">
                 {initialLoading ? (
                     <div className={styles.empty} role="status">Loading active alerts…</div>
+                ) : loadFailed && alerts.length === 0 ? (
+                    <div className={styles.empty}>
+                        <strong>Alerts unavailable</strong>
+                        <p>{nwsAlertsFailureText(0)}</p>
+                    </div>
                 ) : sortedAlerts.length === 0 ? (
                     <div className={styles.empty}>
                         <strong>{hasFilters ? 'No matching alerts' : 'No active alerts'}</strong>
