@@ -172,6 +172,7 @@ export function toggleBinding(item: LayerItem, input: LayerBindingInput): Toggle
         case 'nohrsc_swe': return flag(s.showNOHRSCSWE, s.toggleNOHRSCSWE, { value: s.nohrscOpacity, set: s.setNohrscOpacity });
         case 'gibs_sst': return flag(s.showGibsSst, s.toggleGibsSst, { value: s.gibsOpacity, set: s.setGibsOpacity });
         case 'usgs_gauges': return flag(s.showUsgsGauges, s.toggleUsgsGauges);
+        case 'river_stages': return flag(s.showRiverStages, s.toggleRiverStages);
         default: return flag(false, () => {});
     }
 }

@@ -85,6 +85,67 @@ export function ensureDropImage(map: MapLibreMap, id: string, color: string): vo
     }, MARKER_RATIO);
 }
 
+/** River tube, in the marker's own pixels: a slim upright gauge, with clear space around it to press. */
+const TUBE_PX = 60;
+const TUBE_W = 18;
+const TUBE_H = 50;
+const TUBE_TICK = 5;
+
+export interface RiverTube {
+    /** How full, 0..1, and the colour of the water. Null for a gauge with no current reading. */
+    now: { level: number; color: string } | null;
+    /** The forecast level above it, drawn as a paler fill with a solid top. */
+    peak: { level: number; color: string } | null;
+    /** Where flood stage is marked, 0..1. */
+    flood: number;
+}
+
+/**
+ * Upright tube (river stage gauges), like the staff gauge painted on a bridge pier: water to the level now, a
+ * paler column up to the forecast level, and a tick at flood stage. The height says the category without colour.
+ */
+export function ensureRiverTubeImage(map: MapLibreMap, id: string, { now, peak, flood }: RiverTube): void {
+    ensureImage(map, id, TUBE_PX, (context, size) => {
+        const left = (size - TUBE_W) / 2;
+        const top = (size - TUBE_H) / 2;
+        const bottom = top + TUBE_H;
+        const yOf = (level: number) => bottom - level * TUBE_H;
+        const outline = () => {
+            context.beginPath();
+            context.roundRect(left, top, TUBE_W, TUBE_H, TUBE_W / 2);
+        };
+        context.strokeStyle = 'rgba(4, 10, 22, 0.9)';
+        context.lineWidth = 8;
+        outline();
+        context.stroke();
+        context.save();
+        outline();
+        context.clip();
+        context.fillStyle = '#0a1224';
+        context.fillRect(left, top, TUBE_W, TUBE_H);
+        if (peak) {
+            context.fillStyle = peak.color;
+            context.globalAlpha = 0.5;
+            context.fillRect(left, yOf(peak.level), TUBE_W, bottom - yOf(peak.level));
+            context.globalAlpha = 1;
+            context.fillRect(left, yOf(peak.level), TUBE_W, 6);
+        }
+        if (now) {
+            context.fillStyle = now.color;
+            context.fillRect(left, yOf(now.level), TUBE_W, bottom - yOf(now.level));
+        }
+        context.restore();
+        context.strokeStyle = '#ffffff';
+        context.lineWidth = 3;
+        outline();
+        context.moveTo(left - TUBE_TICK, yOf(flood));
+        context.lineTo(left, yOf(flood));
+        context.moveTo(left + TUBE_W, yOf(flood));
+        context.lineTo(left + TUBE_W + TUBE_TICK, yOf(flood));
+        context.stroke();
+    }, MARKER_RATIO);
+}
+
 /** Lightning bolt point marker (lightning flashes). */
 export function ensureBoltImage(map: MapLibreMap, id: string, color: string, outline: string): void {
     ensureImage(map, id, MARKER_PX, (context, size) => drawBolt(context, size, color, outline), MARKER_RATIO);

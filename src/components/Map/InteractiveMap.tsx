@@ -346,6 +346,11 @@ export default function InteractiveMap() {
         shownTimeRef.current = timelineTimestamps[index];
         setCurrentIndex(Math.min(index, Math.max(0, lastPlayableIndex)));
     }, [timelineTimestamps, timeRequested, observedEndMs, modelOn, forecastHours.length, lastPlayableIndex, setCurrentIndex]);
+    /** Stop on the frame nearest a time (a river's forecast high, from its popup). */
+    const seekTime = useCallback((ms: number) => {
+        setIsPlaying(false);
+        requestTime(msToTimestamp(ms));
+    }, [requestTime]);
     // The time the address carries: absent at NOW (the newest observed frame) so a live link opens live.
     // An archive window has no NOW, so its cursor is always written.
     const atNow = archive === null && observedCount > 0 && currentIndex === observedCount - 1;
@@ -630,6 +635,8 @@ export default function InteractiveMap() {
         modelProduct: layers.modelProduct,
         modelTimestamp,
         observedEndMs,
+        timelineEndMs: timestampToMs(timelineTimestamps[lastPlayableIndex] ?? ''),
+        onSeekTime: seekTime,
         modelTimelineTimestamps: timelineTimestamps.slice(0, lastPlayableIndex + 1),
         filterSeverity,
         filterEventType,

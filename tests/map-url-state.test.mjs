@@ -172,7 +172,7 @@ function fakeLayers(initial = {}) {
         showCoCoRaHS: false, showLSR: false, showWpc: false,
         showWpcEroDay1: false, showWpcEroDay2: false, showWpcEroDay3: false, showWpcEroDay4: false, showWpcEroDay5: false,
         showTropicalCyclones: false, showWssiDay1: false, showWssiDay2: false, showWssiDay3: false,
-        showNOHRSCDepth: false, showNOHRSCSWE: false, showGibsSst: false, showUsgsGauges: false,
+        showNOHRSCDepth: false, showNOHRSCSWE: false, showGibsSst: false, showUsgsGauges: false, showRiverStages: false,
         showModelIsobars: false, showModelBarbs: false,
         showStationPlots: false, showStormReports: false, showWarningReplay: false, showLightning: false,
         ...initial,
@@ -200,6 +200,7 @@ function fakeLayers(initial = {}) {
     layers.toggleNOHRSCSWE = flip('nohrsc-swe', 'showNOHRSCSWE');
     layers.toggleGibsSst = flip('sst', 'showGibsSst');
     layers.toggleUsgsGauges = flip('gauges', 'showUsgsGauges');
+    layers.toggleRiverStages = flip('rivers', 'showRiverStages');
     layers.toggleModelIsobars = flip('isobars', 'showModelIsobars');
     layers.toggleModelBarbs = flip('barbs', 'showModelBarbs');
     layers.toggleStationPlots = flip('plots', 'showStationPlots');

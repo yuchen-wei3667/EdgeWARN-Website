@@ -3,6 +3,7 @@
  * docked along the bottom on the compact (phone) map. Only one sheet is docked at a time.
  */
 import type { Map as MapLibreMap, Popup as MapLibrePopup } from 'maplibre-gl';
+import { prefersReducedMotion } from '@/utils/helpers/dom';
 import { MAP_COMPACT_QUERY } from '../breakpoints';
 import { attachSheetDrag } from './sheetDrag';
 
@@ -10,6 +11,8 @@ export interface MapPopupHandle {
     setHtml(html: string): void;
     remove(): void;
     isOpen(): boolean;
+    /** Slide the map until the whole popup shows. For tall ones; a docked sheet always does. */
+    keepInView(): void;
     readonly element: HTMLElement;
 }
 
@@ -23,6 +26,10 @@ export interface MapPopupOptions {
     /** False when the map's own click handling decides what a tap on the map means. Default true. */
     closeOnMapClick?: boolean;
 }
+
+/** Room `keepInView` leaves around a popup (CSS px): the status pill sits at the top, the timeline at the bottom. */
+const VIEW_ROOM = { top: 72, bottom: 72, side: 72 };
+const VIEW_SLIDE_MS = 300;
 
 function isCompactMap(): boolean {
     return typeof window !== 'undefined' && Boolean(window.matchMedia?.(MAP_COMPACT_QUERY).matches);
@@ -77,6 +84,7 @@ export function openDockedPopup(map: MapLibreMap, options: MapPopupOptions): Map
         element,
         setHtml: (html) => { body.innerHTML = html; },
         isOpen: () => open,
+        keepInView: () => {},
         remove: () => {
             if (!open) return;
             open = false;
@@ -115,6 +123,17 @@ export function openMapPopup(
         element,
         setHtml: (html) => { element.innerHTML = html; },
         isOpen: () => popup.isOpen(),
+        keepInView: () => {
+            // MapLibre picks the side a popup opens to from its size, so a popup that grew is placed again first.
+            popup.setLngLat(popup.getLngLat());
+            const box = element.getBoundingClientRect();
+            const frame = map.getContainer().getBoundingClientRect();
+            const slide = (start: number, end: number, low: number, high: number): number =>
+                start < low ? start - low : end > high ? Math.min(end - high, start - low) : 0;
+            const dx = slide(box.left, box.right, frame.left + VIEW_ROOM.side, frame.right - VIEW_ROOM.side);
+            const dy = slide(box.top, box.bottom, frame.top + VIEW_ROOM.top, frame.bottom - VIEW_ROOM.bottom);
+            if (dx !== 0 || dy !== 0) map.panBy([dx, dy], { duration: prefersReducedMotion() ? 0 : VIEW_SLIDE_MS });
+        },
         remove: () => { popup.remove(); },
     };
     wire(element, options, () => handle);

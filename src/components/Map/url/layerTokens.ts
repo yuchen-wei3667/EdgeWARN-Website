@@ -6,11 +6,11 @@ type TokenLayers = Pick<LayerStateManager,
     | 'showCoCoRaHS' | 'showLSR' | 'showWpc'
     | 'showWpcEroDay1' | 'showWpcEroDay2' | 'showWpcEroDay3' | 'showWpcEroDay4' | 'showWpcEroDay5'
     | 'showTropicalCyclones' | 'showWssiDay1' | 'showWssiDay2' | 'showWssiDay3'
-    | 'showNOHRSCDepth' | 'showNOHRSCSWE' | 'showGibsSst' | 'showUsgsGauges' | 'showModelIsobars' | 'showModelBarbs'
+    | 'showNOHRSCDepth' | 'showNOHRSCSWE' | 'showGibsSst' | 'showUsgsGauges' | 'showRiverStages' | 'showModelIsobars' | 'showModelBarbs'
     | 'toggleStormCells' | 'toggleMCD' | 'toggleWpcMpd' | 'toggleNWSAlerts' | 'toggleSpcDay' | 'toggleSpcStormReports'
     | 'toggleCoCoRaHS' | 'toggleLSR' | 'toggleWpc' | 'toggleWpcEroDay'
     | 'toggleTropicalCyclones' | 'toggleWssiDay' | 'toggleNOHRSCDepth' | 'toggleNOHRSCSWE'
-    | 'toggleGibsSst' | 'toggleUsgsGauges'
+    | 'toggleGibsSst' | 'toggleUsgsGauges' | 'toggleRiverStages'
     | 'toggleModelIsobars' | 'toggleModelBarbs'
     | 'showStationPlots' | 'toggleStationPlots' | 'showStormReports' | 'toggleStormReports'
     | 'showWarningReplay' | 'toggleWarningReplay' | 'showLightning' | 'toggleLightning'>;
@@ -37,6 +37,7 @@ export function readOverlayTokens(layers: TokenLayers): Set<string> {
     add('nohrsc-swe', layers.showNOHRSCSWE);
     add('sst', layers.showGibsSst);
     add('gauges', layers.showUsgsGauges);
+    add('rivers', layers.showRiverStages);
     add('isobars', layers.showModelIsobars);
     add('barbs', layers.showModelBarbs);
     add('plots', layers.showStationPlots);
@@ -72,6 +73,7 @@ export function applyOverlayTokens(layers: TokenLayers, wanted: ReadonlySet<stri
     flip('nohrsc-swe', layers.showNOHRSCSWE, layers.toggleNOHRSCSWE);
     flip('sst', layers.showGibsSst, layers.toggleGibsSst);
     flip('gauges', layers.showUsgsGauges, layers.toggleUsgsGauges);
+    flip('rivers', layers.showRiverStages, layers.toggleRiverStages);
     flip('isobars', layers.showModelIsobars, layers.toggleModelIsobars);
     flip('barbs', layers.showModelBarbs, layers.toggleModelBarbs);
     flip('plots', layers.showStationPlots, layers.toggleStationPlots);

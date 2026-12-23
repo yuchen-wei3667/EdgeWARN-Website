@@ -8,6 +8,7 @@ import { getMrmsProduct } from '@edgewarn/web-utils/mrms';
 import { acceptsColorTable } from '@/components/Map/hooks/useColorTables';
 import { getNexradProductLabel } from '@/components/Map/layers/nexrad/nexradProducts';
 import { ColorTableControl } from './ColorTableControl';
+import { RiverStageKey } from './RiverStageKey';
 import styles from './layerPicker.module.css';
 
 interface OptionChipsProps<T extends string> {
@@ -82,8 +83,9 @@ export function ToggleExtras({ id, layerState }: { id: string; layerState: Layer
         const product = layerState.nexradProduct;
         return <ColorTableControl source="nexrad" product={product} label={getNexradProductLabel(product)} withRange />;
     }
+    if (id === 'river_stages') return <RiverStageKey />;
     return null;
 }
 
 /** Single layers that show extra controls while on. */
-export const TOGGLE_EXTRAS: ReadonlySet<string> = new Set(['nexrad_station_radar']);
+export const TOGGLE_EXTRAS: ReadonlySet<string> = new Set(['nexrad_station_radar', 'river_stages']);

@@ -48,7 +48,7 @@ const OVERLAYS: ReadonlyArray<readonly [token: string, on: boolean]> = [
     ['spc-reports', false], ['cocorahs', false], ['lsr', false], ['wpc', false],
     ['ero1', false], ['ero2', false], ['ero3', false], ['ero4', false], ['ero5', false],
     ['tc', false], ['wssi1', false], ['wssi2', false], ['wssi3', false],
-    ['nohrsc-depth', false], ['nohrsc-swe', false], ['sst', false], ['gauges', false],
+    ['nohrsc-depth', false], ['nohrsc-swe', false], ['sst', false], ['gauges', false], ['rivers', false],
     ['isobars', false], ['barbs', false], ['plots', false], ['reports', false], ['replay', false], ['lightning', false],
 ];
 
