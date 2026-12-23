@@ -17,6 +17,9 @@ export const NEXRAD_LEVEL3_PROBE_BYTES = 256;
  */
 export const NEXRAD_LEVEL3_PRODUCT_LAG_MS = 15_000;
 
+/** Two sweeps of a TDWR's third product this close together are two tilts. The higher one follows after 13 s; repeats of one tilt are minutes apart. */
+export const TDWR_PAIRED_SWEEP_MS = 30_000;
+
 /**
  * Estimated sweep time (ms) of one cut by Message 5 waveform, for the scan times of cuts not yet received. Measured on
  * KTLX VCP 212: contiguous surveillance 16 s, contiguous Doppler 24 s, Doppler without range unfolding 12 s, batch 12.5 s.

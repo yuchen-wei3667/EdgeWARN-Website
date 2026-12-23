@@ -8,6 +8,8 @@ export type NexradJobSource =
      * the key time (`YYYYMMDD-HHMMSS`) of an extra lowest-tilt scan of the volume (SAILS), which has products of its own.
      */
     | { kind: 'level3'; scan?: string }
+    /** One Level III file whose product and key time are already known (a TDWR sweep). */
+    | { kind: 'level3-product'; product: string; scan: string; elevationId: number }
     | { kind: 'chunks'; site: string; id: number; chunks: ChunkObject[]; complete: boolean };
 
 export interface NexradJob {

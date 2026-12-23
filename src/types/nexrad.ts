@@ -1,4 +1,5 @@
-export type NexradProduct = 'DBZH' | 'VRADH' | 'WRADH' | 'PHIDP' | 'RHOHV' | 'ZDR';
+/** `DBZHL` is the long-range reflectivity of a TDWR, a sweep of its own beside the detailed one. */
+export type NexradProduct = 'DBZH' | 'DBZHL' | 'VRADH' | 'WRADH' | 'PHIDP' | 'RHOHV' | 'ZDR';
 
 export interface NexradSite {
     id: string;
@@ -52,8 +53,9 @@ export interface NexradCardState {
     /** Unified elevation scans of the volume on screen; empty until its VCP has been read. */
     elevationOptions: NexradElevationOption[];
     /**
-     * Acquisition time of the displayed scan, `HH:MM:SSZ`, whether its Doppler cut is still to come, which SAILS scan of
-     * the volume it is (`2/3`, null when the tilt is scanned once), and whether it is still being received.
+     * Acquisition time of the displayed scan, `HH:MM:SSZ`, whether its Doppler cut is still to come, which scan of the
+     * tilt in the volume it is (`SAILS 2/3`, `Sweep 2/5` at a TDWR, null when the tilt is scanned once), and whether it is
+     * still being received.
      */
     acquisition: { time: string; provisional: boolean; repeat: string | null; arriving: boolean } | null;
     onProductChange: (product: NexradProduct) => void;

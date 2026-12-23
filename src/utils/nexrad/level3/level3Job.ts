@@ -9,6 +9,7 @@ import { ExpiringMap } from '../../helpers/expiringMap.ts';
  */
 import { NEXRAD_LEVEL3_PROBE_BYTES, NEXRAD_LEVEL3_PRODUCT_LAG_MS, NEXRAD_LEVEL3_TILTS, NEXRAD_LEVEL3_URL } from '../../../config/nexrad.ts';
 import { level3Key, level3ObjectUrl } from '@edgewarn/web-utils/nexrad/feed';
+import { timestampToMs } from '@edgewarn/web-utils/time';
 import { transferListOf } from '../protocol.ts';
 import type { ElevationSummary, NexradJob, NexradWorkerMessage } from '../protocol.ts';
 import { decodeLevel3Radial, parseLevel3Header, LEVEL3_PRODUCT_LETTER } from '@edgewarn/web-utils/nexrad';
@@ -105,20 +106,34 @@ export async function readLevel3Vcp(job: NexradJob, deps: Level3JobDeps): Promis
 }
 
 /** Download the product and post it as the elevation's one revision, stamped with the cut's start. */
-async function postProduct(job: NexradJob, tilt: Level3Tilt, keyTime: string, deps: Level3JobDeps, state: { bytesRead: number }) {
+async function postProduct(
+    job: NexradJob, { product, elevationId, startMs }: { product: string; elevationId: number; startMs: number }, keyTime: string,
+    deps: Level3JobDeps, state: { bytesRead: number },
+) {
     const moment = job.moments[0];
     const fetcher = deps.fetcher ?? globalThis.fetch;
-    const response = await fetcher(level3ObjectUrl(level3Key(job.site, tilt.product, keyTime), deps.level3Url ?? NEXRAD_LEVEL3_URL), { signal: deps.signal });
+    const response = await fetcher(level3ObjectUrl(level3Key(job.site, product, keyTime), deps.level3Url ?? NEXRAD_LEVEL3_URL), { signal: deps.signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     state.bytesRead += bytes.length;
     const { field } = decodeLevel3Radial(bytes, moment);
-    field.scanTimeMs = tilt.startMs;
+    field.scanTimeMs = startMs;
     const message: NexradWorkerMessage = {
-        type: 'revision', jobId: job.jobId, volumeId: job.volumeId, elevationId: tilt.header.elevationNumber - 1, moment,
+        type: 'revision', jobId: job.jobId, volumeId: job.volumeId, elevationId, moment,
         component: 'B', revision: 1, provisional: false, field,
     };
     deps.post(message, transferListOf(message));
+}
+
+const cutOf = ({ product, header, startMs }: Level3Tilt) => ({ product, elevationId: header.elevationNumber - 1, startMs });
+
+/** Download and decode one named product: its tilt and time are known, so no headers are read first. */
+export async function runLevel3Product(
+    job: NexradJob, source: Extract<NexradJob['source'], { kind: 'level3-product' }>, deps: Level3JobDeps, state: { bytesRead: number },
+): Promise<void> {
+    const startMs = timestampToMs(source.scan);
+    if (startMs === null) throw new Error(`Not a Level III key time: ${source.scan}`);
+    await postProduct(job, { product: source.product, elevationId: source.elevationId, startMs }, source.scan, deps, state);
 }
 
 /** Download and decode the tilt of `job.moments[0]` nearest `job.elevation.angle`, or the SAILS scan `source.scan`. */
@@ -129,7 +144,7 @@ export async function runLevel3Job(job: NexradJob, deps: Level3JobDeps, state: {
     if (scan) {
         const tilt = await readTilt(job.site, moment, `N0${LEVEL3_PRODUCT_LETTER[moment]}`, scan, deps);
         if (!tilt) throw new Error(`Level III has no ${moment} for this scan`);
-        await postProduct(job, tilt, scan, deps, state);
+        await postProduct(job, cutOf(tilt), scan, deps, state);
         return;
     }
     const tilts = await probeTilts(job.site, job.volumeId, deps);
@@ -142,5 +157,5 @@ export async function runLevel3Job(job: NexradJob, deps: Level3JobDeps, state: {
     }
     if (!chosen) throw new Error(`Level III has no ${moment}`);
     deps.post({ type: 'vcp', jobId: job.jobId, volumeId: job.volumeId, vcp: chosen.tilt.header.vcp, elevations: groups.map(summaryOf), selected: chosen.group.id });
-    await postProduct(job, chosen.tilt, job.volumeId, deps, state);
+    await postProduct(job, cutOf(chosen.tilt), job.volumeId, deps, state);
 }

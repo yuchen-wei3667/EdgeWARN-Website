@@ -1,11 +1,31 @@
 import type { Colormap, NexradProduct } from '@/types';
 import { colorTableType } from '@/utils/colormaps/colorTables';
+import { isTdwrSite, TDWR_LONG_RANGE_MOMENT } from '@/utils/nexrad/tdwr';
 import { findColormapByKey } from '@edgewarn/web-utils/colormap';
+import { NEXRAD_FOLD_COLOR, NEXRAD_MOMENT_OF } from '@edgewarn/web-utils/nexrad';
 
-export const NEXRAD_PRODUCTS: NexradProduct[] = ['DBZH', 'VRADH', 'WRADH', 'PHIDP', 'RHOHV', 'ZDR'];
+const NEXRAD_PRODUCTS: NexradProduct[] = ['DBZH', 'VRADH', 'WRADH', 'PHIDP', 'RHOHV', 'ZDR'];
+/** A TDWR carries no other moment, but sweeps reflectivity twice: in detail, and coarser out to long range. */
+const TDWR_PRODUCTS: NexradProduct[] = ['DBZH', 'DBZHL', 'VRADH'];
+
+/** The products a station's picker lists. */
+export const stationProducts = (siteId: string): readonly NexradProduct[] => (isTdwrSite(siteId) ? TDWR_PRODUCTS : NEXRAD_PRODUCTS);
+
+/** Whether a station has the product `product` names (a link may name anything). */
+export const isStationProduct = (siteId: string, product: string): product is NexradProduct => stationProducts(siteId).includes(product as NexradProduct);
+
+/** The moment a product is read from. */
+export const nexradMomentOf = (product: NexradProduct): string => (product === 'DBZHL' ? TDWR_LONG_RANGE_MOMENT : NEXRAD_MOMENT_OF[product]);
+
+/** The product whose colour table draws this one: long-range reflectivity uses reflectivity's. */
+export const nexradColorProduct = (product: NexradProduct): Exclude<NexradProduct, 'DBZHL'> => (product === 'DBZHL' ? 'DBZH' : product);
+
+/** Colour of range-folded gates; null hides them. */
+export const nexradFoldColor = (product: NexradProduct): readonly [number, number, number] | null => NEXRAD_FOLD_COLOR[nexradColorProduct(product)] ?? null;
 
 const NEXRAD_PRODUCT_LABELS: Record<NexradProduct, string> = {
     DBZH: 'Reflectivity',
+    DBZHL: 'Long-Range Reflectivity',
     VRADH: 'Radial Velocity',
     WRADH: 'Spectrum Width',
     PHIDP: 'Differential Phase',
@@ -15,6 +35,7 @@ const NEXRAD_PRODUCT_LABELS: Record<NexradProduct, string> = {
 
 export const NEXRAD_PRODUCT_UNITS: Record<NexradProduct, string> = {
     DBZH: 'dBZ',
+    DBZHL: 'dBZ',
     VRADH: 'm/s',
     WRADH: 'm/s',
     PHIDP: 'deg',
@@ -32,11 +53,12 @@ function getNexradColormapKey(product: NexradProduct): string {
 
 /** The product's imported colour table or range when there is one, else its bundled colormap. */
 export function resolveNexradColormap(product: NexradProduct, colormaps: Colormap[]): Colormap | null {
-    return findColormapByKey(colormaps, colorTableType('nexrad', product)) ?? findColormapByKey(colormaps, getNexradColormapKey(product));
+    const source = nexradColorProduct(product);
+    return findColormapByKey(colormaps, colorTableType('nexrad', source)) ?? findColormapByKey(colormaps, getNexradColormapKey(source));
 }
 
 export function createFallbackNexradColormap(product: NexradProduct): Colormap {
-    if (product === 'DBZH') {
+    if (nexradColorProduct(product) === 'DBZH') {
         return {
             name: 'NEXRAD Reflectivity',
             description: 'Fallback NEXRAD reflectivity colormap',

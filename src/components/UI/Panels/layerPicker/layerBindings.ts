@@ -28,7 +28,7 @@ interface ToggleBinding {
     disabledReason?: string;
 }
 
-/** MRMS radar is off while a NEXRAD station is open: the bar counts that station's volumes instead. */
+/** MRMS radar is off while a NEXRAD or TDWR station is open: the bar counts that station's volumes instead. */
 export const MRMS_OFF_WHILE_STATION = 'Off while a station is on. Close the station to use MRMS.';
 
 export interface LayerBindingInput {
@@ -152,6 +152,7 @@ export function toggleBinding(item: LayerItem, input: LayerBindingInput): Toggle
     }
     switch (item.id) {
         case 'nexrad_station_radar': return flag(s.showNexradRadar, s.toggleNexradRadar, { value: s.nexradOpacity, set: s.setNexradOpacity });
+        case 'tdwr_station_radar': return flag(s.showTdwrRadar, s.toggleTdwrRadar, { value: s.tdwrOpacity, set: s.setTdwrOpacity });
         case 'storm_cells': return flag(s.showStormCells, s.toggleStormCells);
         case 'stormprob':
             if (s.stormProbAvailable === false) return { on: false, toggle: () => {}, disabledReason: STORMPROB_COMING_SOON };
@@ -176,8 +177,9 @@ export function toggleBinding(item: LayerItem, input: LayerBindingInput): Toggle
     }
 }
 
-/** Layers on, counting what the section counters do plus the radar products and NEXRAD. */
+/** Layers on, counting what the section counters do plus the radar products and the station radars. */
 export function countActiveLayers({ layerState, activeLayers }: Pick<LayerBindingInput, 'layerState' | 'activeLayers'>, isGoesProduct: (id: string) => boolean): number {
-    const radar = Object.entries(activeLayers).filter(([id, layer]) => layer.visible && !isGoesProduct(id)).length + (layerState.showNexradRadar ? 1 : 0);
+    const radar = Object.entries(activeLayers).filter(([id, layer]) => layer.visible && !isGoesProduct(id)).length
+        + (layerState.showNexradRadar ? 1 : 0) + (layerState.showTdwrRadar ? 1 : 0);
     return layerState.totalActiveCount + radar;
 }

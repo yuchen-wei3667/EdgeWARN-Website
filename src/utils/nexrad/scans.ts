@@ -12,6 +12,7 @@ import { sameTilt } from '@edgewarn/web-utils/nexrad';
 import type { ElevationSummary } from './protocol.ts';
 import { usesLevel3 } from '@edgewarn/web-utils/nexrad/feed';
 import type { NexradVolume } from '@edgewarn/web-utils/nexrad/feed';
+import { isTdwrVolume, tdwrSweepsOf } from './tdwrVolumes.ts';
 
 export type ScanTimeSource = 'radial' | 'product' | 'estimate';
 
@@ -28,8 +29,10 @@ export interface NexradScan {
     elevationId: number | null;
     /** `scan`: taken or being received. `expected`: a later cut of the live volume (estimated time, not playable). `missing`: no volume. */
     kind: 'scan' | 'missing' | 'expected';
-    /** Level III key time of a SAILS repeat's products. */
+    /** Level III key time of a SAILS repeat's products, or of a TDWR sweep. */
     level3Scan?: string;
+    /** The product that holds the scan, when it is known without reading headers (a TDWR sweep). */
+    level3Product?: string;
 }
 
 /** A volume's elevations once read, and its VCP number. */
@@ -102,6 +105,15 @@ export function buildScans({ volumes, vcps, times, moment, angle, receiving, now
         const start = timestampToMs(v.id) ?? 0;
         if (v.source === 'missing') {
             push({ startMs: start, timeSource: 'estimate', volumeId: v.id, occurrence: 0, count: 1, elevationId: null, kind: 'missing' });
+            continue;
+        }
+        if (isTdwrVolume(v)) {
+            // Its listing already names every sweep: nothing to estimate, and none for a tilt it has not scanned (yet).
+            const found = tdwrSweepsOf(v, moment, angle);
+            found?.sweeps.forEach((sweep, occurrence) => push({
+                startMs: timestampToMs(sweep) ?? start, timeSource: 'product', volumeId: v.id, occurrence, count: found.sweeps.length,
+                elevationId: found.elevationId, kind: 'scan', level3Scan: sweep, level3Product: found.product,
+            }));
             continue;
         }
         const level3 = usesLevel3(v, moment);

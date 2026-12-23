@@ -6,6 +6,8 @@ import {
 } from '@/config/nexrad';
 import { listNexradVolumes, pollLiveVolumes } from '@edgewarn/web-utils/nexrad/feed';
 import { listNexradWindow } from '@/utils/nexrad/archiveVolumes';
+import { isTdwrSite } from '@/utils/nexrad/tdwr';
+import { isTdwrVolume, listTdwrVolumes, listTdwrWindow } from '@/utils/nexrad/tdwrVolumes';
 import type { NexradVolume } from '@edgewarn/web-utils/nexrad/feed';
 
 export type NexradVolumesStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -19,7 +21,18 @@ interface NexradVolumesState {
 
 const sameList = (a: NexradVolume[], b: NexradVolume[]) =>
     a.length === b.length && a.every((v, i) => v.id === b[i].id && v.source === b[i].source && v.complete === b[i].complete
-        && (v.chunks?.length ?? 0) === (b[i].chunks?.length ?? 0) && (v.repeats?.length ?? 0) === (b[i].repeats?.length ?? 0));
+        && (v.chunks?.length ?? 0) === (b[i].chunks?.length ?? 0) && (v.repeats?.length ?? 0) === (b[i].repeats?.length ?? 0)
+        && sweepCount(v) === sweepCount(b[i]));
+/** Sweeps a TDWR volume has so far: the newest one gains them while the radar is still scanning it. */
+const sweepCount = (v: NexradVolume) => (isTdwrVolume(v) ? v.tilts.reduce((sum, tilt) => sum + tilt.sweeps.length, 0) : 0);
+
+/** The volumes of a station now, or in a past window, from whichever network it belongs to. */
+async function listVolumes(siteId: string, count: number, window: { fromMs: number; toMs: number } | null, signal: AbortSignal): Promise<Pick<Result, 'volumes' | 'newestChunkId'>> {
+    const tdwr = isTdwrSite(siteId);
+    if (window) return { volumes: await (tdwr ? listTdwrWindow : listNexradWindow)(siteId, window.fromMs, window.toMs, { signal }), newestChunkId: null };
+    if (tdwr) return { volumes: await listTdwrVolumes(siteId, new Date(), count, { signal }), newestChunkId: null };
+    return listNexradVolumes(siteId, new Date(), count, { signal });
+}
 
 interface Result {
     /** The station and window the volumes were listed for (`useNexradVolumes` scope). */
@@ -30,7 +43,7 @@ interface Result {
 }
 
 /**
- * Volumes of one station: Level III and archive days plus the chunk ring. Re-lists every minute while the tab is visible.
+ * Volumes of one station: Level III and archive days plus the chunk ring, or a TDWR's Level III sweeps. Re-lists every minute while the tab is visible.
  * With an `archiveWindow` (archive mode) the station's volumes in that past window are listed once: they do not change.
  */
 export function useNexradVolumes(siteId: string | null, count: number, paused = false, archiveWindow: { fromMs: number; toMs: number } | null = null): NexradVolumesState {
@@ -60,9 +73,7 @@ export function useNexradVolumes(siteId: string | null, count: number, paused = 
             abortRef.current = controller;
             refreshedOnce = true;
             try {
-                const listed = fromMs !== null && toMs !== null
-                    ? { volumes: await listNexradWindow(siteId, fromMs, toMs, { signal: controller.signal }), newestChunkId: null }
-                    : await listNexradVolumes(siteId, new Date(), count, { signal: controller.signal });
+                const listed = await listVolumes(siteId, count, fromMs !== null && toMs !== null ? { fromMs, toMs } : null, controller.signal);
                 if (cancelled) return;
                 setResult((prev) => (prev && prev.siteId === scope && prev.status === 'ready' && sameList(prev.volumes, listed.volumes)
                     ? prev
@@ -90,7 +101,8 @@ export function useNexradVolumes(siteId: string | null, count: number, paused = 
     const latestRef = useRef(current);
     useEffect(() => { latestRef.current = current; }, [current]);
     const ready = current?.status === 'ready';
-    const live = fromMs === null;
+    // Only a WSR-88D sends its volume in chunks; a TDWR's sweeps come with the re-list above.
+    const live = fromMs === null && !isTdwrSite(siteId);
     useEffect(() => {
         if (!siteId || !ready || !live) return;
         let cancelled = false;

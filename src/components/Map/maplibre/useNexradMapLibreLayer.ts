@@ -7,14 +7,16 @@ import type {
     Colormap, NexradCardState, NexradElevationOption, NexradLayerStatus, NexradProduct, NexradSample, NexradSelection,
 } from '@/types';
 import { NEXRAD_PARTIAL_SWEEP } from '@/config/nexrad';
-import { NEXRAD_FOLD_COLOR, NEXRAD_MOMENT_OF, formatAngle, NEXRAD_SITE_BY_ID, NEXRAD_SITES } from '@edgewarn/web-utils/nexrad';
-import { usesLevel3 } from '@edgewarn/web-utils/nexrad/feed';
+import { formatAngle, NEXRAD_SITES } from '@edgewarn/web-utils/nexrad';
 import type { NexradVolume } from '@edgewarn/web-utils/nexrad/feed';
+import { isTdwrSite, radarStationOf, TDWR_STATIONS } from '@/utils/nexrad/tdwr';
+import { readsLevel3 } from '@/utils/nexrad/tdwrVolumes';
 import { pickSummaryElevation, playableScans, scanKeyOf } from '@/utils/nexrad/scans';
 import type { NexradScan, NexradVolumeVcp } from '@/utils/nexrad/scans';
 import type { ElevationSummary, NexradWorkerMessage } from '@/utils/nexrad/protocol';
 import {
-    NEXRAD_PRODUCTS, NEXRAD_PRODUCT_UNITS, createFallbackNexradColormap, getNexradProductLabel, getNexradValueRange, resolveNexradColormap,
+    NEXRAD_PRODUCT_UNITS, createFallbackNexradColormap, getNexradProductLabel, getNexradValueRange, nexradFoldColor, nexradMomentOf,
+    resolveNexradColormap, stationProducts,
 } from '../layers/nexrad/nexradProducts';
 import { NEXRAD_PRIORITY, frameKeyOf, scanKeyOfFrame } from '../layers/nexrad/NexradFramePipeline';
 import type { NexradFramePipeline, NexradSubscription } from '../layers/nexrad/NexradFramePipeline';
@@ -24,7 +26,7 @@ import type { NexradVolumesStatus } from '../hooks/useNexradVolumes';
 import type { NexradLogRecorder, NexradReceiving } from '../hooks/useNexradFrameLog';
 import { getBeforeId, LAYER_SLOT, trackLayer, unregisterLayerSlot } from './layerOrder';
 import { NexradMapLibreLayer } from './NexradMapLibreLayer';
-import { buildNexradStationHtml, filterNexradSitesByZoom, type NexradStationVisualState } from './nexradMaplibreRender';
+import { buildNexradStationHtml, filterNexradSitesByZoom, tdwrSitesWithRoom, type NexradStationVisualState } from './nexradMaplibreRender';
 import { getSettings } from '@/hooks/useSettings';
 import { formatClock as formatSettingsClock } from '@/utils/units/displayUnits';
 
@@ -53,7 +55,10 @@ export interface NexradRadarBridge {
 
 interface UseNexradMapLibreLayerProps {
     map: MapLibreMap | null;
-    show: boolean;
+    /** The WSR-88D stations are on the map. */
+    showNexrad: boolean;
+    /** The TDWR stations are on the map. */
+    showTdwr: boolean;
     opacity: number;
     colormaps: Colormap[];
     currentZoom: number;
@@ -66,7 +71,7 @@ const IDLE_STATUS: NexradLayerStatus = { level: 'idle', message: null };
 /** A scan's time in the zone and clock chosen in Settings › Units and time. */
 const formatClock = (ms: number) => formatSettingsClock(ms, getSettings(), true);
 
-const scanRequest = (s: NexradScan) => ({ occurrence: s.occurrence, level3Scan: s.level3Scan });
+const scanRequest = ({ occurrence, level3Scan, level3Product, elevationId }: NexradScan) => ({ occurrence, level3Scan, level3Product, elevationId });
 
 /** The scan to draw: the one under the cursor, the last real one before a missing volume, or the newest one. */
 function scanToShow(scans: readonly NexradScan[], cursor: NexradScan | null): NexradScan | null {
@@ -76,7 +81,7 @@ function scanToShow(scans: readonly NexradScan[], cursor: NexradScan | null): Ne
     return [...playable].reverse().find((s) => s.time <= cursor.time) ?? playable[0] ?? null;
 }
 
-function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, radar }: UseNexradMapLibreLayerProps) {
+function useNexradNativeLayer({ map, showNexrad, showTdwr, opacity, colormaps, currentZoom, radar }: UseNexradMapLibreLayerProps) {
     const { siteId: selectedSiteId, setSiteId, product, setProduct, angle, setAngle, volumes, volumesStatus, scans, preload, log, vcps, receiving } = radar;
     const [status, setStatus] = useState<NexradLayerStatus>(IDLE_STATUS);
     const [layerTick, setLayerTick] = useState(0);
@@ -94,17 +99,22 @@ function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, rada
     logRef.current = log;
 
     const supported = typeof window !== 'undefined' && isNexradSupported();
-    const active = show && supported;
-    const site = selectedSiteId ? NEXRAD_SITE_BY_ID.get(selectedSiteId) ?? null : null;
+    const active = (showNexrad || showTdwr) && supported;
+    const site = selectedSiteId ? radarStationOf(selectedSiteId) : null;
+    const tdwr = isTdwrSite(selectedSiteId);
     const budgets = useMemo(() => (typeof window === 'undefined' ? null : nexradBudgetsForDevice()), []);
     const scan = useMemo(() => scanToShow(scans, radar.scan), [scans, radar.scan]);
     const volume = useMemo(() => (scan ? volumes.find((v) => v.id === scan.volumeId) ?? null : null), [volumes, scan]);
 
-    const moment = NEXRAD_MOMENT_OF[product];
+    const moment = nexradMomentOf(product);
+    const foldColor = nexradFoldColor(product);
     const colormap = useMemo(() => resolveNexradColormap(product, colormaps) ?? createFallbackNexradColormap(product), [colormaps, product]);
     const valueRange = useMemo(() => getNexradValueRange(product, colormap), [colormap, product]);
 
-    const visibleSites = useMemo(() => filterNexradSitesByZoom(NEXRAD_SITES, currentZoom, selectedSiteId), [currentZoom, selectedSiteId]);
+    const visibleSites = useMemo(() => {
+        const nexrad = showNexrad ? filterNexradSitesByZoom(NEXRAD_SITES, currentZoom, selectedSiteId) : [];
+        return showTdwr ? [...nexrad, ...tdwrSitesWithRoom(TDWR_STATIONS, nexrad, currentZoom, selectedSiteId)] : nexrad;
+    }, [currentZoom, selectedSiteId, showNexrad, showTdwr]);
 
     const cancelAll = useCallback(() => {
         for (const sub of subsRef.current.values()) sub.cancel();
@@ -124,7 +134,7 @@ function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, rada
             budgetBytes: budgets.gpuFrameBytes,
             colormap,
             valueRange,
-            foldColor: NEXRAD_FOLD_COLOR[product] ?? null,
+            foldColor,
             opacity: opacityRef.current,
             onFrameShown: (info) => { logRef.current.shown(scanKeyOfFrame(info.key), info.provisional); setShownTick((t) => t + 1); },
             onFrameContent: (info) => { logRef.current.frame(scanKeyOfFrame(info.key), info); setShownTick((t) => t + 1); },
@@ -171,13 +181,13 @@ function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, rada
     useEffect(() => {
         const layer = layerRef.current;
         if (!layer) return;
-        layer.setColormap(colormap, valueRange, NEXRAD_FOLD_COLOR[product] ?? null);
+        layer.setColormap(colormap, valueRange, foldColor);
         if (lastProductRef.current !== product) {
             lastProductRef.current = product;
             cancelAll();
             layer.clearFrames();
         }
-    }, [cancelAll, colormap, product, valueRange, layerTick]);
+    }, [cancelAll, colormap, foldColor, product, valueRange, layerTick]);
 
     // --- ask for the frame under the cursor -------------------------------------------------------
     useEffect(() => {
@@ -190,7 +200,7 @@ function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, rada
             else setStatus({ level: 'loading-sweeps', message: `Loading ${site.id} volumes` });
             return;
         }
-        const keyOfScan = (s: NexradScan, v: NexradVolume) => frameKeyOf(site.id, v.id, moment, angle, usesLevel3(v, moment), s.occurrence);
+        const keyOfScan = (s: NexradScan, v: NexradVolume) => frameKeyOf(site.id, v.id, moment, angle, readsLevel3(v, moment), s.occurrence);
         const key = keyOfScan(scan, volume);
         layer.setTarget(key);
         const playable = playableScans(scans);
@@ -219,7 +229,7 @@ function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, rada
     function frameHandlers(key: string, volume: NexradVolume) {
         const layer = layerRef.current;
         const volumeId = volume.id;
-        const level3 = usesLevel3(volume, moment);
+        const level3 = readsLevel3(volume, moment);
         return {
             onVcp: ({ vcp, elevations }: { vcp: number; elevations: ElevationSummary[] }) => logRef.current.vcp(volumeId, vcp, elevations),
             onRevision: (r: NexradWorkerMessage & { type: 'revision' }) => {
@@ -253,7 +263,7 @@ function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, rada
         for (const s of scans) {
             const v = s.kind === 'scan' ? volumes.find((w) => w.id === s.volumeId) : undefined;
             if (!v) continue;
-            const key = frameKeyOf(site.id, v.id, moment, angle, usesLevel3(v, moment), s.occurrence);
+            const key = frameKeyOf(site.id, v.id, moment, angle, readsLevel3(v, moment), s.occurrence);
             wanted.add(key);
             const have = layer.has(key);
             if ((have && !have.provisional) || subsRef.current.has(key) || preloadSubsRef.current.has(key) || badKeysRef.current.has(key)) continue;
@@ -265,12 +275,13 @@ function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, rada
 
     // --- read one Level III volume's tilts, so the timeline knows the finished volumes' scans ------------------
     // Without it, a station opened on its live volume would list one estimated scan per finished volume until a frame
-    // of one of them was read; this needs only the product headers of the newest one.
+    // of one of them was read; this needs only the product headers of the newest one. A TDWR's listing already has them all.
     const level3Probe = useMemo(() => {
-        const finished = volumes.filter((v) => usesLevel3(v, moment));
+        if (tdwr) return null;
+        const finished = volumes.filter((v) => readsLevel3(v, moment));
         if (!finished.length || finished.some((v) => vcps[v.id]?.elevations.some((e) => e.startMs !== undefined))) return null;
         return finished[finished.length - 1];
-    }, [moment, vcps, volumes]);
+    }, [moment, tdwr, vcps, volumes]);
     useEffect(() => {
         const pipeline = pipelineRef.current;
         if (!pipeline || !site || !active || !level3Probe) return;
@@ -316,11 +327,12 @@ function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, rada
         void import('maplibre-gl').then(({ Marker }) => {
             if (cancelled) return;
             for (const s of visibleSites) {
-                const state: NexradStationVisualState = selectedSiteId === s.id ? 'selected' : 'available';
+                const terminal = isTdwrSite(s.id);
+                const state: NexradStationVisualState = selectedSiteId === s.id ? 'selected' : terminal ? 'terminal' : 'available';
                 const { html, width, height } = buildNexradStationHtml(s.id, state, currentZoom);
                 const element = document.createElement('div');
                 element.className = 'ew-nexrad-station-marker';
-                element.title = `${s.id} ${s.name}`;
+                element.title = `${s.id} ${s.name}${terminal ? ' (TDWR)' : ''}`;
                 element.style.width = `${width}px`;
                 element.style.height = `${height}px`;
                 element.style.cursor = 'pointer';
@@ -377,7 +389,7 @@ function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, rada
     const acquisition = useMemo(() => (shown ? {
         time: formatClock(shown.scanTimeMs),
         provisional: shown.provisional,
-        repeat: shownScan && shownScan.count > 1 ? `${shownScan.occurrence + 1}/${shownScan.count}` : null,
+        repeat: shownScan && shownScan.count > 1 ? `${tdwr ? 'Sweep' : 'SAILS'} ${shownScan.occurrence + 1}/${shownScan.count}` : null,
         arriving,
     } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` is read from the layer each render; its key, revision and tick say when it changed.
@@ -396,7 +408,7 @@ function useNexradNativeLayer({ map, show, opacity, colormaps, currentZoom, rada
             selection: { ...selection, elevation: resolved ? resolved.nominalAngle.toFixed(2) : selection.elevation },
             elevationOptions,
             acquisition,
-            productOptions: NEXRAD_PRODUCTS.map((value) => ({ value, label: getNexradProductLabel(value) })),
+            productOptions: stationProducts(site.id).map((value) => ({ value, label: getNexradProductLabel(value) })),
             onProductChange: setProduct,
             onElevationChange: (value) => setAngle(Number(value)),
             onClose: () => setSiteId(null),

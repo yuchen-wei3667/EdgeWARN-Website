@@ -6,7 +6,7 @@ import { GoesLoadStatus } from '@/components/Map/ui/GoesLoadStatus';
 import { isGoesCompositeId } from '@edgewarn/web-utils/goes';
 import { getMrmsProduct } from '@edgewarn/web-utils/mrms';
 import { acceptsColorTable } from '@/components/Map/hooks/useColorTables';
-import { getNexradProductLabel } from '@/components/Map/layers/nexrad/nexradProducts';
+import { getNexradProductLabel, nexradColorProduct } from '@/components/Map/layers/nexrad/nexradProducts';
 import { ColorTableControl } from './ColorTableControl';
 import styles from './layerPicker.module.css';
 
@@ -78,12 +78,13 @@ export function FamilyExtras({ source, activeId, layerState }: { source: string;
 
 /** Extra controls for a single row while it is on. */
 export function ToggleExtras({ id, layerState }: { id: string; layerState: LayerStateManager }) {
-    if (id === 'nexrad_station_radar') {
-        const product = layerState.nexradProduct;
+    if (TOGGLE_EXTRAS.has(id)) {
+        // Both networks draw a product with one colour table.
+        const product = nexradColorProduct(layerState.nexradProduct);
         return <ColorTableControl source="nexrad" product={product} label={getNexradProductLabel(product)} withRange />;
     }
     return null;
 }
 
 /** Single layers that show extra controls while on. */
-export const TOGGLE_EXTRAS: ReadonlySet<string> = new Set(['nexrad_station_radar']);
+export const TOGGLE_EXTRAS: ReadonlySet<string> = new Set(['nexrad_station_radar', 'tdwr_station_radar']);

@@ -15,7 +15,8 @@ export function useVisibleLayerOrder(
         const currentVisible = new Set<string>();
         if (layers.activeGoesProductId) currentVisible.add(layers.activeGoesProductId);
         if (layers.activeModelField) currentVisible.add(layers.activeModelField);
-        if (layers.showNexradRadar) currentVisible.add('nexrad_station_radar');
+        // One entry for both station networks: only one station is open at a time.
+        if (layers.showNexradRadar || layers.showTdwrRadar) currentVisible.add('nexrad_station_radar');
         if (layers.showCoCoRaHS) currentVisible.add('cocorahs');
         if (layers.showSpcStormReports) currentVisible.add('spc_storm_reports');
         if (layers.showNOHRSCDepth) currentVisible.add('nohrsc_depth');
@@ -48,6 +49,7 @@ export function useVisibleLayerOrder(
         layers.activeGoesProductId,
         layers.activeModelField,
         layers.showNexradRadar,
+        layers.showTdwrRadar,
         layers.showCoCoRaHS,
         layers.showNOHRSCDepth,
         layers.showNOHRSCSWE,

@@ -5,7 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { LayerState } from '@/types';
 import type { LayerStateManager } from '@/types/layers';
-import type { NexradProduct } from '@/types/nexrad';
+import { isTdwrSite } from '@/utils/nexrad/tdwr';
+import { isStationProduct } from '../layers/nexrad/nexradProducts';
 import { isGoesBandId, isGoesSectorId, DEFAULT_GOES_SECTOR, isGoesCompositeId } from '@edgewarn/web-utils/goes';
 import { getDataset, MAP_MODEL_IDS, type EnsembleProduct, type ModelId } from '@edgewarn/web-utils/models';
 import { parseModelParams } from '@/utils/models/params';
@@ -164,9 +165,12 @@ export function useMapUrlSync(props: Props): void {
             if (isGoesSectorId(request.goesSector)) layers.setGoesSector(request.goesSector);
         }
         if (request.nexrad) {
-            layers.setShowNexradRadar(true);
-            layers.setNexradSiteId(request.nexrad.site);
-            if (request.nexrad.product) layers.setNexradProduct(request.nexrad.product as NexradProduct);
+            const { site, product } = request.nexrad;
+            if (isTdwrSite(site)) layers.setShowTdwrRadar(true);
+            else layers.setShowNexradRadar(true);
+            layers.setNexradSiteId(site);
+            // A product this station does not have leaves it on reflectivity.
+            if (product && isStationProduct(site, product)) layers.setNexradProduct(product);
             if (request.nexrad.angle !== null) layers.setNexradAngle(request.nexrad.angle);
         }
         onArchive(request.archive);

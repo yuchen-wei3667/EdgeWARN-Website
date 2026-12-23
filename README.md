@@ -12,8 +12,8 @@ about safety, use official NWS products and instructions from local authorities.
 
 ## Features
 
-- **Interactive map** (`/interactive-map`): MRMS and NEXRAD radar (Level III and Level II), GOES satellite,
-  lightning, storm cells, NWS alerts, SPC and WPC outlooks, discussions and storm reports, with a timeline,
+- **Interactive map** (`/interactive-map`): MRMS and NEXRAD radar (Level III and Level II), TDWR airport radar,
+  GOES satellite, lightning, storm cells, NWS alerts, SPC and WPC outlooks, discussions and storm reports, with a timeline,
   playback, split view, radar volume tools and an archive mode back to 2021.
 - **Forecast dashboard** (`/dashboard`): a briefing for a place, with hourly, daily, heat and cold, and extreme
   weather pages.
