@@ -65,7 +65,7 @@ Read [`styling/STYLING.md`](styling/STYLING.md) before any CSS or visual change.
 - New map overlays need a URL token; see [`src/components/Map/url/README.md`](src/components/Map/url/README.md).
 - Comments explain what the code does and why, in plain words. Don't point at documents that are not in the
   repository.
-- `AGENTS.md` has a longer map of the code.
+- `AGENTS.md` has a short map of the code.
 
 ## Commits and pull requests
 
