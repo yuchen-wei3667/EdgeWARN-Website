@@ -1,5 +1,6 @@
 import { DEFAULT_MRMS_PRODUCT } from '@edgewarn/web-utils/mrms';
 import { PRECIP_TYPE_PRODUCT } from '@/utils/mrms/precipType';
+import type { RiverCategory } from '@/utils/rivers/riverStage';
 
 /**
  * Map configuration constants
@@ -27,6 +28,16 @@ export const WPC_ERO_COLORS: Record<string, string> = {
     'Slight': '#ffff00',        // Yellow
     'Moderate': '#ff0000',      // Red
     'High': '#ff00ff'           // Pink
+};
+
+// NWS river flood categories, as NOAA's National Water Prediction Service maps draw them (shared by the map's
+// river gauges and the dashboard's river card). `none` is a gauge below its action stage.
+export const RIVER_STAGE_COLORS: Record<RiverCategory, string> = {
+    none: '#00ff00',     // No flooding (Green)
+    action: '#ffff00',   // Action stage (Yellow)
+    minor: '#ff9900',    // Minor (Orange)
+    moderate: '#ff0000', // Moderate (Red)
+    major: '#cc33ff',    // Major (Purple)
 };
 
 // SPC Day 4-8 severe areas (15% and 30% probability of severe storms within 25 miles), shared by the map

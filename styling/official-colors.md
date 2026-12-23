@@ -12,6 +12,7 @@ recognise them, so we copy them exactly and never restyle, tint for mood, or bor
 | SPC categorical outlook | `SPC_OUTLOOK_COLORS` | SPC layer, Severe page, home edges |
 | SPC probabilistic outlook | `SPC_PROB_COLORS` | SPC layer |
 | WPC excessive rainfall | `WPC_ERO_COLORS` | WPC ERO layer, Severe page |
+| NWS river flood categories | `RIVER_STAGE_COLORS` | River gauges, their popup and key, the dashboard's river card |
 | Radar, satellite and model colour scales | `public/colormaps.json`, parsed by `utils/colormaps/bundle.ts` | MRMS, GOES, NEXRAD and model shaders, legends, the timeline colour scale |
 
 When CSS needs one of these colours, copy the hex into the module's token block with a comment that it must equal
@@ -84,6 +85,18 @@ while keeping the official fill. Outlook washes behind text use the category col
 | 45% | `#800080` |
 | 60% | `#104e8b` |
 | Significant | `#000000` (hatched) |
+
+### NWS river flood categories
+
+| Category | Colour |
+|---|---|
+| No flooding | `#00ff00` |
+| Action stage | `#ffff00` |
+| Minor | `#ff9900` |
+| Moderate | `#ff0000` |
+| Major | `#cc33ff` |
+
+These reach CSS as custom properties written from `RIVER_STAGE_COLORS`, so no stylesheet copies them.
 
 ### WPC excessive rainfall
 
