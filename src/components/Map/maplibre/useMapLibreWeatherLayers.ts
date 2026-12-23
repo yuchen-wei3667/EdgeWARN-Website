@@ -192,7 +192,7 @@ export function useMapLibreWeatherLayers({
         precipUnit: settings.precipUnit,
     });
 
-    const { isLoading: nwsAlertsLoading } = useNWSMapLibreLayer({
+    const { isLoading: nwsAlertsLoading, loadFailed: nwsAlertsFailed } = useNWSMapLibreLayer({
         map: mapInstance,
         apiRef,
         showNWSAlerts: layers.showNWSAlerts,
@@ -381,6 +381,7 @@ export function useMapLibreWeatherLayers({
         nwsFeatures,
         nwsFeaturesWithGeometry,
         anyAlertsLoading: nwsAlertsLoading,
+        nwsAlertsFailed,
         cycloneStatus,
         getRawValueAt,
         model,
