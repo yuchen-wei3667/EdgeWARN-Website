@@ -58,7 +58,7 @@ interface Options {
     look: PanelLook;
     /** The 3D height view's scale for the panel's own field (its layers stay flat); null while the map is flat. */
     relief?: number | null;
-    /** The map's camera never moves (an export). */
+    /** The map's camera never moves and each frame is drawn once (an export). */
     fixedView?: boolean;
 }
 
@@ -113,7 +113,7 @@ function useOverlaySlot({ slot, map, model, layer, frameAt, validMs, preloadTime
     });
     const linesDrawn = useModelContours({
         kind: 'field', sourceId: `model-field-contours-${slot + 1}`, map, enabled: !!layer && draw === 'lines', frame: draw === 'lines' ? frame : null,
-        preloadFrames: draw === 'lines' ? preload : [], strictFrames: false, interval, unit: unitSuffix(def), color: MODEL_CONTOUR_STYLE.fieldLines[slot + 1], look: look.contours,
+        preloadFrames: draw === 'lines' ? preload : [], strictFrames: false, interval, unit: unitSuffix(def), color: MODEL_CONTOUR_STYLE.fieldLines[slot + 1], look: look.contours, once: fixedView,
     });
     const drawableAt = (time: number) => {
         if (!filled) return true;
@@ -189,7 +189,7 @@ export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps,
     });
     const linesDrawn = useModelContours({
         kind: 'field', sourceId: 'model-field-contours-0', map: enabled ? map : null, enabled: enabled && draw === 'lines', frame: draw === 'lines' ? frame : null,
-        preloadFrames: draw === 'lines' ? preloadFrames : [], strictFrames: false, interval, unit: unitSuffix(fieldDef), color: MODEL_CONTOUR_STYLE.fieldLines[0], look: look.contours,
+        preloadFrames: draw === 'lines' ? preloadFrames : [], strictFrames: false, interval, unit: unitSuffix(fieldDef), color: MODEL_CONTOUR_STYLE.fieldLines[0], look: look.contours, once: fixedView,
     });
     const slotLayer = (i: number): PanelLayer | null => {
         const l = stack[i];

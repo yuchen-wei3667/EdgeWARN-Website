@@ -19,7 +19,9 @@ const FONT_BOLD = ['Noto Sans Bold'];
 type Data = { lines: GeoJSON.FeatureCollection<GeoJSON.LineString>; centers: GeoJSON.FeatureCollection<GeoJSON.Point> };
 const EMPTY: Data = { lines: { type: 'FeatureCollection', features: [] }, centers: { type: 'FeatureCollection', features: [] } };
 
-/** Finished sets by frame id, newest last, so looping and scrubbing never contour twice. */
+const contourId = (frameId: string, interval?: number) => `${frameId}${interval !== undefined ? `~${interval}` : ''}`;
+
+/** Finished sets by `contourId`, newest last, so looping and scrubbing never contour twice. */
 const cache = new ExpiringMap<string, Data>();
 function remember(id: string, data: Data): void {
     cache.delete(id);
@@ -38,7 +40,7 @@ const lineWidth = (scale: number, extra = 0) => ['interpolate', ['linear'], ['zo
  * decoded, so no tile of it comes to this thread. Null when the frame is missing or not published.
  */
 async function loadContours(frame: ModelFrameRef, priority: number, subs: Set<ModelSubscription>, interval?: number): Promise<Data | null> {
-    const id = `${modelFrameId(frame)}${interval !== undefined ? `~${interval}` : ''}`;
+    const id = contourId(modelFrameId(frame), interval);
     const hit = cache.get(id);
     if (hit) { remember(id, hit); return hit; }
     let set: ModelContourSet | null = null;
@@ -88,13 +90,15 @@ interface Props {
     preloadFrames: readonly ModelFrameRef[];
     strictFrames?: boolean;
     look?: ContourLook;
+    /** Each hour is drawn once and never again (an export), so its contours are forgotten when the next hour comes. */
+    once?: boolean;
 }
 
 /**
  * Cached labeled scalar contours, with pressure centers for MSLP. Shared by both map surfaces. Returns whether the lines of
  * `frame` are on screen, or there are none to draw; an export waits for them.
  */
-export function useModelContours({ kind, sourceId, interval, color = STYLE.line, unit, map, enabled, frame, preloadFrames, strictFrames = false, look = DEFAULT_LOOK }: Props): boolean {
+export function useModelContours({ kind, sourceId, interval, color = STYLE.line, unit, map, enabled, frame, preloadFrames, strictFrames = false, look = DEFAULT_LOOK, once = false }: Props): boolean {
     const scale = STYLE.weights[look.weight];
     const labels = look.labels ? 'visible' : 'none';
     const LINE_SOURCE = sourceId ?? (kind === 'pressure' ? 'model-isobars' : kind === 'height' ? 'model-height-contours' : 'model-field-contours');
@@ -266,10 +270,13 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
             // An hour without contours has nothing to wait for.
             else setDrawnFrame(frameKey);
         }).catch(() => { setDrawnFrame(frameKey); /* the hour stays as it was; the next change tries again */ });
-        return () => { wantedRef.current = null; };
+        return () => {
+            wantedRef.current = null;
+            if (once) cache.delete(contourId(modelFrameId(frame), interval));
+        };
     // `frame` is identified by its key; a new map starts empty and needs the hour drawn again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [map, enabled, frameKey, strictFrames, interval]);
+    }, [map, enabled, frameKey, strictFrames, interval, once]);
 
     // The rest of the timeline, for playback.
     const preloadKey = preloadFrames.map((f) => modelFrameId(f)).join(',');

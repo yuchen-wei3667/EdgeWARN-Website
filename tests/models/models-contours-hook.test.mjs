@@ -46,6 +46,8 @@ function contoursOnFakeMap() {
     return {
         drawn: (id, props) => { at = 0; return exports.useModelContours({ kind: 'pressure', map, enabled: true, frame: id && { id }, preloadFrames: [], ...props }); },
         load: async (id, set = { lines: [], centers: [] }) => { answers.get(id)(set); await new Promise(setImmediate); },
+        requested: id => answers.has(id),
+        forgetRequests: () => answers.clear(),
         idle: () => { const run = waiting; waiting = []; run.forEach(fn => fn()); },
     };
 }
@@ -71,6 +73,20 @@ test('the previous hour\'s contours do not count for the next hour', async () =>
     await env.load('f2');
     env.idle();
     assert.equal(env.drawn('f2'), true);
+});
+
+test('contours are kept for a map that can step back and forgotten for one that draws each hour once', async () => {
+    const asksAgain = async props => {
+        const env = contoursOnFakeMap();
+        env.drawn('f1', props);
+        await env.load('f1');
+        env.drawn('f2', props);
+        env.forgetRequests();
+        env.drawn('f1', props);
+        return env.requested('f1');
+    };
+    assert.equal(await asksAgain(), false);
+    assert.equal(await asksAgain({ once: true }), true);
 });
 
 test('there is nothing to wait for with contours off, no frame, or an hour that has none', async () => {

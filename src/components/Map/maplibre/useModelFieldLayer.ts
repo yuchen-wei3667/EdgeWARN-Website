@@ -70,7 +70,7 @@ interface Props {
     backgroundPreload?: boolean;
     strictFrames?: boolean;
     retainPreviousFrame?: boolean;
-    /** The camera never moves (an export), so only the tiles in view load. Read when the layer is made. */
+    /** The camera never moves and each frame is drawn once (an export): only the tiles in view load, and frames already drawn are forgotten. Read when the layer is made. */
     fixedView?: boolean;
     /** The MapLibre layer id, for a second field drawn on the same map. */
     layerId?: string;
@@ -119,7 +119,7 @@ export function useModelFieldLayer({
         return { ...resolved, display: { ...resolved.display, name } };
     }, [field, colormaps, units, product, member, thresholdOp, thresholdValue]);
 
-    const isobarsDrawn = useModelContours({ kind: 'pressure', map, enabled: isobars !== null, frame: isobars?.frame ?? null, preloadFrames: isobars?.preload ?? [], strictFrames: strictFrames && !retainPreviousFrame, look: contourLook });
+    const isobarsDrawn = useModelContours({ kind: 'pressure', map, enabled: isobars !== null, frame: isobars?.frame ?? null, preloadFrames: isobars?.preload ?? [], strictFrames: strictFrames && !retainPreviousFrame, look: contourLook, once: fixedView });
     // Fields with automatic GPH contours share the height overlay, independent of MSLP.
     const heightField = autoHeightContours ? heightContourFieldForModel(fieldId, model, product) : null;
     const heightFrame = frame && heightField ? { ...frame, fieldId: heightField.id } : null;
@@ -127,7 +127,7 @@ export function useModelFieldLayer({
         const height = heightContourFieldForModel(f.fieldId, f.model, f.product);
         return height ? [{ ...f, fieldId: height.id }] : [];
     });
-    const heightsDrawn = useModelContours({ kind: 'height', map, enabled: heightField !== null, frame: heightFrame, preloadFrames: heightPreload, strictFrames: strictFrames && !retainPreviousFrame, look: contourLook });
+    const heightsDrawn = useModelContours({ kind: 'height', map, enabled: heightField !== null, frame: heightFrame, preloadFrames: heightPreload, strictFrames: strictFrames && !retainPreviousFrame, look: contourLook, once: fixedView });
     const frameKey = frame ? modelFrameId(frame) : null;
 
     // A computed ensemble product reads many members: how far along it is, and how many it found once done.

@@ -53,7 +53,10 @@ interface ModelMapLibreLayerOptions {
     settleMs?: number;
     strictFrames?: boolean;
     retainPreviousFrame?: boolean;
-    /** The camera never moves (an export): only the tiles in view load, without the ring around them or the overview under them. */
+    /**
+     * The camera never moves and each frame is drawn once (an export): only the tiles in view load, without the ring around
+     * them or the overview under them, and the tiles of frames already drawn are dropped.
+     */
     fixedView?: boolean;
     onFrameFailed?: (frameId: string) => void;
     onFrameInvalidated?: (frameId: string) => void;
@@ -225,6 +228,8 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
     private target: ModelFrameRef | null = null;
     /** The frame being drawn; it stays on screen until the target is drawable. */
     private shown: string | null = null;
+    /** The frame drawn before `shown`, which a fixed view never draws again. */
+    private passed: string | null = null;
     private playing = false;
     private preloadFrames: ModelFrameRef[] = [];
     /** Preloaded frames load at the level on screen, instead of the coarser one used while playing. */
@@ -311,12 +316,14 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         this.retainFrames();
         if (this.targetFrame) this.pipeline.setPinned(this.targetFrame, true, this);
         this.unsubscribeEvict = this.pipeline.onEvict((tile) => {
+            // The pipeline is shared: most evictions are of tiles only another map's layer has drawn.
+            const drawn = this.store.has(tile.frame, tile.key);
             this.store.evict(tile);
             this.options.onFrameInvalidated?.(tile.frame);
             this.preloadSubs.get(tile.frame)?.sub.cancel();
             this.preloadSubs.delete(tile.frame);
             if (tile.pinned && !this.disposed && !this.events.contextLost) this.events.handleMove();
-            this.map?.triggerRepaint();
+            if (drawn) this.map?.triggerRepaint();
         });
         this.events.attach(map);
         this.refresh();
@@ -487,6 +494,8 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
             this.options.onFrameShown?.(null);
         }
         this.retainFrames();
+        // Here rather than when the next frame is shown: the step redraws the map anyway.
+        if (this.passed && this.options.fixedView) this.pipeline.dropFrames(this.passed);
         this.refresh();
         return this;
     }
@@ -782,6 +791,7 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         const frame = this.targetFrame;
         if (!frame || this.shown === frame) return;
         if (this.shown) this.pipeline.setPinned(this.shown, false, this);
+        this.passed = this.shown;
         this.shown = frame;
         this.drawField = this.field;
         this.drawColormap = this.colormap;

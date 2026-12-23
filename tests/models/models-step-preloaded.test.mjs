@@ -72,6 +72,41 @@ test('a fixed view loads only the tiles in view, ahead and for the frame itself,
     layer.dispose();
 });
 
+test('a fixed view drops the tiles of a drawn frame once the job steps past the next one; a map that can step back keeps them', () => {
+    const left = options => {
+        const { layer, pipeline, requests } = setup(options);
+        for (const minutes of [60, 120]) {
+            for (const key of preloaded(layer, requests, minutes)) pipeline.cache.add(`${minutes}/${key.level}/${key.tx}/${key.ty}`, tileOf(modelFrameId(ref(minutes)), key));
+            layer.setFrame(ref(minutes));
+            layer.reportDrawable();
+        }
+        layer.setPreload([], true);
+        assert.ok(pipeline.tilesOf(modelFrameId(ref(60))).length > 0, 'kept while its successor is being drawn');
+        layer.setFrame(ref(180));
+        const counts = [60, 120].map(minutes => pipeline.tilesOf(modelFrameId(ref(minutes))).length > 0);
+        layer.dispose();
+        return counts;
+    };
+    assert.deepEqual(left(), [true, true]);
+    assert.deepEqual(left({ fixedView: true }), [false, true]);
+});
+
+test('a layer redraws for an evicted tile only when it had drawn it', () => {
+    const { layer, pipeline } = setup();
+    const events = { on() {}, off() {}, getContainer: () => ({}), getCanvas: () => ({ addEventListener() {}, removeEventListener() {} }) };
+    let redraws = 0;
+    layer.onAdd({ ...layer.map, ...events, triggerRepaint: () => { redraws++; } });
+    const mine = tileOf(modelFrameId(ref(60)), { level: 0, tx: 0, ty: 0 }), other = tileOf(modelFrameId(ref(60)), { level: 0, tx: 1, ty: 0 });
+    for (const [id, tile] of [['mine', mine], ['other', other]]) pipeline.cache.add(id, tile);
+    layer.store.uploaded(mine, 'texture');
+    redraws = 0;
+    pipeline.cache.remove('other', other, true);
+    assert.equal(redraws, 0, 'another map\'s tile');
+    pipeline.cache.remove('mine', mine, true);
+    assert.equal(redraws, 1);
+    layer.dispose();
+});
+
 test('a fixed view uploads every waiting tile in one draw, a map that can move only a few', () => {
     const uploadsPerDraw = options => {
         const { layer } = setup(options);
