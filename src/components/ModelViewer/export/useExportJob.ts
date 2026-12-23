@@ -92,6 +92,7 @@ export function useExportJob({ state, dispatch, mode, fps, format, strictFormat,
 
     const t = state.times[state.index];
     const { drawable, failed, shownFrame, barbsDrawn } = panel.layer;
+    const { contoursDrawn } = panel;
     useEffect(() => {
         if (state.phase !== 'loading' || !map || t === undefined) return;
         // Until the panel addresses a frame for this time (its catalog is still loading) there is nothing to wait for yet.
@@ -100,14 +101,14 @@ export function useExportJob({ state, dispatch, mode, fps, format, strictFormat,
         const shown = panel.frame !== null && shownFrame === modelFrameId(panel.frame);
         dispatch({
             type: 'observe',
-            // Wind barbs draw after the frame is shown, from its readout data; the capture waits for them.
-            drawable: shown && panel.drawableAt(t) && barbsDrawn,
+            // Wind barbs draw after the frame is shown, from its readout data, and contours load apart from it; the capture waits for both.
+            drawable: shown && panel.drawableAt(t) && barbsDrawn && contoursDrawn,
             failed: addressed && !panel.drawableAt(t) && panel.readyAt(t),
             basemapIdle: map.areTilesLoaded(),
         });
         // The layer's sets, the frame on screen and the idle tick are what change while a frame loads.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state.phase, state.index, map, drawable, failed, shownFrame, barbsDrawn, idleTick, panel.frame]);
+    }, [state.phase, state.index, map, drawable, failed, shownFrame, barbsDrawn, contoursDrawn, idleTick, panel.frame]);
 
     useEffect(() => {
         if (!map || t === undefined) return;

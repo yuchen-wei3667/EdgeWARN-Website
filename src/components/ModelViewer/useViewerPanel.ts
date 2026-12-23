@@ -108,7 +108,7 @@ function useOverlaySlot({ slot, map, model, layer, frameAt, validMs, preloadTime
         strictFrames: true, retainPreviousFrame: true, layerId: `model-layer-${slot + 1}`, bands: draw === 'bands' ? interval : null, autoHeightContours: false,
         barbSpacingPx: look.wind.barbPx,
     });
-    useModelContours({
+    const linesDrawn = useModelContours({
         kind: 'field', sourceId: `model-field-contours-${slot + 1}`, map, enabled: !!layer && draw === 'lines', frame: draw === 'lines' ? frame : null,
         preloadFrames: draw === 'lines' ? preload : [], strictFrames: false, interval, unit: unitSuffix(def), color: MODEL_CONTOUR_STYLE.fieldLines[slot + 1], look: look.contours,
     });
@@ -122,7 +122,7 @@ function useOverlaySlot({ slot, map, model, layer, frameAt, validMs, preloadTime
         const ref = frameAt(layer.field, time);
         return !ref || fill.drawable.has(modelFrameId(ref)) || fill.failed.has(modelFrameId(ref));
     };
-    return { layer, def, draw, interval, frame, fill, drawableAt, readyAt, legend: layer && showsFill(draw) ? fill.displayColormap : null };
+    return { layer, def, draw, interval, frame, fill, drawableAt, readyAt, contoursDrawn: linesDrawn && fill.contoursDrawn, legend: layer && showsFill(draw) ? fill.displayColormap : null };
 }
 
 export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, playing, storm, look, relief = null }: Options) {
@@ -184,7 +184,7 @@ export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps,
         showBarbs: (draw === 'barbs' || showBarbs) && dataset.capabilities.barbs, isPlaying: playing, backgroundPreload: true, strictFrames: true, retainPreviousFrame: true,
         bands: draw === 'bands' ? interval : null, contourLook: look.contours, barbSpacingPx: look.wind.barbPx, relief,
     });
-    useModelContours({
+    const linesDrawn = useModelContours({
         kind: 'field', sourceId: 'model-field-contours-0', map: enabled ? map : null, enabled: enabled && draw === 'lines', frame: draw === 'lines' ? frame : null,
         preloadFrames: draw === 'lines' ? preloadFrames : [], strictFrames: false, interval, unit: unitSuffix(fieldDef), color: MODEL_CONTOUR_STYLE.fieldLines[0], look: look.contours,
     });
@@ -215,5 +215,7 @@ export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps,
     };
     /** The colour scales on screen, the panel's own first: a field drawn only as lines has none. */
     const legends = [...(showsFill(draw) ? [layer.displayColormap] : []), ...overlays.map(o => o.legend)].filter((c): c is Colormap => c !== null);
-    return { ...catalog, map, index, step, frame, layer, status, unavailable, readyAt, drawableAt, draw, interval, overlays, legends };
+    /** Every contour line of the frame is on screen: they load apart from the fields, so an export waits for them too. */
+    const contoursDrawn = layer.contoursDrawn && linesDrawn && overlays.every(o => o.contoursDrawn);
+    return { ...catalog, map, index, step, frame, layer, status, unavailable, readyAt, drawableAt, contoursDrawn, draw, interval, overlays, legends };
 }

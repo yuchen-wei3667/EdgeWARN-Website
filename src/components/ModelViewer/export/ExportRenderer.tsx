@@ -60,7 +60,8 @@ const NO_CONTEXT = 'Not enough graphics memory; close other panels and try again
 export function ExportRenderer({ job, catalog, quality, colormaps, tempUnit, windSpeedUnit, storm, tracks, onState, onDone, onFail }: Props) {
     // The studio and /automation/models both draw the way this device's /models does.
     const { settings } = useSettings();
-    const { mapContainerRef, mapInstance } = useMapLibreMapInstance(quality, { pixelRatio: 1, preserveDrawingBuffer: true });
+    // Without a symbol fade the map stops drawing once a frame is complete, instead of redrawing it at full size through every fade.
+    const { mapContainerRef, mapInstance } = useMapLibreMapInstance(quality, { pixelRatio: 1, preserveDrawingBuffer: true, fadeDuration: 0 });
     const [ready, setReady] = useState<MapLibreMap | null>(null);
 
     useEffect(() => {

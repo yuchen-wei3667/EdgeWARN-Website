@@ -117,7 +117,7 @@ export function useModelFieldLayer({
         return { ...resolved, display: { ...resolved.display, name } };
     }, [field, colormaps, units, product, member, thresholdOp, thresholdValue]);
 
-    useModelContours({ kind: 'pressure', map, enabled: isobars !== null, frame: isobars?.frame ?? null, preloadFrames: isobars?.preload ?? [], strictFrames: strictFrames && !retainPreviousFrame, look: contourLook });
+    const isobarsDrawn = useModelContours({ kind: 'pressure', map, enabled: isobars !== null, frame: isobars?.frame ?? null, preloadFrames: isobars?.preload ?? [], strictFrames: strictFrames && !retainPreviousFrame, look: contourLook });
     // Fields with automatic GPH contours share the height overlay, independent of MSLP.
     const heightField = autoHeightContours ? heightContourFieldForModel(fieldId, model, product) : null;
     const heightFrame = frame && heightField ? { ...frame, fieldId: heightField.id } : null;
@@ -125,7 +125,7 @@ export function useModelFieldLayer({
         const height = heightContourFieldForModel(f.fieldId, f.model, f.product);
         return height ? [{ ...f, fieldId: height.id }] : [];
     });
-    useModelContours({ kind: 'height', map, enabled: heightField !== null, frame: heightFrame, preloadFrames: heightPreload, strictFrames: strictFrames && !retainPreviousFrame, look: contourLook });
+    const heightsDrawn = useModelContours({ kind: 'height', map, enabled: heightField !== null, frame: heightFrame, preloadFrames: heightPreload, strictFrames: strictFrames && !retainPreviousFrame, look: contourLook });
     const frameKey = frame ? modelFrameId(frame) : null;
 
     // A computed ensemble product reads many members: how far along it is, and how many it found once done.
@@ -273,7 +273,7 @@ export function useModelFieldLayer({
     // Whether this field stands as heights in the 3D view (else it draws flat on the tilted map), so the height slider shows only for it.
     const reliefSupported = supportsRelief(field, colormap?.stored ?? null);
 
-    return { field, reliefSupported, status: modelLoadingStatus(status, loadingMessage), loadingMessage, members, membersUsed, failed, displayColormap: retainPreviousFrame && shownFrame ? shownColormap : colormap?.display ?? null, shownFrame, drawable, barbsDrawn, getValueAt };
+    return { field, reliefSupported, status: modelLoadingStatus(status, loadingMessage), loadingMessage, members, membersUsed, failed, displayColormap: retainPreviousFrame && shownFrame ? shownColormap : colormap?.display ?? null, shownFrame, drawable, barbsDrawn, contoursDrawn: isobarsDrawn && heightsDrawn, getValueAt };
 }
 
 function toSample(

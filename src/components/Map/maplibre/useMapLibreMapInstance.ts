@@ -29,9 +29,11 @@ interface MapInstanceOptions {
     pixelRatio?: number;
     /** Keep the drawing buffer after compositing so the canvas can be read back (export capture). Fixed at creation. */
     preserveDrawingBuffer?: boolean;
+    /** Milliseconds symbols take to fade in; 0 draws them whole in their first frame (export capture). Fixed at creation. */
+    fadeDuration?: number;
 }
 
-export function useMapLibreMapInstance(mapRenderQuality: MapRenderQuality, { globe = false, pixelRatio, preserveDrawingBuffer = false }: MapInstanceOptions = {}) {
+export function useMapLibreMapInstance(mapRenderQuality: MapRenderQuality, { globe = false, pixelRatio, preserveDrawingBuffer = false, fadeDuration }: MapInstanceOptions = {}) {
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
     const mapInstanceRef = useRef<MapLibreMap | null>(null);
     const sidebarRafRef = useRef<number | null>(null);
@@ -40,6 +42,7 @@ export function useMapLibreMapInstance(mapRenderQuality: MapRenderQuality, { glo
     const mapRenderQualityRef = useRef(mapRenderQuality);
     const globeRef = useRef(globe);
     const preserveDrawingBufferRef = useRef(preserveDrawingBuffer);
+    const fadeDurationRef = useRef(fadeDuration);
     const pixelRatioRef = useRef(pixelRatio);
     useEffect(() => {
         pixelRatioRef.current = pixelRatio;
@@ -96,6 +99,7 @@ export function useMapLibreMapInstance(mapRenderQuality: MapRenderQuality, { glo
                                 mapRenderQualityRef.current,
                                 window.devicePixelRatio,
                             ),
+                            ...(fadeDurationRef.current !== undefined ? { fadeDuration: fadeDurationRef.current } : {}),
                             ...(preserveDrawingBufferRef.current ? { canvasContextAttributes: { preserveDrawingBuffer: true } } : {}),
                         }) as MapLibreMap;
                     } catch (error) {
