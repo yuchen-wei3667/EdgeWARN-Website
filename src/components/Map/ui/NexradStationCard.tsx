@@ -22,7 +22,7 @@ export function NexradStationCard({ cardState, receivingText = null, announcemen
     const { site, selection, productOptions, elevationOptions, acquisition } = cardState;
     const title = `${site.id} - ${getNexradProductLabel(selection.product)}`;
     const subtext = acquisition
-        ? `Scan ${acquisition.time}${acquisition.repeat ? ` · SAILS ${acquisition.repeat}` : ''}${acquisition.arriving ? ' · arriving' : ''}${acquisition.provisional ? ', waiting for the Doppler cut' : ''}`
+        ? `Scan ${acquisition.time}${acquisition.repeat ? ` · ${acquisition.repeat}` : ''}${acquisition.arriving ? ' · arriving' : ''}${acquisition.provisional ? ', waiting for the Doppler cut' : ''}`
         : 'Loading scan';
 
     return (
@@ -33,7 +33,7 @@ export function NexradStationCard({ cardState, receivingText = null, announcemen
                         <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
                             <Radio size={16} />
                         </span>
-                        <div className="min-w-0">
+                        <div className="min-w-0" title={site.name}>
                             <div className="truncate text-sm font-semibold tracking-wide text-slate-50">{title}</div>
                             <div className="truncate text-[11px] text-slate-400">{subtext}</div>
                             {receivingText && <div className="truncate text-[11px] text-amber-300">{receivingText}</div>}
@@ -63,7 +63,7 @@ export function NexradStationCard({ cardState, receivingText = null, announcemen
                         type="button"
                         onClick={cardState.onClose}
                         className="ml-auto shrink-0 rounded-xl p-2 text-slate-500 transition hover:bg-slate-900 hover:text-slate-200"
-                        aria-label="Close NEXRAD card"
+                        aria-label={`Close station ${site.id}`}
                     >
                         <X size={16} />
                     </button>

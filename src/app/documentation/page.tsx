@@ -44,7 +44,7 @@ const MODEL_DATASETS = modelDocRows();
 const DATA_SOURCES: Array<[data: string, source: string]> = [
   ['Alerts', 'National Weather Service'],
   ['Radar mosaic', 'NOAA MRMS'],
-  ['Station radar', 'NEXRAD Level III for finished scans, Level II for the scan arriving, through Unidata on AWS'],
+  ['Station radar', 'NEXRAD Level III for finished scans, Level II for the scan arriving, TDWR Level III, through Unidata on AWS'],
   ['TVS', 'NWS Level III TVS product'],
   ['Satellite', 'NOAA GOES-East'],
   ['Models', modelSourceText()],
@@ -132,7 +132,7 @@ export default function Documentation() {
                 <li>Outlooks that cover several days (SPC convective, WPC excessive rainfall, WSSI) have a chip per day.</li>
               </ul>
               <p>
-                Radar comes from MRMS, NOAA&apos;s national mosaic, or from a single NEXRAD station (see{' '}
+                Radar comes from MRMS, NOAA&apos;s national mosaic, or from a single NEXRAD or airport radar station (see{' '}
                 <a href="#nexrad">Station radar</a>). Satellite is GOES-East, as CONUS, Full Disk or the two mesoscale
                 sectors, in single bands or RGB composites.
               </p>
@@ -192,7 +192,7 @@ export default function Documentation() {
                 <li>They read MRMS 3D reflectivity, differential reflectivity (ZDR) and correlation coefficient at 33 heights.</li>
                 <li>
                   With a NEXRAD station open, they read that station&apos;s scan instead. Reflectivity reaches 460 km from
-                  the radar and dual-pol 300 km. A shape wholly outside that range says it is out of range and loads
+                  the radar and dual-pol 300 km. With an airport radar open, they stay on MRMS. A shape wholly outside that range says it is out of range and loads
                   nothing.
                 </li>
                 <li>Drawing again replaces the old line or box. Closing the window removes both.</li>
@@ -232,6 +232,13 @@ export default function Documentation() {
                   is late or the station is offline.
                 </li>
               </ul>
+              <p>
+                <strong>TDWR Airport Radar</strong> adds the 45 radars that watch for wind shear beside large airports,
+                in violet. They open in the same card. In severe weather they scan the lowest tilt about once a minute,
+                in finer detail than NEXRAD but only out to 89 km. Choose <strong>Long-Range Reflectivity</strong> to
+                see 417 km. They carry reflectivity and velocity only, and the velocity comes already dealiased, so
+                isolated fast winds in it can be errors.
+              </p>
               <p>
                 The open station&apos;s tornado vortex signatures show for the scan under the playhead:{' '}
                 <span className={styles.swatch} data-tone="tvs" aria-hidden="true" />red for a TVS and{' '}

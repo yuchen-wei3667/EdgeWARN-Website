@@ -6,7 +6,7 @@ import { NexradDecoder, readVcpFromPrefix, ChunkSequence, ElevationAssembler, bu
 import type { CutKind, Vcp, ElevationSink } from '@edgewarn/web-utils/nexrad';
 import { archiveObjectUrl, chunkObjectUrl, listChunks } from '@edgewarn/web-utils/nexrad/feed';
 import type { ChunkObject } from '@edgewarn/web-utils/nexrad/feed';
-import { readLevel3Vcp, runLevel3Job } from './level3/level3Job.ts';
+import { readLevel3Vcp, runLevel3Job, runLevel3Product } from './level3/level3Job.ts';
 import type { NexradPrefixStore } from './prefixCache.ts';
 import { transferListOf } from './protocol.ts';
 import type { ElevationSummary, NexradJob, NexradWorkerMessage } from './protocol.ts';
@@ -61,7 +61,8 @@ export async function runNexradJob(job: NexradJob, deps: JobRunnerDeps): Promise
     if (deps.signal.aborted) local.abort();
     try {
         const level3 = { fetcher: deps.fetcher, signal: local.signal, post: deps.post, level3Url: deps.level3Url };
-        if (job.source.kind === 'level3') await (job.vcpOnly ? readLevel3Vcp(job, level3) : runLevel3Job(job, level3, state));
+        if (job.source.kind === 'level3-product') await runLevel3Product(job, job.source, level3, state);
+        else if (job.source.kind === 'level3') await (job.vcpOnly ? readLevel3Vcp(job, level3) : runLevel3Job(job, level3, state));
         else if (job.vcpOnly) await readVcpOnly(job, deps, local.signal, state, job.source);
         else if (job.source.kind === 'archive') await runArchive(job, job.source.key, deps, local, state);
         else await runChunks(job, job.source, deps, local, state);
@@ -77,7 +78,7 @@ export async function runNexradJob(job: NexradJob, deps: JobRunnerDeps): Promise
 }
 
 async function readVcpOnly(
-    job: NexradJob, deps: JobRunnerDeps, signal: AbortSignal, state: { bytesRead: number }, source: Exclude<NexradJob['source'], { kind: 'level3' }>,
+    job: NexradJob, deps: JobRunnerDeps, signal: AbortSignal, state: { bytesRead: number }, source: Extract<NexradJob['source'], { kind: 'archive' | 'chunks' }>,
 ) {
     const fetcher = deps.fetcher ?? globalThis.fetch;
     let bytes: Uint8Array;

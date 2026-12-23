@@ -2,7 +2,7 @@ import { isStaleRevision } from '../../../../utils/nexrad/protocol.ts';
 import type {
     ElevationSummary, NexradJob, NexradJobSource, NexradWorkerMessage, NexradWorkerRequest,
 } from '../../../../utils/nexrad/protocol.ts';
-import { usesLevel3 } from '@edgewarn/web-utils/nexrad/feed';
+import { readsLevel3 } from '../../../../utils/nexrad/tdwrVolumes.ts';
 import type { NexradVolume } from '@edgewarn/web-utils/nexrad/feed';
 
 /** Lower numbers run first. */
@@ -37,8 +37,11 @@ interface NexradFrameRequest {
     moment: string;
     /** Target nominal elevation angle. */
     angle: number;
-    /** Which scan of that tilt in the volume (SAILS), and the Level III key of its products when it is a repeat. */
-    scan?: { occurrence: number; level3Scan?: string };
+    /**
+     * Which scan of that tilt in the volume (SAILS), and the Level III key of its products when it is a repeat. A TDWR
+     * sweep also names its product and elevation, so the worker reads that one file.
+     */
+    scan?: { occurrence: number; level3Scan?: string; level3Product?: string; elevationId?: number | null };
     priority: number;
     /** Ask for partial cuts while the volume is arriving. */
     partial?: boolean;
@@ -75,7 +78,7 @@ function levelTwoSourceOf(volume: NexradVolume, site: string): NexradJobSource |
 
 /** The source of `moment`'s frame: Level III where the volume has it, else Level II. Without a moment, Level II (every moment, every elevation). */
 function jobSourceOf(volume: NexradVolume, site: string, moment?: string): NexradJobSource | null {
-    if (moment !== undefined && usesLevel3(volume, moment)) return { kind: 'level3' };
+    if (moment !== undefined && readsLevel3(volume, moment)) return { kind: 'level3' };
     return levelTwoSourceOf(volume, site);
 }
 
@@ -159,13 +162,15 @@ export class NexradFramePipeline {
 
     request(request: NexradFrameRequest, handlers: NexradFrameHandlers): NexradSubscription {
         const occurrence = request.scan?.occurrence ?? 0;
-        const key = frameKeyOf(request.site, request.volume.id, request.moment, request.angle, usesLevel3(request.volume, request.moment), occurrence);
+        const key = frameKeyOf(request.site, request.volume.id, request.moment, request.angle, readsLevel3(request.volume, request.moment), occurrence);
         const joined = this.joinExisting(key, request.priority, handlers);
         if (joined) return joined;
         const found = this.sourceOrFail(request.volume, request.site, handlers, request.moment);
         if (!found) return { cancel() {} };
-        const level3Scan = request.scan?.level3Scan;
-        const source: NexradJobSource = found.kind === 'level3' && level3Scan ? { kind: 'level3', scan: level3Scan } : found;
+        const { level3Scan, level3Product, elevationId } = request.scan ?? {};
+        const source: NexradJobSource = found.kind !== 'level3' || !level3Scan ? found
+            : level3Product ? { kind: 'level3-product', product: level3Product, scan: level3Scan, elevationId: elevationId ?? 0 }
+                : { kind: 'level3', scan: level3Scan };
         const entry = this.enqueue(key, {
             jobId: this.nextJobId++, site: request.site, volumeId: request.volume.id, source,
             moments: [request.moment], elevation: { angle: request.angle, occurrence }, partial: request.partial,

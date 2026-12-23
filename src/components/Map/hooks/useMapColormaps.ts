@@ -39,7 +39,8 @@ export function useMapColormaps({
             layerColormapMap.set(layers.activeModelField, modelColormap);
         }
 
-        if (layers.showNexradRadar && nexradActiveColormap) {
+        // Set only while a station (NEXRAD or TDWR) is open.
+        if (nexradActiveColormap) {
             layerColormapMap.set('nexrad_station_radar', nexradActiveColormap);
         }
 
@@ -131,7 +132,7 @@ export function useMapColormaps({
         }
 
         return list;
-    }, [activeLayers, layers.activeModelField, modelColormap, colormaps, layers.showNOHRSCDepth, layers.showNOHRSCSWE, layers.showNexradRadar, layers.showGibsSst, layers.showStormProb, layers.stormProbAvailable, nexradActiveColormap, visibleLayersOrder]);
+    }, [activeLayers, layers.activeModelField, modelColormap, colormaps, layers.showNOHRSCDepth, layers.showNOHRSCSWE, layers.showGibsSst, layers.showStormProb, layers.stormProbAvailable, nexradActiveColormap, visibleLayersOrder]);
 
     const activeColormap = availableColormaps.length > 0
         ? availableColormaps[colormapIndex % availableColormaps.length]

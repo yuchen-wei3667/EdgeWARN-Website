@@ -42,6 +42,8 @@ export interface NexradScanTrack {
     receiving: NexradReceiving | null;
     /** What the Receiving card says. */
     status: ReceivingState;
+    /** The station's sweeps arrive whole (a TDWR, now), so its newest one is the live one: there is no volume to watch arriving. */
+    newestIsLive: boolean;
 }
 
 type BarSlot = Omit<ScanSlot, 'scan' | 'groupStart' | 'groupSize'> & Partial<Pick<ScanSlot, 'scan' | 'groupStart' | 'groupSize'>>;
@@ -198,7 +200,7 @@ export function TimelineBar({
         forecastMinutes: currentHour?.minutes ?? null,
         volumeLoaded: scanTrack !== null,
         receivingKind: scanTrack ? scanTrack.status.kind : null,
-        stationLive: !!currentScan && scanTrack?.receiving?.volumeId === currentScan.volumeId,
+        stationLive: !!currentScan && (scanTrack?.receiving?.volumeId === currentScan.volumeId || (!!scanTrack?.newestIsLive && currentIndex === nowIndex)),
         alertsSnapshotMs: modeContext.alertsSnapshot ? timestampToMs(modeContext.alertsSnapshot) : null,
         clock: clockUnits,
     });

@@ -39,7 +39,7 @@ test('every independent layer lands in its hazard, precipitation or analysis tab
     assert.equal(singles.gibs_sst, 'observations', 'sea surface temperature');
     assert.equal(singles.usgs_gauges, 'observations', 'USGS gauges');
     assert.equal(singles.nexrad_station_radar, 'radar');
-    assert.equal(sections()[0].singles.at(-1).id, 'nexrad_station_radar', 'NEXRAD stays in Radar');
+    assert.deepEqual(sections()[0].singles.slice(-2).map((row) => row.id), ['nexrad_station_radar', 'tdwr_station_radar'], 'both station networks stay in Radar');
 });
 
 test('a missing MRMS product hides its chip, and an empty group hides its row', () => {

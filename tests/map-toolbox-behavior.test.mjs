@@ -105,11 +105,14 @@ test('the layout feeds the sheet the real split, playback and station state', ()
   assert.match(source, /connected: isConnected,/);
   assert.match(source, /playing: isPlaying,/);
   assert.match(source, /buffering: isBuffering,/);
-  assert.match(source, /stationVolumes: nexradStation \? nexradStation\.volumes\.length : null,/);
+  assert.match(source, /stationVolumes: volumeStation \? volumeStation\.volumes\.length : null,/);
+  // A TDWR publishes too few elevations for the volume tools, so beside one they stay on MRMS.
+  assert.match(source, /const volumeStation = nexradStation && !isTdwrSite\(nexradStation\.siteId\) \? nexradStation : null;/);
+  assert.match(source, /station: volumeStation,/);
   // Split availability comes from the phone boundary in the helper, not launch-intro readiness here.
   assert.doesNotMatch(source, /splitAvailable:/);
   // The volume buttons wait on the same count the sheet reads.
-  assert.match(source, /<RadarVolumeTools map=\{mapInstance\} volume=\{volume\} stationVolumes=\{nexradStation \? nexradStation\.volumes\.length : null\} \/>/);
+  assert.match(source, /<RadarVolumeTools map=\{mapInstance\} volume=\{volume\} stationVolumes=\{volumeStation \? volumeStation\.volumes\.length : null\} \/>/);
 });
 
 test('the shortcut sheet resets when the layout becomes a phone', () => {

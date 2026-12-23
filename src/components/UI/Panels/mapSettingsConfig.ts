@@ -31,6 +31,7 @@ const LAYER_CATEGORIES: LayerCategoryConfig[] = [
 
 const LAYER_CONFIGS: LayerItemConfig[] = [
     { id: 'nexrad_station_radar', label: 'NEXRAD Station Radar', searchTerms: ['nexrad', 'station', 'radar', 'level 2', 'level 3', 'sweep', 'reflectivity', 'velocity', 'wsr-88d'] },
+    { id: 'tdwr_station_radar', label: 'TDWR Airport Radar', searchTerms: ['tdwr', 'terminal doppler', 'airport', 'faa', 'station', 'radar', 'level 3', 'sweep', 'reflectivity', 'velocity', 'microburst', 'wind shear'] },
     { id: 'GOES_RGB_TrueColor', label: 'True Color', searchTerms: ['goes', 'satellite', 'rgb', 'composite', 'true color', 'natural', 'visible', 'sector', 'meso', 'mesoscale', 'm1', 'm2', 'conus'] },
     { id: 'GOES_RGB_Airmass', label: 'Airmass RGB', searchTerms: ['goes', 'satellite', 'rgb', 'composite', 'airmass', 'air mass', 'jet', 'dry slot', 'stratospheric', 'sector', 'meso', 'mesoscale', 'm1', 'm2', 'conus'] },
     { id: 'GOES_RGB_DayCloudPhase', label: 'Day Cloud Phase', searchTerms: ['goes', 'satellite', 'rgb', 'composite', 'day cloud phase', 'dcp', 'ice', 'glaciation', 'sector', 'meso', 'mesoscale', 'm1', 'm2', 'conus'] },

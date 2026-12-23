@@ -45,7 +45,10 @@ import type { NexradRadarBridge } from './maplibre/useNexradMapLibreLayer';
 import { nexradBudgetsForDevice } from './layers/nexrad/nexradPipelineSingleton';
 import { buildTimelineModel, edgewarnIndexFor, followsNewestFrame, indexAtOrBefore, missingIndices, nearestIndexByTime } from './ui/timeline/timelineModel';
 import type { NexradScanTrack } from './ui/timeline/TimelineBar';
-import { NEXRAD_MOMENT_OF, formatAngle } from '@edgewarn/web-utils/nexrad';
+import { formatAngle } from '@edgewarn/web-utils/nexrad';
+import { nexradMomentOf } from './layers/nexrad/nexradProducts';
+import { isTdwrSite } from '@/utils/nexrad/tdwr';
+import { tdwrVcps } from '@/utils/nexrad/tdwrVolumes';
 import { buildScans, newestScans, playableScans, scanKeyOf } from '@/utils/nexrad/scans';
 import { useShortcuts } from './keyboard/useShortcuts';
 import { EDGEWARN_MAX_FRAME_GAP_MS } from '@/utils/helpers/timelineGaps';
@@ -172,7 +175,7 @@ export default function InteractiveMap() {
     // Without Core the frames are the scans of the MRMS or GOES product on the map, so it has a scan at every frame.
     const liveClock = useMemo(() => liveClockFor(activeLayers, layers.goesSector), [activeLayers, layers.goesSector]);
     useEffect(() => { setLiveClock(liveClock); }, [liveClock, setLiveClock]);
-    // Radar mode: a NEXRAD station is open, MRMS radar is off, and the bar counts volumes instead of 2-minute slots.
+    // Radar mode: a NEXRAD or TDWR station is open, MRMS radar is off, and the bar counts volumes instead of 2-minute slots.
     const radarMode = layers.radarSource === 'nexrad';
     const nexradBudget = useMemo(() => nexradBudgetsForDevice(), []);
     // Archive mode: the station's volumes in the window, listed once, with no live chunks.
@@ -181,6 +184,9 @@ export default function InteractiveMap() {
     const nexradScope = radarMode && layers.nexradSiteId
         ? `${layers.nexradSiteId}|${layers.nexradProduct}|${layers.nexradAngle.toFixed(2)}` : null;
     const nexradLog = useNexradFrameLog(nexradScope);
+    // A TDWR's elevations come with its listing; a WSR-88D's are read volume by volume.
+    const tdwrOpen = isTdwrSite(layers.nexradSiteId);
+    const nexradVcps = useMemo(() => (tdwrOpen ? tdwrVcps(nexradVolumes.volumes) : nexradLog.log.vcps), [tdwrOpen, nexradVolumes.volumes, nexradLog.log.vcps]);
     const isPhone = useMediaQuery(MAP_COMPACT_QUERY);
 
     // Split view (desktop): the main map keeps all its layers; the right map shows one raster of its own.
@@ -242,11 +248,11 @@ export default function InteractiveMap() {
         return () => clearInterval(interval);
     }, [radarMode]);
     // Radar mode: the timeline is the scans of the chosen elevation, each at its own time (SAILS repeats included).
-    const nexradMoment = NEXRAD_MOMENT_OF[layers.nexradProduct];
+    const nexradMoment = nexradMomentOf(layers.nexradProduct);
     const nexradScans = useMemo(() => (radarMode ? newestScans(buildScans({
-        volumes: nexradVolumes.volumes, vcps: nexradLog.log.vcps, times: nexradLog.log.times, moment: nexradMoment,
+        volumes: nexradVolumes.volumes, vcps: nexradVcps, times: nexradLog.log.times, moment: nexradMoment,
         angle: layers.nexradAngle, receiving: nexradLog.log.receiving, nowMs: now,
-    }), nexradBudget.scans) : []), [radarMode, nexradVolumes.volumes, nexradLog.log.vcps, nexradLog.log.times, nexradLog.log.receiving, nexradMoment, layers.nexradAngle, now, nexradBudget.scans]);
+    }), nexradBudget.scans) : []), [radarMode, nexradVolumes.volumes, nexradVcps, nexradLog.log.times, nexradLog.log.receiving, nexradMoment, layers.nexradAngle, now, nexradBudget.scans]);
     const playableNexradScans = useMemo(() => playableScans(nexradScans), [nexradScans]);
     const scanTimes = useMemo(() => playableNexradScans.map((s) => s.time), [playableNexradScans]);
     const radarTimeline = useMemo(
@@ -586,8 +592,8 @@ export default function InteractiveMap() {
         preload: preloadFrames,
         log: nexradLog.recorder,
         receiving: nexradLog.log.receiving,
-        vcps: nexradLog.log.vcps,
-    }), [currentScan, layers.nexradAngle, layers.nexradProduct, layers.nexradSiteId, nexradLog.log.receiving, nexradLog.log.vcps, nexradLog.recorder,
+        vcps: nexradVcps,
+    }), [currentScan, layers.nexradAngle, layers.nexradProduct, layers.nexradSiteId, nexradLog.log.receiving, nexradVcps, nexradLog.recorder,
         nexradScans, nexradVolumes.status, nexradVolumes.volumes, preloadFrames, setNexradAngle, setNexradProduct, setNexradSiteId]);
 
     const modelPreloadTimestamps = useMemo(() => timelineTimestamps.slice(0, lastPlayableIndex + 1), [timelineTimestamps, lastPlayableIndex]);
@@ -650,7 +656,7 @@ export default function InteractiveMap() {
     const arrivingVolumeIds = useMemo(() => new Set(nexradVolumes.volumes.filter((v) => !v.complete && v.source !== 'missing').map((v) => v.id)), [nexradVolumes.volumes]);
     const scanByTime = useMemo(() => new Map(playableNexradScans.map((s) => [s.time, s])), [playableNexradScans]);
     const nexradSource = useMemo(() => (timelineMode === 'scans' ? {
-        label: `NEXRAD ${layers.nexradSiteId ?? ''}`.trim(),
+        label: `${tdwrOpen ? 'TDWR' : 'NEXRAD'} ${layers.nexradSiteId ?? ''}`.trim(),
         // Playback never waits on a volume that is still arriving, or on one that ended without its Doppler cut.
         has: (ts: string) => {
             const scan = scanByTime.get(ts);
@@ -658,7 +664,7 @@ export default function InteractiveMap() {
         },
         partial: (ts: string) => { const scan = scanByTime.get(ts); return !!scan && !!nexradLog.log.frames.get(scanKeyOf(scan)); },
         shows: (ts: string) => { const scan = scanByTime.get(ts); return !!scan && (scan.kind === 'missing' || nexradLog.log.shown?.scanKey === scanKeyOf(scan)); },
-    } : null), [arrivingVolumeIds, layers.nexradSiteId, nexradLog.log, scanByTime, timelineMode]);
+    } : null), [arrivingVolumeIds, layers.nexradSiteId, nexradLog.log, scanByTime, tdwrOpen, timelineMode]);
     const cellFrameFor = useCallback((ts: string) => {
         if (timelineMode !== 'scans') return ts;
         const index = edgewarnIndexFor(ts, timestamps, EDGEWARN_MAX_FRAME_GAP_MS);
@@ -975,10 +981,11 @@ export default function InteractiveMap() {
         scans: nexradScans,
         angleLabel: nexradCardState ? formatAngle(Number(nexradCardState.selection.elevation)) : null,
         receiving: nexradLog.log.receiving,
+        newestIsLive: tdwrOpen && !archive,
         // A past window receives nothing: it is never overdue. Only a failed listing is still said.
         status: archive && !nexradUnreachable ? ARCHIVE_RECEIVING
             : receivingState({ now, volumes: nexradVolumes.volumes, receiving: nexradLog.log.receiving, unreachable: nexradUnreachable }),
-    } : null), [archive, nexradCardState, nexradLog.log.receiving, nexradScans, nexradUnreachable, nexradVolumes.volumes, now, timelineMode]);
+    } : null), [archive, nexradCardState, nexradLog.log.receiving, nexradScans, nexradUnreachable, nexradVolumes.volumes, now, tdwrOpen, timelineMode]);
     // Up and down step the station's elevation (radar mode only; elsewhere the keys stay with the map and the page).
     const stepElevation = (direction: 1 | -1) => {
         if (!nexradCardState) return false;
@@ -993,7 +1000,7 @@ export default function InteractiveMap() {
     const modelFrame = useMemo(() => model.frameInfo(modelTimestamp), [model, modelTimestamp]);
 
     // Split view: the main map's strip and linked cursor, the divider, and the right map.
-    const describeSplitLayer = useSplitCatalog(products, layers.modelId, layers.modelProduct);
+    const describeSplitLayer = useSplitCatalog(products, layers.modelId, layers.modelProduct, tdwrOpen ? 'TDWR' : 'NEXRAD');
     useSyncedCameras(split.open ? mapInstance : null, split.open ? splitMap : null);
     // The 3D height view tilts the camera while a model field is on; the split map follows the main one.
     const reliefMaps = useMemo(() => [mapInstance, split.open ? splitMap : null].filter((m): m is MapLibreMap => m !== null), [mapInstance, split.open, splitMap]);
@@ -1018,7 +1025,7 @@ export default function InteractiveMap() {
             .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))[0];
         if (hit?.cell) handleCellClick(hit.cell);
     }, [getClickItems, handleCellClick]);
-    const splitSwapBlocked = radarMode ? 'Swap is off while a NEXRAD station is open'
+    const splitSwapBlocked = radarMode ? 'Swap is off while a radar station is open'
         : !splitRight ? 'Pick a layer for the right map first'
             : splitRasters.length === 0 ? 'Pick a layer for the left map first' : null;
     const splitLeftDescription = describeSplitLayer(splitLeft);
@@ -1196,7 +1203,7 @@ export default function InteractiveMap() {
             visibleLayerData={visibleLayerData}
             getRawValueAt={getRawValueAt}
             getModelValueAt={activeModelDef ? model.getValueAt : undefined}
-            getNexradValueAt={layers.showNexradRadar ? getNexradValueAt : undefined}
+            getNexradValueAt={radarMode ? getNexradValueAt : undefined}
             modelStatus={model.status}
             modelRuns={modelRuns}
             modelFrame={modelFrame}

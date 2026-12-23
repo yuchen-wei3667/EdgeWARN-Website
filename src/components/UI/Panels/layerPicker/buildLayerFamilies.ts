@@ -76,6 +76,7 @@ const SINGLE_LABELS: Record<string, { label: string; category: LayerCategory }> 
     gibs_sst: { label: 'Sea Surface Temperature', category: 'observations' },
     usgs_gauges: { label: 'USGS Stream Gauges', category: 'observations' },
     nexrad_station_radar: { label: 'NEXRAD Station Radar', category: 'radar' },
+    tdwr_station_radar: { label: 'TDWR Airport Radar', category: 'radar' },
 };
 
 /**
@@ -246,7 +247,7 @@ export function buildLayerFamilies(input: LayerCatalogInput): LayerCategorySecti
     ].filter((row): row is LayerFamily => row !== null);
 
     const singleIds = [
-        'nexrad_station_radar', 'storm_cells', 'stormprob',
+        'nexrad_station_radar', 'tdwr_station_radar', 'storm_cells', 'stormprob',
         'nws_alerts', 'lsr', 'spc_storm_reports', 'storm_reports', 'warning_replay', 'mcd', 'wpc_mpd',
         'lightning', 'station_plots','cocorahs', 'wpc_surface', 'gibs_sst', 'usgs_gauges',
         'tropical_cyclones', 'nohrsc_depth', 'nohrsc_swe',
