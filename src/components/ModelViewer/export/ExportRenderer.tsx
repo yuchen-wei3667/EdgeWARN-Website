@@ -95,7 +95,7 @@ export function ExportRenderer({ job, catalog, quality, colormaps, tempUnit, win
     const panel = useViewerPanel({
         catalog, map: ready, validMs: job.times[index] ?? null,
         preloadTimes: job.times.slice(index + 1, index + 1 + EXPORT_LIMITS.preloadAhead),
-        colormaps, tempUnit, windSpeedUnit, playing: false, storm, look: panelLook(settings),
+        colormaps, tempUnit, windSpeedUnit, playing: false, storm, look: panelLook(settings), fixedView: true,
     });
     useStormTrackLayer(ready, tracks, job.times[index] ?? null);
     useExportJob({

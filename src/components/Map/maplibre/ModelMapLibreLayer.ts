@@ -53,6 +53,8 @@ interface ModelMapLibreLayerOptions {
     settleMs?: number;
     strictFrames?: boolean;
     retainPreviousFrame?: boolean;
+    /** The camera never moves (an export): only the tiles in view load, without the ring around them or the overview under them. */
+    fixedView?: boolean;
     onFrameFailed?: (frameId: string) => void;
     onFrameInvalidated?: (frameId: string) => void;
     /** The CPU copies the readout asked for (`sample`) for the shown frame have landed. */
@@ -611,11 +613,11 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         // Playback asks only for tiles in view, the same set preloading loaded; the ring is for panning.
         const { moving } = this.ctx;
         const inView = planModelTiles(moving, proj, bounds, level, factors, 0);
-        const visible = this.animating ? inView : planModelTiles(moving, proj, bounds, level, factors, 1);
+        const visible = this.animating || this.options.fixedView ? inView : planModelTiles(moving, proj, bounds, level, factors, 1);
         const inViewIds = new Set(inView.map(tileId));
         const ring = visible.filter(key => !inViewIds.has(tileId(key)));
         // The coarse level always backs the finer one, so zooming and panning never show holes.
-        const coarse = level === MODEL_COARSEST_LEVEL ? [] : planModelTiles(moving, proj, bounds, MODEL_COARSEST_LEVEL, factors, 0);
+        const coarse = level === MODEL_COARSEST_LEVEL || this.options.fixedView ? [] : planModelTiles(moving, proj, bounds, MODEL_COARSEST_LEVEL, factors, 0);
         this.wanted = visible;
         const frameId = this.frameOf(frame);
         const handlers = { onTile: this.handleTile, onError: (keys: ModelTileKey[], message: string, missing: boolean) => this.handleError(frameId, keys, message, missing) };
@@ -721,7 +723,7 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         const level = this.drawLevel();
         const tiles = planModelTiles(this.ctx.moving, this.ctx.proj, this.viewBounds(map), level, this.ctx.factors, 0);
         // The overview too for the next frames, so stepping onto a loaded one finds both sets it can show from.
-        const coarse = level === MODEL_COARSEST_LEVEL ? [] : planModelTiles(this.ctx.moving, this.ctx.proj, this.viewBounds(map), MODEL_COARSEST_LEVEL, this.ctx.factors, 0);
+        const coarse = level === MODEL_COARSEST_LEVEL || this.options.fixedView ? [] : planModelTiles(this.ctx.moving, this.ctx.proj, this.viewBounds(map), MODEL_COARSEST_LEVEL, this.ctx.factors, 0);
         const tileSig = (list: readonly ModelTileKey[]) => list.map((t) => `${t.level},${t.tx},${t.ty}`).join(';');
         const sigWith = `${level}|${tileSig([...coarse, ...tiles])}`;
         const sigWithout = `${level}|${tileSig(tiles)}`;

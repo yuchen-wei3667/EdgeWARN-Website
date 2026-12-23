@@ -70,6 +70,8 @@ interface Props {
     backgroundPreload?: boolean;
     strictFrames?: boolean;
     retainPreviousFrame?: boolean;
+    /** The camera never moves (an export), so only the tiles in view load. Read when the layer is made. */
+    fixedView?: boolean;
     /** The MapLibre layer id, for a second field drawn on the same map. */
     layerId?: string;
     /** Draw as filled contours this many display units wide; null or absent draws a smooth fill. */
@@ -90,7 +92,7 @@ interface Props {
  * (a wall-clock timeline) and the `/models` page (lead time) share everything below that choice.
  */
 export function useModelFieldLayer({
-    map, model, fieldId, frame, preloadFrames, isobars, opacity, colormaps, tempUnit, windSpeedUnit, showBarbs, isPlaying, backgroundPreload = false, strictFrames = false, retainPreviousFrame = false,
+    map, model, fieldId, frame, preloadFrames, isobars, opacity, colormaps, tempUnit, windSpeedUnit, showBarbs, isPlaying, backgroundPreload = false, strictFrames = false, retainPreviousFrame = false, fixedView = false,
     layerId, bands = null, autoHeightContours = true, contourLook, barbSpacingPx, relief = null,
 }: Props) {
     const dataset = getDataset(model);
@@ -164,6 +166,7 @@ export function useModelFieldLayer({
                 opacity,
                 strictFrames,
                 retainPreviousFrame,
+                fixedView,
                 onStatus: setStatus,
                 onFrameFailed: (id) => setFailed(prev => prev.has(id) ? prev : new Set(prev).add(id)),
                 onFrameInvalidated: (id) => setDrawable(prev => {

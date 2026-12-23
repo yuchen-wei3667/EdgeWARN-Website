@@ -11,11 +11,11 @@ const ref = minutes => ({ model: 'hrrr', fieldId: 'HRRR_TMP_2M', product: 'mean'
 const tileOf = (frame, key, data = null) => ({ frame, key, grid: getDataset('hrrr').grid, width: 1, height: 1, channels: 1, data, bytes: 2, pinned: false, uploaded: false, lastUsed: 0 });
 
 /** A layer over a fake map (zoom 6 over the central US) whose pipeline records requests instead of decoding. */
-function setup() {
+function setup(options) {
     const pipeline = new ModelTilePipeline({ createWorker: () => assert.fail('no worker in this test'), workerCount: 1, jobsPerWorker: 1, gpuTileBytes: 1 << 20, config: { idxEntries: 8, memoryCacheBytes: 1, messageCacheBytes: 1, messageCacheMaxAgeMs: 1, fetchConcurrency: 1 } });
     const requests = [];
     pipeline.request = request => { requests.push(request); return { settled: Promise.resolve(), cancel() {} }; };
-    const layer = new ModelMapLibreLayer({ pipeline, model: 'hrrr', field: getModelField('HRRR_TMP_2M'), colormap: { stored: { range: [0, 1], interpolate: true }, display: { name: 'Original' }, texture: new Uint8Array(4) } });
+    const layer = new ModelMapLibreLayer({ pipeline, model: 'hrrr', field: getModelField('HRRR_TMP_2M'), colormap: { stored: { range: [0, 1], interpolate: true }, display: { name: 'Original' }, texture: new Uint8Array(4) }, ...options });
     layer.map = {
         getBounds: () => ({ getWest: () => -100, getSouth: () => 35, getEast: () => -90, getNorth: () => 42 }),
         getZoom: () => 6, getCanvas: () => ({}), triggerRepaint() {},
@@ -56,6 +56,19 @@ test('stepping onto a frame whose tiles in view and overview are loaded asks onl
     assert.deepEqual(inView.flatMap(r => r.tiles), [], 'nothing to decode for the view');
     const ring = requests.filter(r => r.priority === MODEL_PRIORITY.ring);
     assert.ok(ring.length === 1 && ring[0].tiles.length > 0, 'the ring is its own, later request');
+    layer.dispose();
+});
+
+test('a fixed view loads only the tiles in view, ahead and for the frame itself, and is shown from them', () => {
+    const { layer, requests } = setup({ fixedView: true });
+    const asked = preloaded(layer, requests, 60);
+    assert.ok(asked.length > 0 && asked.every(key => key.level !== MODEL_COARSEST_LEVEL), 'no overview ahead');
+    layer.setFrame(ref(60));
+    layer.reportDrawable();
+    assert.equal(layer.shownFrame, modelFrameId(ref(60)));
+    assert.deepEqual(requests.flatMap(r => r.tiles), [], 'no ring, no overview: a loaded frame asks for nothing');
+    layer.setFrame(ref(120));
+    assert.deepEqual(requests.flatMap(r => r.tiles), asked, 'a frame that is not loaded asks for the same tiles');
     layer.dispose();
 });
 

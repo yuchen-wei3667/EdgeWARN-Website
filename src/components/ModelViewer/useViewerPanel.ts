@@ -58,6 +58,8 @@ interface Options {
     look: PanelLook;
     /** The 3D height view's scale for the panel's own field (its layers stay flat); null while the map is flat. */
     relief?: number | null;
+    /** The map's camera never moves (an export). */
+    fixedView?: boolean;
 }
 
 /** The spacing a field is contoured or banded at: the one set for it, or a round step of its colour scale. */
@@ -89,13 +91,14 @@ interface OverlaySlot {
     /** The model draws barbs at all. */
     barbs: boolean;
     look: PanelLook;
+    fixedView: boolean;
 }
 
 /**
  * One layer over a panel's field, drawn as a fill, filled contours, contour lines, or a wind's barbs or streamlines.
  * Barbs sample the field's own grid, so it loads unseen under them. Every slot always runs, empty or not.
  */
-function useOverlaySlot({ slot, map, model, layer, frameAt, validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, product, playing, barbs, look }: OverlaySlot) {
+function useOverlaySlot({ slot, map, model, layer, frameAt, validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, product, playing, barbs, look, fixedView }: OverlaySlot) {
     const def = layer ? getModelField(layer.field) : null;
     const draw: DrawStyle = layer ? allowedDraw(layer.draw, def, model, product) : 'fill';
     const interval = layer ? intervalFor(def, layer.interval, colormaps, { tempUnit, windSpeedUnit }, product) : 1;
@@ -105,7 +108,7 @@ function useOverlaySlot({ slot, map, model, layer, frameAt, validMs, preloadTime
     const fill = useModelFieldLayer({
         map: filled ? map : null, model, fieldId: filled ? layer.field : null, frame: filled ? frame : null, preloadFrames: filled ? preload : [],
         isobars: null, opacity: draw === 'barbs' ? 0 : look.opacity, colormaps, tempUnit, windSpeedUnit, showBarbs: barbs && draw === 'barbs', isPlaying: playing, backgroundPreload: true,
-        strictFrames: true, retainPreviousFrame: true, layerId: `model-layer-${slot + 1}`, bands: draw === 'bands' ? interval : null, autoHeightContours: false,
+        strictFrames: true, retainPreviousFrame: true, fixedView, layerId: `model-layer-${slot + 1}`, bands: draw === 'bands' ? interval : null, autoHeightContours: false,
         barbSpacingPx: look.wind.barbPx,
     });
     const linesDrawn = useModelContours({
@@ -125,7 +128,7 @@ function useOverlaySlot({ slot, map, model, layer, frameAt, validMs, preloadTime
     return { layer, def, draw, interval, frame, fill, drawableAt, readyAt, contoursDrawn: linesDrawn && fill.contoursDrawn, legend: layer && showsFill(draw) ? fill.displayColormap : null };
 }
 
-export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, playing, storm, look, relief = null }: Options) {
+export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, playing, storm, look, relief = null, fixedView = false }: Options) {
     const { selection, selected, dataset, steps, runs, enabled, derived, aligned, operandRuns } = catalog;
     const { model, product, field, member, threshold, showIsobars, showBarbs } = selection;
     const index = latestPublishedStepIndex(steps, validMs);
@@ -181,7 +184,7 @@ export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps,
         map: enabled ? map : null, model, fieldId: enabled ? field : null, frame, preloadFrames, autoHeightContours: look.heightContours && !heightDrawn,
         isobars, opacity: showsFill(draw) ? look.opacity : 0, colormaps, tempUnit, windSpeedUnit,
         // A link from before the barbs style may still ask for barbs over the fill.
-        showBarbs: (draw === 'barbs' || showBarbs) && dataset.capabilities.barbs, isPlaying: playing, backgroundPreload: true, strictFrames: true, retainPreviousFrame: true,
+        showBarbs: (draw === 'barbs' || showBarbs) && dataset.capabilities.barbs, isPlaying: playing, backgroundPreload: true, strictFrames: true, retainPreviousFrame: true, fixedView,
         bands: draw === 'bands' ? interval : null, contourLook: look.contours, barbSpacingPx: look.wind.barbPx, relief,
     });
     const linesDrawn = useModelContours({
@@ -193,7 +196,7 @@ export function useViewerPanel({ catalog, map, validMs, preloadTimes, colormaps,
         return l && !l.hidden && modelHasField(l.field, model, overlayProduct) ? l : null;
     };
     const overlayAt = (fieldId: string, time: number) => fieldFrameAt(fieldId, time, overlayProduct);
-    const slotOptions = { map: enabled ? map : null, model, frameAt: overlayAt, validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, product: overlayProduct, playing, barbs: dataset.capabilities.barbs, look };
+    const slotOptions = { map: enabled ? map : null, model, frameAt: overlayAt, validMs, preloadTimes, colormaps, tempUnit, windSpeedUnit, product: overlayProduct, playing, barbs: dataset.capabilities.barbs, look, fixedView };
     const o0 = useOverlaySlot({ ...slotOptions, slot: 0, layer: slotLayer(0) });
     const o1 = useOverlaySlot({ ...slotOptions, slot: 1, layer: slotLayer(1) });
     const o2 = useOverlaySlot({ ...slotOptions, slot: 2, layer: slotLayer(2) });
