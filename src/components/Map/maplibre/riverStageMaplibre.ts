@@ -1,14 +1,10 @@
 /**
- * What each river gauge draws, as map features: the tube's image, its drawing order and its label. Pure, so
+ * What each river gauge draws, as map features: the mark's image, its drawing order and its label. Pure, so
  * the rules for a past, present and future map time are tested without a map.
  */
-import { RIVER_STAGE_COLORS } from '@/components/Map/constants';
 import type { RiverHorizon } from '@/utils/api/nwps';
-import {
-    formatStage, RIVER_CATEGORIES, RIVER_TUBE_FLOOD, RIVER_TUBE_LEVELS, riverRank, worstCategory,
-    type RiverCategory, type RiverGauge, type RiverReading,
-} from '@/utils/rivers/riverStage';
-import type { RiverTube } from './spriteImages';
+import { formatStage, riverRank, worstCategory, type RiverGauge, type RiverReading } from '@/utils/rivers/riverStage';
+import { riverImageId } from '../rivers/riverMarkPaths';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** NOAA's per-day layers run out here; later than this the whole forecast stands in. */
@@ -28,7 +24,7 @@ export interface RiverCursor {
 }
 
 /**
- * The tube's two levels. `now` is the current category, or at a map time ahead of now the highest one the
+ * The mark's two levels. `now` is the current category, or at a map time ahead of now the highest one the
  * official forecast is known to have reached by then. `peak` is the forecast's highest, when it is still higher.
  */
 export function gaugeLevels(gauge: RiverGauge, cursor: RiverCursor | null): { now: RiverReading | null; peak: RiverReading | null } {
@@ -47,20 +43,6 @@ export function gaugeLevels(gauge: RiverGauge, cursor: RiverCursor | null): { no
     }
     const peak = gauge.peak && riverRank(gauge.peak.category) > (now === null ? 0 : riverRank(now.category)) ? gauge.peak : null;
     return { now, peak };
-}
-
-export const riverImageId = (now: RiverCategory | null, peak: RiverCategory | null): string => `river-tube-${now ?? 'unknown'}-${peak ?? 'flat'}`;
-
-const water = (category: RiverCategory) => ({ level: RIVER_TUBE_LEVELS[category], color: RIVER_STAGE_COLORS[category] });
-
-/** Every tube the map can ask for. */
-export function riverTubes(): Array<{ id: string; tube: RiverTube }> {
-    return [null, ...RIVER_CATEGORIES].flatMap((now) => [null, ...RIVER_CATEGORIES]
-        .filter((peak) => peak === null || riverRank(peak) > (now === null ? 0 : riverRank(now)))
-        .map((peak) => ({
-            id: riverImageId(now, peak),
-            tube: { now: now && water(now), peak: peak && water(peak), flood: RIVER_TUBE_FLOOD },
-        })));
 }
 
 /** Gauges at or forecast to action stage or more; the rest only fill in once the map is close. */

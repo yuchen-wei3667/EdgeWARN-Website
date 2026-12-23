@@ -16,10 +16,6 @@ export const RIVER_CATEGORY_LABELS: Readonly<Record<RiverCategory, string>> = {
     major: 'Major flooding',
 };
 
-/** How full a gauge's tube is drawn for each category, 0..1. Flood stage is the tick between action and minor. */
-export const RIVER_TUBE_LEVELS: Readonly<Record<RiverCategory, number>> = { none: 0.18, action: 0.42, minor: 0.62, moderate: 0.8, major: 1 };
-export const RIVER_TUBE_FLOOD = 0.5;
-
 export interface RiverReading {
     value: number;
     category: RiverCategory;

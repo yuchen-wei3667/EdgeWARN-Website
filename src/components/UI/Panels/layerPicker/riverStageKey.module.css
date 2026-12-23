@@ -1,15 +1,10 @@
-/* The key for the river gauges, under their row in the layer picker. The tube copies the map's (spriteImages.ts);
-   its levels and official colours come from riverStage.ts and constants.ts as custom properties. */
+/* The key for the river gauges, under their row in the layer picker. The marks are the map's own (Map/rivers). */
 .key {
     /* space and shape */
-    --rk-gap: var(--ew-float-space-2, 0.5rem);
+    --rk-gap: var(--ew-float-space-1, 0.25rem);
     --rk-row-gap: var(--ew-float-space-3, 0.75rem);
     --rk-column: 9rem;
-    --rk-tube-w: 0.5625rem;
-    --rk-tube-h: 1.5rem;
-    --rk-radius: 999rem;
-    --rk-edge: 1.5px;
-    --rk-tick: 0.1875rem;
+    --rk-mark: 1.75rem;
 
     /* type */
     --rk-type: var(--ew-float-text-xs, 0.75rem);
@@ -19,9 +14,6 @@
     /* colour */
     --rk-text: var(--ew-float-text, #e2e8f0);
     --rk-note: var(--ew-float-muted, #94a3b8);
-    --rk-ground: #0a1224;
-    --rk-outline: #ffffff;
-    --rk-ahead: 50%;
 
     display: grid;
     gap: var(--rk-row-gap);
@@ -40,41 +32,6 @@
 
 .levels li { display: flex; align-items: center; gap: var(--rk-row-gap); }
 
-.tube {
-    position: relative;
-    flex: none;
-    box-sizing: border-box;
-    width: var(--rk-tube-w);
-    height: var(--rk-tube-h);
-    overflow: hidden;
-    border: var(--rk-edge) solid var(--rk-outline);
-    border-radius: var(--rk-radius);
-    background: var(--rk-ground);
-}
-
-.tube i {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: calc(var(--rk-level) * 100%);
-    background: var(--rk-water);
-}
-
-.tube i[data-peak] {
-    height: calc(var(--rk-peak) * 100%);
-    border-top: var(--rk-tick) solid var(--rk-peak-water);
-    background: color-mix(in srgb, var(--rk-peak-water) var(--rk-ahead), transparent);
-}
-
-/* flood stage */
-.tube::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: calc(var(--rk-flood) * 100%);
-    left: 0;
-    border-top: var(--rk-edge) solid var(--rk-outline);
-}
+.mark { flex: none; width: var(--rk-mark); height: var(--rk-mark); }
 
 .note { margin: 0; color: var(--rk-note); font-size: var(--rk-type-note); line-height: var(--rk-lead); }

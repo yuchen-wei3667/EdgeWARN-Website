@@ -3,12 +3,13 @@
 import { useEffect, useState, type CSSProperties, type PointerEvent } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { RIVER_STAGE_COLORS } from '@/components/Map/constants';
+import { RiverMark } from '@/components/Map/rivers/RiverMark';
 import { fetchRiverDetail, riverGaugeUrl } from '@/utils/api/nwps';
 import { clampToRange } from '@/utils/helpers/math';
 import { nearestInSeries, placeInSeries, SERIES_VIEW_H, SERIES_VIEW_W, type SeriesPoint } from '@/utils/helpers/series';
 import { buildHydrograph } from '@/utils/rivers/hydrograph';
 import {
-  categoryAt, forecastPeak, formatStage, gaugeName, impactAt, RIVER_CATEGORY_LABELS, RIVER_TUBE_FLOOD, RIVER_TUBE_LEVELS, riverOutlook, riverRank,
+  categoryAt, forecastPeak, formatStage, gaugeName, impactAt, RIVER_CATEGORY_LABELS, riverOutlook, riverRank,
   type RiverDetail, type RiverGauge,
 } from '@/utils/rivers/riverStage';
 import { DashboardMapLink } from '../DashboardMapLink';
@@ -23,16 +24,11 @@ const NOW_ROOM = 0.14;
 
 const vars = (values: Record<string, string | number>) => values as CSSProperties;
 
-/** The map's gauge in small: water to the level now, a paler column up to the forecast, a tick at flood stage. */
-function Tube({ gauge }: { gauge: RiverGauge }) {
+/** The gauge as the map marks it at the present time. */
+function GaugeMark({ gauge }: { gauge: RiverGauge }) {
   const now = gauge.observed?.category ?? null;
   const peak = gauge.peak && riverRank(gauge.peak.category) > riverRank(now ?? 'none') ? gauge.peak.category : null;
-  return (
-    <span className={styles.riverTube} aria-hidden="true" style={vars({ '--hd-tube-flood': RIVER_TUBE_FLOOD })}>
-      {peak && <i data-peak style={vars({ '--hd-tube-level': RIVER_TUBE_LEVELS[peak], '--hd-river': RIVER_STAGE_COLORS[peak] })} />}
-      {now && <i style={vars({ '--hd-tube-level': RIVER_TUBE_LEVELS[now], '--hd-river': RIVER_STAGE_COLORS[now] })} />}
-    </span>
-  );
+  return <RiverMark now={now} peak={peak} className={styles.riverMark} />;
 }
 
 /** The level over the last two days and the official forecast after it. The pointer, or a finger, reads any point. */
@@ -155,7 +151,7 @@ export function TodayRivers({ rivers, timeZone }: { rivers: NearbyRiver[]; timeZ
           {shown.map(river => (
             <li key={river.gauge.lid}>
               <button type="button" className={`${styles.riverRow} ${styles.press}`} aria-pressed={river === current} onClick={() => setPicked(river.gauge.lid)}>
-                <Tube gauge={river.gauge} />
+                <GaugeMark gauge={river.gauge} />
                 <span>
                   <b>{riverStatus(river.gauge)}</b>
                   <span>{gaugeName(river.gauge)}</span>

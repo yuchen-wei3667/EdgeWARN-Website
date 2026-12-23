@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { joinRiverGauges, parseRiverDetail, parseRiverHorizon } from '../src/utils/api/nwps.ts';
 import { categoryAt, forecastPeak, formatStage, impactAt, riverHeadline, riverOutlook, stageAt } from '../src/utils/rivers/riverStage.ts';
 import { buildHydrograph } from '../src/utils/rivers/hydrograph.ts';
-import { gaugeLevels, horizonDays, riverFeature, riverImageId, riverTubes } from '../src/components/Map/maplibre/riverStageMaplibre.ts';
+import { gaugeLevels, horizonDays, riverFeature } from '../src/components/Map/maplibre/riverStageMaplibre.ts';
+import { riverImageId, riverMark, riverMarks } from '../src/components/Map/rivers/riverMarkPaths.ts';
 import { RIVER_STAGE_COLORS } from '../src/components/Map/constants.ts';
 
 const HOUR = 3_600_000;
@@ -157,13 +158,13 @@ const [gauge] = joinRiverGauges({ features: [observedRow] }, { features: [foreca
 const minorBy = (t) => new Map([['BKWN4', { value: 9.2, category: 'minor', t }]]);
 const crest = gauge.peak.t;
 
-test('at now a tube shows the current level under the forecast', () => {
+test('at now a mark holds the current level and the forecast above it', () => {
     const { now, peak } = gaugeLevels(gauge, null);
     assert.equal(now.category, 'none');
     assert.equal(peak.category, 'moderate');
 });
 
-test('ahead of now a tube fills only to a level the forecast has reached by the map time', () => {
+test('ahead of now a mark turns solid only at a level the forecast has reached by the map time', () => {
     const at = (t, before, after) => gaugeLevels(gauge, { t, before, after });
     const early = crest - 12 * HOUR;
     assert.equal(at(early, null, minorBy(early + HOUR)).now.category, 'none', 'a crest later that day is not claimed');
@@ -173,7 +174,7 @@ test('ahead of now a tube fills only to a level the forecast has reached by the 
     assert.equal(at(crest, null, null).peak, null);
 });
 
-test('the label is the forecast level with its time once the tube shows a forecast', () => {
+test('the label is the forecast level with its time once the mark shows a forecast', () => {
     const label = (cursor) => riverFeature(gauge, cursor, () => 'Fri 7 AM').properties._label;
     assert.equal(label(null), '10.6 ft Fri 7 AM');
     assert.equal(label({ t: crest, before: null, after: null }), '10.6 ft Fri 7 AM');
@@ -187,10 +188,29 @@ test('the day layers around a map time, held to the 14 NOAA has', () => {
     assert.deepEqual(horizonDays(900 * HOUR), { before: 13, after: 14 });
 });
 
-test('every tube a gauge can ask for has an image, and none are drawn twice', () => {
-    const ids = riverTubes().map(({ id }) => id);
+test('every mark a gauge can ask for has an image, and none are drawn twice', () => {
+    const ids = riverMarks().map(({ id }) => id);
     assert.equal(new Set(ids).size, ids.length);
     for (const id of [riverImageId(null, null), riverImageId(null, 'major'), riverImageId('none', 'action'), riverImageId('major', null)]) assert.ok(ids.includes(id), id);
+});
+
+test('a mark counts its category in waves now and chevrons ahead, and grows with it', () => {
+    const strokes = (mark) => mark.paths.at(-1).d.split('M').length - 1;
+    const levels = ['action', 'minor', 'moderate', 'major'];
+    assert.deepEqual(levels.map((level) => strokes(riverMark(level, null))), [1, 2, 3, 4]);
+    assert.deepEqual(levels.map((level) => strokes(riverMark('none', level))), [1, 2, 3, 4]);
+    const scales = levels.map((level) => riverMark(level, null).scale);
+    assert.deepEqual(scales, [...scales].sort((a, b) => a - b));
+});
+
+test('a gauge flooding now with worse ahead shows both, and a calm one is only a dot', () => {
+    const fills = (mark) => mark.paths.map((path) => path.fill);
+    const both = riverMark('minor', 'major');
+    assert.ok(fills(both).includes(RIVER_STAGE_COLORS.minor));
+    assert.ok(both.paths.some((path) => path.stroke === RIVER_STAGE_COLORS.major));
+    assert.ok(!fills(riverMark('none', 'major')).includes(RIVER_STAGE_COLORS.none));
+    assert.ok(fills(riverMark('none', null)).includes(RIVER_STAGE_COLORS.none));
+    assert.ok(!fills(riverMark(null, null)).includes(RIVER_STAGE_COLORS.none), 'no reading is not a calm river');
 });
 
 test('the flood category colours are the official ones', () => {

@@ -183,16 +183,14 @@
   --hd-bar-span: 3.75rem;
   --hd-bar-box: 4.125rem;
 
-  /* rivers: the gauge tube, and the chart with its flood bands (official colours arrive as --hd-river) */
+  /* rivers: the gauge mark, and the chart with its flood bands (official colours arrive as --hd-river) */
   --hd-river-row: 4.5rem;
   --hd-river-basis: 26rem;
   --hd-river-plot: 11rem;
   --hd-river-skel: 17rem;
   --hd-river-tint: 18%;
-  --hd-river-ahead: 50%;
   --hd-river-dash: 6 5;
-  --hd-tube-w: 0.875rem;
-  --hd-tube-h: 2.5rem;
+  --hd-river-mark: 2.25rem;
 
   /* lists: the 10-day rows and the hourly rows */
   --hd-row-h: 3.25rem;
@@ -2112,40 +2110,7 @@
 .riverRow b { font-size: var(--hd-type-body); font-weight: var(--hd-weight-heading); }
 .riverRow span > span { color: var(--hd-muted); font-size: var(--hd-type-label); overflow-wrap: anywhere; }
 
-.riverTube {
-  position: relative;
-  flex: none;
-  box-sizing: border-box;
-  width: var(--hd-tube-w);
-  height: var(--hd-tube-h);
-  overflow: hidden;
-  border: var(--hd-focus) solid var(--hd-ink);
-  border-radius: var(--hd-radius-pill);
-  background: var(--hd-ground);
-}
-
-.riverTube i {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: calc(var(--hd-tube-level) * 100%);
-  background: var(--hd-river);
-}
-
-.riverTube i[data-peak] {
-  border-top: var(--hd-space-1) solid var(--hd-river);
-  background: color-mix(in srgb, var(--hd-river) var(--hd-river-ahead), transparent);
-}
-
-.riverTube::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: calc(var(--hd-tube-flood) * 100%);
-  left: 0;
-  border-top: var(--hd-focus) solid var(--hd-ink);
-}
+.riverMark { flex: none; width: var(--hd-river-mark); height: var(--hd-river-mark); }
 
 .riverPanel { flex: 2 1 var(--hd-river-basis); min-width: 0; }
 .riverPanel h3 { margin: 0; font-size: var(--hd-type-value); font-weight: var(--hd-weight-heading); }

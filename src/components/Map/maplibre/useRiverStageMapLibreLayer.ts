@@ -11,12 +11,13 @@ import { forecastPeak, formatStage, type RiverDetail, type RiverGauge } from '@/
 import { closeOpenPopups, type MapPopupHandle } from '../popups/mapPopup';
 import { setHydrographMapTime } from '../popups/popupHydrograph';
 import { attachSeriesScrub } from '../popups/popupSeries';
+import { riverMarks } from '../rivers/riverMarkPaths';
 import { ensureOverlayLayers, openOverlayPopup, removeOverlay, setOverlayData } from './geojsonOverlay';
 import { LAYER_SLOT } from './layerOrder';
 import { interceptMarkerClick } from './markerClick';
 import { CREST_ACTION, riverClock, riverHour, riverPopupHtml, setRiverMapTime, type RiverDetailState } from './riverPopup';
-import { horizonDays, isElevated, riverFeature, riverTubes, type RiverCursor } from './riverStageMaplibre';
-import { ensureRiverTubeImage } from './spriteImages';
+import { horizonDays, isElevated, riverFeature, type RiverCursor } from './riverStageMaplibre';
+import { ensureRiverMarkImage } from './spriteImages';
 import { subscribeStyleRecovery } from './styleRecovery';
 
 interface UseRiverStageMapLibreLayerProps {
@@ -40,7 +41,7 @@ const QUIET_FROM_ZOOM = 7;
 const LABELS_FROM_ZOOM = 8;
 /** NOAA rebuilds the gauge table about every 10 minutes. */
 const REFRESH_MS = 10 * 60 * 1000;
-/** A press this near a tube (CSS px) opens it: a fingertip covers more than the tube is wide. */
+/** A press this near a mark (CSS px) opens it: a fingertip covers more than the mark is wide. */
 const PRESS_PX = 8;
 /** Closer to now than this the map time adds nothing to "Now". */
 const SAME_TIME_MS = 30 * 60 * 1000;
@@ -48,13 +49,18 @@ const SAME_TIME_MS = 30 * 60 * 1000;
 const collection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features });
 
 function ensureLayers(map: MapLibreMap): boolean {
-    for (const { id, tube } of riverTubes()) ensureRiverTubeImage(map, id, tube);
+    for (const { id, mark } of riverMarks()) ensureRiverMarkImage(map, id, mark);
     return ensureOverlayLayers(map, QUIET_ID, [{
         id: QUIET_ID,
         kind: 'symbol',
         slot: LAYER_SLOT.observations,
         minzoom: QUIET_FROM_ZOOM,
-        layout: { 'icon-image': ['get', '_icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], QUIET_FROM_ZOOM, 0.5, 11, 0.85] },
+        layout: {
+            'icon-image': ['get', '_icon'],
+            'icon-size': ['interpolate', ['linear'], ['zoom'], QUIET_FROM_ZOOM, 0.7, 11, 1],
+            // The dot's image already has clear space around it to press.
+            'icon-padding': 0,
+        },
     }]) && ensureOverlayLayers(map, ELEVATED_ID, [{
         id: ELEVATED_ID,
         kind: 'symbol',
@@ -97,7 +103,7 @@ function gaugeAt(map: MapLibreMap, gauges: ReadonlyMap<string, RiverGauge>, poin
 
 /**
  * Official river stages and forecasts (NOAA NWPS). A gauge at or headed for flood shows at every zoom. The layer
- * follows the timeline: past now, each tube fills to the level forecast by the map's time, and an open gauge
+ * follows the timeline: past now, each mark shows the level forecast by the map's time as solid, and an open gauge
  * marks that time on its chart.
  */
 export function useRiverStageMapLibreLayer({ map, show, mapTimestamp, observedEndMs, timelineEndMs, onSeek }: UseRiverStageMapLibreLayerProps) {
@@ -111,7 +117,7 @@ export function useRiverStageMapLibreLayer({ map, show, mapTimestamp, observedEn
     const openRef = useRef<{ detail: RiverDetail; chart: Hydrograph | null } | null>(null);
     const gaugesRef = useRef<Map<string, RiverGauge>>(new Map());
     const horizonsRef = useRef<Map<number, RiverHorizon>>(new Map());
-    /** Refills the tubes for the map's time, fetching the day layers around it first; set while the layer is on. */
+    /** Redraws the marks for the map's time, fetching the day layers around it first; set while the layer is on. */
     const onTimeRef = useRef<(() => void) | null>(null);
     const latest = useRef({ mapMs, aheadMs, before, after, timelineEndMs, onSeek });
     useEffect(() => { latest.current = { mapMs, aheadMs, before, after, timelineEndMs, onSeek }; });
@@ -163,7 +169,7 @@ export function useRiverStageMapLibreLayer({ map, show, mapTimestamp, observedEn
                     horizons.set(day, horizon);
                     draw('time');
                 }, () => {
-                    // Without the day layer the tubes keep what is known: now, and the whole forecast's high.
+                    // Without the day layer the marks keep what is known: now, and the whole forecast's high.
                 }).finally(() => asked.delete(day));
             }
         };
@@ -238,7 +244,7 @@ export function useRiverStageMapLibreLayer({ map, show, mapTimestamp, observedEn
         };
     }, [map, show]);
 
-    // The map's time moved: refill the tubes when it is (or was) ahead of now, and mark it on an open gauge.
+    // The map's time moved: redraw the marks when it is (or was) ahead of now, and mark it on an open gauge.
     const cursorMs = aheadMs > 0 ? mapMs : null;
     useEffect(() => { onTimeRef.current?.(); }, [cursorMs]);
     useEffect(() => {

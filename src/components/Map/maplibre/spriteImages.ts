@@ -2,6 +2,7 @@
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { drawBolt } from '@/utils/lightning/bolt';
+import { RIVER_MARK_BOX, type RiverMark } from '../rivers/riverMarkPaths';
 
 function drawToImageData(size: number, draw: (context: CanvasRenderingContext2D, size: number) => void): ImageData | null {
     try {
@@ -37,7 +38,8 @@ function ensureImage(
 
 /*
  * Point-observation shapes. METAR stations stay circles; the other station networks get their own
- * outline so a mixed map reads at a glance: CoCoRaHS gauges are diamonds, USGS stream gauges drops.
+ * outline so a mixed map reads at a glance: CoCoRaHS gauges are diamonds, USGS stream gauges drops, river
+ * flood gauges rounded squares.
  * Drawn at twice the size they show at (pixelRatio 2) so edges stay sharp on dense screens.
  */
 const MARKER_PX = 32;
@@ -85,64 +87,29 @@ export function ensureDropImage(map: MapLibreMap, id: string, color: string): vo
     }, MARKER_RATIO);
 }
 
-/** River tube, in the marker's own pixels: a slim upright gauge, with clear space around it to press. */
-const TUBE_PX = 60;
-const TUBE_W = 18;
-const TUBE_H = 50;
-const TUBE_TICK = 5;
+/** River gauge mark, larger than the other markers so its waves can be counted. */
+const RIVER_MARK_PX = 64;
 
-export interface RiverTube {
-    /** How full, 0..1, and the colour of the water. Null for a gauge with no current reading. */
-    now: { level: number; color: string } | null;
-    /** The forecast level above it, drawn as a paler fill with a solid top. */
-    peak: { level: number; color: string } | null;
-    /** Where flood stage is marked, 0..1. */
-    flood: number;
-}
-
-/**
- * Upright tube (river stage gauges), like the staff gauge painted on a bridge pier: water to the level now, a
- * paler column up to the forecast level, and a tick at flood stage. The height says the category without colour.
- */
-export function ensureRiverTubeImage(map: MapLibreMap, id: string, { now, peak, flood }: RiverTube): void {
-    ensureImage(map, id, TUBE_PX, (context, size) => {
-        const left = (size - TUBE_W) / 2;
-        const top = (size - TUBE_H) / 2;
-        const bottom = top + TUBE_H;
-        const yOf = (level: number) => bottom - level * TUBE_H;
-        const outline = () => {
-            context.beginPath();
-            context.roundRect(left, top, TUBE_W, TUBE_H, TUBE_W / 2);
-        };
-        context.strokeStyle = 'rgba(4, 10, 22, 0.9)';
-        context.lineWidth = 8;
-        outline();
-        context.stroke();
-        context.save();
-        outline();
-        context.clip();
-        context.fillStyle = '#0a1224';
-        context.fillRect(left, top, TUBE_W, TUBE_H);
-        if (peak) {
-            context.fillStyle = peak.color;
-            context.globalAlpha = 0.5;
-            context.fillRect(left, yOf(peak.level), TUBE_W, bottom - yOf(peak.level));
-            context.globalAlpha = 1;
-            context.fillRect(left, yOf(peak.level), TUBE_W, 6);
+export function ensureRiverMarkImage(map: MapLibreMap, id: string, { paths, scale }: RiverMark): void {
+    ensureImage(map, id, RIVER_MARK_PX, (context, size) => {
+        const zoom = (size / RIVER_MARK_BOX) * scale;
+        context.translate(size / 2, size / 2);
+        context.scale(zoom, zoom);
+        context.translate(-RIVER_MARK_BOX / 2, -RIVER_MARK_BOX / 2);
+        context.lineCap = 'round';
+        context.lineJoin = 'round';
+        for (const { d, fill, stroke, strokeWidth } of paths) {
+            const path = new Path2D(d);
+            if (fill) {
+                context.fillStyle = fill;
+                context.fill(path);
+            }
+            if (stroke && strokeWidth) {
+                context.strokeStyle = stroke;
+                context.lineWidth = strokeWidth;
+                context.stroke(path);
+            }
         }
-        if (now) {
-            context.fillStyle = now.color;
-            context.fillRect(left, yOf(now.level), TUBE_W, bottom - yOf(now.level));
-        }
-        context.restore();
-        context.strokeStyle = '#ffffff';
-        context.lineWidth = 3;
-        outline();
-        context.moveTo(left - TUBE_TICK, yOf(flood));
-        context.lineTo(left, yOf(flood));
-        context.moveTo(left + TUBE_W, yOf(flood));
-        context.lineTo(left + TUBE_W + TUBE_TICK, yOf(flood));
-        context.stroke();
     }, MARKER_RATIO);
 }
 
