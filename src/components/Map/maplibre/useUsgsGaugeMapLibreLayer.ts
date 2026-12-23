@@ -12,7 +12,8 @@ import { ensureOverlayLayers, openOverlayPopup, setOverlayData, topFeatureAt } f
 import { LAYER_SLOT } from './layerOrder';
 import { ensureDropImage } from './spriteImages';
 import { popCard, popExternalLink, popFoot, popHeader, popReadings, popRow, popSource } from '../popups/popupHtml';
-import { attachSeriesScrub, popSeries, popSeriesLoading, type SeriesPoint } from '../popups/popupSeries';
+import { attachSeriesScrub, popSeries, popSeriesLoading } from '../popups/popupSeries';
+import type { SeriesPoint } from '@/utils/helpers/series';
 import type { MapPopupHandle } from '../popups/mapPopup';
 
 interface UseUsgsGaugeMapLibreLayerProps {

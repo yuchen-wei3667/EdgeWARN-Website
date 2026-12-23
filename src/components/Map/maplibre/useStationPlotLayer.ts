@@ -5,14 +5,13 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { fetchMetar, listMetarTimestamps } from '@/utils/api/metar-client';
 import { closeOpenPopups, type MapPopupHandle } from '../popups/mapPopup';
 import { openOverlayPopup } from './geojsonOverlay';
+import { interceptMarkerClick } from './markerClick';
 import { metarPopupHtml } from './metarPopup';
 import { StationPlotCanvasOverlay } from './StationPlotCanvasOverlay';
 import { buildStationPlots, metarHourFor, type StationPlotLabel } from './stationPlotMaplibre';
 
 /** A click this close to a plot's centre (CSS px) opens its popup. */
 const CLICK_RADIUS_PX = 18;
-/** A press that moved further than this was a drag, not a click. */
-const DRAG_TOLERANCE_PX = 5;
 
 interface UseStationPlotLayerProps {
     map: MapLibreMap | null;
@@ -33,29 +32,13 @@ export function useStationPlotLayer({ map, show, timestamp, tempUnit, label }: U
         if (!map || !show) return;
         const overlay = new StationPlotCanvasOverlay(map);
         overlayRef.current = overlay;
-        /*
-         * A click on a plot is taken before the map sees it (capture phase on its container), so no
-         * other layer, the weather-point picker or an open popup's click-away reacts to it.
-         */
-        const container = map.getCanvasContainer();
-        let downAt: { x: number; y: number } | null = null;
-        const onDown = (event: MouseEvent): void => { downAt = { x: event.clientX, y: event.clientY }; };
-        const onClick = (event: MouseEvent): void => {
-            if (event.button !== 0 || event.target !== map.getCanvas()) return;
-            if (downAt && Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > DRAG_TOLERANCE_PX) return;
-            const rect = container.getBoundingClientRect();
-            const plot = overlay.plotAt({ x: event.clientX - rect.left, y: event.clientY - rect.top }, CLICK_RADIUS_PX);
-            if (!plot) return;
-            event.stopPropagation();
+        const stopClicks = interceptMarkerClick(map, (point) => overlay.plotAt(point, CLICK_RADIUS_PX), (plot) => {
             closeOpenPopups();
             const { lat, lon } = plot;
             void openOverlayPopup(map, popupRef, { lng: lon, lat }, () => metarPopupHtml(plot.entry));
-        };
-        container.addEventListener('mousedown', onDown, true);
-        container.addEventListener('click', onClick, true);
+        });
         return () => {
-            container.removeEventListener('mousedown', onDown, true);
-            container.removeEventListener('click', onClick, true);
+            stopClicks();
             popupRef.current?.remove();
             popupRef.current = null;
             overlay.dispose();
