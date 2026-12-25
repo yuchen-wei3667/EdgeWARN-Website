@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ChevronDown, ChevronUp, Home, Menu, Wrench, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, Home, Menu, Wind, Wrench, X } from 'lucide-react';
 import type { LocationAlert } from '@edgewarn/web-utils/alerts';
 import { getEventColors } from '@edgewarn/web-utils/alerts';
 import type { NexradCardState } from '@/types';
 import { ToolLayoutContext, type ToolChipClasses } from '@/components/UI/MapControls/MapToolbar';
 import { getNexradProductLabel } from '../../layers/nexrad/nexradProducts';
 import { receivedLabel } from '../receivedLabel';
+import { VelocityControls } from '../station/VelocityControls';
+import { WindProfileView, type WindProfileInput } from '../windProfile/WindProfileView';
 import { MapStatusLine, type StatusMessage } from './MapStatusLine';
 import { OptionLink, OptionSheet } from './MapSheet';
 import { PlayButton, TimeBar, useClockState, type TimeBarProps } from './TimeBar';
@@ -32,6 +34,8 @@ interface MobileMapChromeProps {
     status: StatusMessage | null;
     /** Radar mode: the open station, shown as a chip in the status slot. */
     station: NexradCardState | null;
+    /** The open station's wind profile, unfolded inside its sheet. */
+    windProfile: WindProfileInput | null;
     /** Alerts covering the user's location; the station chip carries the most severe one. */
     locationAlerts: readonly LocationAlert[];
     /** Opens one warning: the map flies to it and its text opens. */
@@ -51,7 +55,7 @@ const warningColor = (alert: LocationAlert) => getEventColors(alert.feature.prop
  * station chip). Bottom: tool panels, then the collapsed pill (play and time) with the toolbox, or the
  * one-row time bar with the collapse button and the toolbox above its ends.
  */
-export function MobileMapChrome({ status, station, locationAlerts, onOpenAlert, tools, onOpenMenu, bar, sheet }: MobileMapChromeProps) {
+export function MobileMapChrome({ status, station, windProfile,locationAlerts, onOpenAlert, tools, onOpenMenu, bar, sheet }: MobileMapChromeProps) {
     const [panelSlot, setPanelSlot] = useState<HTMLDivElement | null>(null);
     const [hint, setHint] = useState<string | null>(null);
     const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -60,6 +64,7 @@ export function MobileMapChrome({ status, station, locationAlerts, onOpenAlert, 
     const [barOpen, setBarOpen] = useState(false);
     const [toolsOpen, setToolsOpen] = useState(false);
     const [stationSheet, setStationSheet] = useState(false);
+    const [profileOpen, setProfileOpen] = useState(false);
     const clock = useClockState(bar);
 
     const showDesktopNote = desktopNote !== null && shouldShowDesktopHint(desktopNote);
@@ -207,21 +212,30 @@ export function MobileMapChrome({ status, station, locationAlerts, onOpenAlert, 
                 <OptionSheet
                     title={`Station ${station.site.id}`}
                     onClose={() => setStationSheet(false)}
-                    lead={badge ? (
-                        <OptionLink
-                            icon={<AlertTriangle aria-hidden="true" />}
-                            color={warningColor(badge)}
-                            note="Covers your location"
-                            onClick={() => { setStationSheet(false); onOpenAlert(badge); }}
-                        >
-                            {badge.feature.properties.event}
-                        </OptionLink>
-                    ) : undefined}
+                    lead={<>
+                        {badge && (
+                            <OptionLink
+                                icon={<AlertTriangle aria-hidden="true" />}
+                                color={warningColor(badge)}
+                                note="Covers your location"
+                                onClick={() => { setStationSheet(false); onOpenAlert(badge); }}
+                            >
+                                {badge.feature.properties.event}
+                            </OptionLink>
+                        )}
+                        {station.velocity && <VelocityControls layout="sheet" velocity={station.velocity} onProductChange={station.onProductChange} />}
+                        {windProfile && (
+                            <OptionLink icon={<Wind aria-hidden="true" />} note={profileOpen ? 'Hide' : 'Wind by height, shear and helicity'} onClick={() => setProfileOpen(open => !open)}>
+                                Wind profile
+                            </OptionLink>
+                        )}
+                        {windProfile && profileOpen && <WindProfileView key={windProfile.siteId} {...windProfile} />}
+                    </>}
                     groups={[
                         {
                             label: 'Product',
-                            options: station.productOptions.map(option => ({ value: option.value, label: option.label, checked: option.value === station.selection.product })),
-                            onSelect: value => station.onProductChange(value as typeof station.selection.product),
+                            options: station.productOptions.map(option => ({ value: option.value, label: option.label, checked: option.value === station.productGroup })),
+                            onSelect: value => { if (value !== station.productGroup) station.onProductChange(value as typeof station.selection.product); },
                         },
                         {
                             label: 'Tilt',

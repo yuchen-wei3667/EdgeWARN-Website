@@ -35,7 +35,7 @@ interface FloatingWindowLayerProps {
     mapShortcuts?: boolean;
 }
 
-const SIZED_IDS: FloatingWindowId[] = ['layers', 'models', 'alerts', 'connection', 'volume', 'cell', 'compare', 'runs', 'help', 'point', 'ensemble', 'location', 'parcels', 'export', 'source'];
+const SIZED_IDS: FloatingWindowId[] = ['layers', 'models', 'alerts', 'connection', 'volume', 'cell', 'compare', 'runs', 'help', 'point', 'ensemble', 'location', 'parcels', 'export', 'source', 'profile'];
 
 function readMetrics(layer: HTMLElement): FloatMetrics {
     const computed = getComputedStyle(layer);
