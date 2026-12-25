@@ -2,13 +2,13 @@
 # Debian (glibc), not Alpine: @napi-rs/canvas and sharp are native, and their glibc builds are the tested path.
 
 # --- deps: install exactly what the lockfile names --------------------------------------------------------------
-FROM node:22-bookworm-slim AS deps
+FROM node:26-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 # --- build: NEXT_PUBLIC_* values are fixed into the client bundle here, so they are build args ------------------
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG NEXT_PUBLIC_SITE_URL
@@ -23,7 +23,7 @@ COPY . .
 RUN npm run build
 
 # --- runtime: only the standalone server, its static files and public/ ------------------------------------------
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
