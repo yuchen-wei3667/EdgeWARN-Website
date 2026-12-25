@@ -46,12 +46,13 @@
     "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "eslint": "^10",
     "eslint-config-next": "16.1.1",
     "jscpd": "^5.4.4",
     "knip": "^6.57.0",
     "tailwindcss": "^4",
-    "typescript": "^7"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "overrides": {
     "@vercel/cli-config": {
