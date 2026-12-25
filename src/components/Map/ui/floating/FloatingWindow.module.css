@@ -36,6 +36,8 @@
     --ew-float-height-export: 14rem;
     --ew-float-width-source: 22rem;
     --ew-float-height-source: 24rem;
+    --ew-float-width-profile: 32rem;
+    --ew-float-height-profile: 39rem;
     /* the map tools rail sits at the bottom right; windows that open there stay clear of it */
     --ew-float-tool-clearance: 4.5rem;
     --ew-float-min-width: 17rem;

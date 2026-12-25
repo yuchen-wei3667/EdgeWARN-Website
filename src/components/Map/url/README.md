@@ -14,7 +14,8 @@ The interactive map's state lives in its address, so a link opens the same view.
 | `mrms` | The visible MRMS product id, or `none` |
 | `goes`, `sector` | GOES product and sector (`sector` only when not CONUS) |
 | `model`, `field`, `run`, `product` | Model dataset, field, run pin (`YYYYMMDDHH`, UTC) and ensemble product. `modelDataset` is still read |
-| `radar`, `rp`, `ra` | NEXRAD station, product and elevation angle |
+| `radar`, `rp`, `ra` | NEXRAD station, product and elevation angle. `rp` is also `SRV` (storm-relative velocity) or `AZSHR` (azimuthal shear) |
+| `rd`, `rm` | Velocity options: `rd=0` shows velocity with dealiasing off, `rm=225,35` is a storm motion set by hand (direction it comes from in degrees, knots). Without `rm` the motion follows the NWS storm track |
 | `t` | Cursor frame time `YYYYMMDD-HHMMSS`. Absent at NOW, so a live link opens live. A frame that has aged out moves to the nearest one with the "Moved to" notice |
 | `archive`, `aw` | Archive mode: the window's centre `YYYYMMDD-HHMMSS` (clamped to 1 Jan 2021 .. now) and its hours (1, 3, 6 or 12; 6 is left out). Absent on a live map. `t` is the cursor inside the window |
 | `alertId` (`id`), `focusCell` | Selected alert, focused storm cell |

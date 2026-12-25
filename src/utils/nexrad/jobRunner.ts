@@ -10,6 +10,7 @@ import { readLevel3Vcp, runLevel3Job } from './level3/level3Job.ts';
 import type { NexradPrefixStore } from './prefixCache.ts';
 import { transferListOf } from './protocol.ts';
 import type { ElevationSummary, NexradJob, NexradWorkerMessage } from './protocol.ts';
+import { deriveVelocity } from './velocityCuts.ts';
 
 interface JobRunnerDeps {
     fetcher?: typeof fetch;
@@ -104,7 +105,7 @@ function assemblerSink(job: NexradJob, deps: JobRunnerDeps, setProgress: (progre
         onRevision: (r) => {
             const message: NexradWorkerMessage = {
                 type: 'revision', jobId: job.jobId, volumeId: job.volumeId, elevationId: r.elevationId, moment: r.moment,
-                component: r.component, revision: r.revision, provisional: r.provisional, field: r.field,
+                component: r.component, revision: r.revision, provisional: r.provisional, field: deriveVelocity(r.field, job.derive),
             };
             deps.post(message, transferListOf(message));
         },
@@ -158,7 +159,7 @@ function createPipeline(job: NexradJob, deps: JobRunnerDeps) {
                 for (const p of assembler.partials()) {
                     const message: NexradWorkerMessage = {
                         type: 'partial', jobId: job.jobId, volumeId: job.volumeId, elevationId: p.elevationId, moment: p.moment,
-                        component: p.component, field: p.field,
+                        component: p.component, field: deriveVelocity(p.field, job.derive),
                     };
                     deps.post(message, transferListOf(message));
                 }

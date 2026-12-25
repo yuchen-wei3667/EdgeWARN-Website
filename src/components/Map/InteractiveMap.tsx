@@ -45,7 +45,9 @@ import type { NexradRadarBridge } from './maplibre/useNexradMapLibreLayer';
 import { nexradBudgetsForDevice } from './layers/nexrad/nexradPipelineSingleton';
 import { buildTimelineModel, edgewarnIndexFor, followsNewestFrame, indexAtOrBefore, missingIndices, nearestIndexByTime } from './ui/timeline/timelineModel';
 import type { NexradScanTrack } from './ui/timeline/TimelineBar';
-import { NEXRAD_MOMENT_OF, formatAngle } from '@edgewarn/web-utils/nexrad';
+import { formatAngle } from '@edgewarn/web-utils/nexrad';
+import { nexradDerivationOf, nexradMomentOf } from './layers/nexrad/nexradProducts';
+import { frameMoment, preferLevelTwo } from '@/utils/nexrad/velocity';
 import { buildScans, newestScans, playableScans, scanKeyOf } from '@/utils/nexrad/scans';
 import { useShortcuts } from './keyboard/useShortcuts';
 import { EDGEWARN_MAX_FRAME_GAP_MS } from '@/utils/helpers/timelineGaps';
@@ -178,8 +180,16 @@ export default function InteractiveMap() {
     // Archive mode: the station's volumes in the window, listed once, with no live chunks.
     const nexradWindow = useMemo(() => (archive ? archiveWindow(archive, Date.now()) : null), [archive]);
     const nexradVolumes = useNexradVolumes(radarMode ? layers.nexradSiteId : null, nexradBudget.volumes, isPlaying || isBuffering, nexradWindow);
+    const nexradMoment = nexradMomentOf(layers.nexradProduct);
+    const nexradDerivation = nexradDerivationOf(layers.nexradProduct, layers.nexradDealias);
+    // With dealiasing off, velocity comes from Level II wherever it can: Level III velocity is already dealiased.
+    const nexradRaw = nexradMoment === 'VEL' && !nexradDerivation;
+    const nexradSourceVolumes = useMemo(
+        () => (nexradRaw ? preferLevelTwo(nexradVolumes.volumes) : nexradVolumes.volumes), [nexradRaw, nexradVolumes.volumes],
+    );
+    // Products drawn from the same frames share a scope, so switching between them keeps the loaded loop.
     const nexradScope = radarMode && layers.nexradSiteId
-        ? `${layers.nexradSiteId}|${layers.nexradProduct}|${layers.nexradAngle.toFixed(2)}` : null;
+        ? `${layers.nexradSiteId}|${frameMoment(nexradMoment, nexradDerivation)}|${layers.nexradAngle.toFixed(2)}` : null;
     const nexradLog = useNexradFrameLog(nexradScope);
     const isPhone = useMediaQuery(MAP_COMPACT_QUERY);
 
@@ -242,11 +252,10 @@ export default function InteractiveMap() {
         return () => clearInterval(interval);
     }, [radarMode]);
     // Radar mode: the timeline is the scans of the chosen elevation, each at its own time (SAILS repeats included).
-    const nexradMoment = NEXRAD_MOMENT_OF[layers.nexradProduct];
     const nexradScans = useMemo(() => (radarMode ? newestScans(buildScans({
-        volumes: nexradVolumes.volumes, vcps: nexradLog.log.vcps, times: nexradLog.log.times, moment: nexradMoment,
+        volumes: nexradSourceVolumes, vcps: nexradLog.log.vcps, times: nexradLog.log.times, moment: nexradMoment,
         angle: layers.nexradAngle, receiving: nexradLog.log.receiving, nowMs: now,
-    }), nexradBudget.scans) : []), [radarMode, nexradVolumes.volumes, nexradLog.log.vcps, nexradLog.log.times, nexradLog.log.receiving, nexradMoment, layers.nexradAngle, now, nexradBudget.scans]);
+    }), nexradBudget.scans) : []), [radarMode, nexradSourceVolumes, nexradLog.log.vcps, nexradLog.log.times, nexradLog.log.receiving, nexradMoment, layers.nexradAngle, now, nexradBudget.scans]);
     const playableNexradScans = useMemo(() => playableScans(nexradScans), [nexradScans]);
     const scanTimes = useMemo(() => playableNexradScans.map((s) => s.time), [playableNexradScans]);
     const radarTimeline = useMemo(
@@ -557,6 +566,8 @@ export default function InteractiveMap() {
         };
     }, [isPhone, focusedCell, cellHistory, cellFrameMs]);
     const { open: openWindow, close: closeWindow, isOpen: isWindowOpenFor } = windows;
+    // The wind profile belongs to the open station.
+    useEffect(() => { if (!radarMode) closeWindow('profile'); }, [radarMode, closeWindow]);
     const cellWindowOpen = isWindowOpenFor('cell');
     const cellWindowWasOpen = useRef(false);
     useEffect(() => {
@@ -571,7 +582,7 @@ export default function InteractiveMap() {
 
     const visibleLayersOrder = useVisibleLayerOrder(mapLayers, activeLayers);
 
-    const { setNexradSiteId, setNexradProduct, setNexradAngle } = layers;
+    const { setNexradSiteId, setNexradProduct, setNexradAngle, setNexradDealias, setNexradStormMotion } = layers;
     const nexradRadar = useMemo<NexradRadarBridge>(() => ({
         siteId: layers.nexradSiteId,
         setSiteId: setNexradSiteId,
@@ -579,7 +590,11 @@ export default function InteractiveMap() {
         setProduct: setNexradProduct,
         angle: layers.nexradAngle,
         setAngle: setNexradAngle,
-        volumes: nexradVolumes.volumes,
+        dealias: layers.nexradDealias,
+        setDealias: setNexradDealias,
+        stormMotion: layers.nexradStormMotion,
+        setStormMotion: setNexradStormMotion,
+        volumes: nexradSourceVolumes,
         volumesStatus: nexradVolumes.status,
         scans: nexradScans,
         scan: currentScan,
@@ -587,8 +602,9 @@ export default function InteractiveMap() {
         log: nexradLog.recorder,
         receiving: nexradLog.log.receiving,
         vcps: nexradLog.log.vcps,
-    }), [currentScan, layers.nexradAngle, layers.nexradProduct, layers.nexradSiteId, nexradLog.log.receiving, nexradLog.log.vcps, nexradLog.recorder,
-        nexradScans, nexradVolumes.status, nexradVolumes.volumes, preloadFrames, setNexradAngle, setNexradProduct, setNexradSiteId]);
+    }), [currentScan, layers.nexradAngle, layers.nexradDealias, layers.nexradProduct, layers.nexradSiteId, layers.nexradStormMotion,
+        nexradLog.log.receiving, nexradLog.log.vcps, nexradLog.recorder, nexradScans, nexradSourceVolumes, nexradVolumes.status, preloadFrames,
+        setNexradAngle, setNexradDealias, setNexradProduct, setNexradSiteId, setNexradStormMotion]);
 
     const modelPreloadTimestamps = useMemo(() => timelineTimestamps.slice(0, lastPlayableIndex + 1), [timelineTimestamps, lastPlayableIndex]);
     const {

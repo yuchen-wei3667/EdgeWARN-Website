@@ -2,7 +2,7 @@ import { clampToRange } from '../../../../utils/helpers/math';
 /** Window placement maths for the floating panels. Every length is in rem, measured from the map's top-left corner. */
 
 export type FloatingWindowId = 'layers' | 'models' | 'alerts' | 'connection' | 'volume' | 'cell' | 'compare' | 'runs' | 'help' | 'point' | 'ensemble'
-    | 'location' | 'parcels' | 'export' | 'source';
+    | 'location' | 'parcels' | 'export' | 'source' | 'profile';
 
 export interface Rect {
     x: number;

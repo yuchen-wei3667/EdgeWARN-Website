@@ -1,0 +1,277 @@
+/* The radar's wind profile: hodograph, shear and helicity, and the winds by time and height. In a floating window on
+   desktop, in the station sheet on phones. Instrument family; every value comes from the token block on .root. */
+.root {
+  /* layout */
+  --wp-columns: minmax(0, 1fr) minmax(0, 1fr);
+  --wp-chart-height: 15rem;
+
+  /* space and shape */
+  --wp-space-1: 0.25rem;
+  --wp-space-2: 0.5rem;
+  --wp-space-3: 0.75rem;
+  --wp-space-4: 1rem;
+  --wp-swatch-width: 0.75rem;
+  --wp-swatch-height: 0.1875rem;
+  --wp-radius: 0.5rem;
+  --wp-radius-round: 624rem;
+  --wp-readout-min: 2.75em;
+
+  /* strokes */
+  --wp-hairline: 1px;
+  --wp-stroke-trace: 2.5px;
+  --wp-stroke-barb: 1.25px;
+  --wp-stroke-storm: 2px;
+
+  /* type */
+  --wp-font: var(--font-sora), system-ui, sans-serif;
+  --wp-text-axis: 0.625rem;
+  --wp-text-xs: 0.75rem;
+  --wp-text-sm: 0.8125rem;
+  --wp-text-time: 1.125rem;
+  --wp-weight: 500;
+  --wp-weight-strong: 600;
+  --wp-leading: 1.4;
+  --wp-track-tight: -0.01em;
+
+  /* colour: the height layers are the sounding page's hodograph colours */
+  --wp-field: var(--ew-float-field, #060c1a);
+  --wp-text: var(--ew-float-text, #e2e8f0);
+  --wp-muted: #a8b5c7;
+  --wp-line: rgba(148, 163, 184, 0.2);
+  --wp-axis: rgba(148, 163, 184, 0.38);
+  --wp-storm: #f8fafc;
+  --wp-layer-0: #e040e0;
+  --wp-layer-1: #ff5a5e;
+  --wp-layer-2: #7dff3a;
+  --wp-layer-3: #ffe81a;
+  --wp-layer-4: #2ad4ff;
+  --wp-dim: 0.5;
+
+  /* motion */
+  --wp-fade: 0.12s;
+
+  display: grid;
+  gap: var(--wp-space-3);
+  padding: var(--wp-space-3);
+  font-family: var(--wp-font);
+  font-size: var(--wp-text-sm);
+  line-height: var(--wp-leading);
+  color: var(--wp-text);
+}
+
+.message {
+  margin: 0;
+  padding: var(--wp-space-4);
+  color: var(--wp-muted);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: var(--wp-columns);
+  gap: var(--wp-space-4);
+}
+
+.hodograph {
+  aspect-ratio: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--wp-radius);
+  background: var(--wp-field);
+}
+
+.hodograph svg,
+.chart svg {
+  display: block;
+}
+
+.ring,
+.axis {
+  fill: none;
+  stroke: var(--wp-line);
+  stroke-width: var(--wp-hairline);
+}
+
+.axis {
+  stroke: var(--wp-axis);
+}
+
+.ringLabel,
+.heightLabel,
+.timeLabel,
+.mover text {
+  fill: var(--wp-muted);
+  font-size: var(--wp-text-axis);
+  font-variant-numeric: tabular-nums;
+}
+
+.heightLabel {
+  text-anchor: end;
+  dominant-baseline: central;
+}
+
+.timeLabel,
+.ringLabel {
+  text-anchor: middle;
+}
+
+.ringLabel {
+  dominant-baseline: central;
+}
+
+.timeLabel[data-on='true'] {
+  fill: var(--wp-text);
+  font-weight: var(--wp-weight-strong);
+}
+
+/* One local colour per height layer, read by the trace, the barbs and the key. */
+.root [data-layer='0'] { --wp-layer: var(--wp-layer-0); }
+.root [data-layer='1'] { --wp-layer: var(--wp-layer-1); }
+.root [data-layer='2'] { --wp-layer: var(--wp-layer-2); }
+.root [data-layer='3'] { --wp-layer: var(--wp-layer-3); }
+.root [data-layer='4'] { --wp-layer: var(--wp-layer-4); }
+
+.trace {
+  fill: none;
+  stroke: var(--wp-layer);
+  stroke-width: var(--wp-stroke-trace);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.mover circle {
+  fill: none;
+  stroke: var(--wp-muted);
+  stroke-width: var(--wp-stroke-barb);
+}
+
+.mover text {
+  dominant-baseline: central;
+  font-weight: var(--wp-weight-strong);
+}
+
+.storm {
+  fill: none;
+  stroke: var(--wp-storm);
+  stroke-width: var(--wp-stroke-storm);
+  stroke-linecap: round;
+}
+
+.cursor {
+  fill: none;
+  stroke: var(--wp-storm);
+  stroke-width: var(--wp-stroke-storm);
+}
+
+.numbers {
+  min-width: 0;
+}
+
+.time {
+  margin: 0 0 var(--wp-space-2);
+  font-size: var(--wp-text-time);
+  font-weight: var(--wp-weight-strong);
+  letter-spacing: var(--wp-track-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 0 0 var(--wp-space-2);
+  color: var(--wp-muted);
+}
+
+.numbers dl {
+  display: grid;
+  margin: 0;
+}
+
+.numbers dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--wp-space-2);
+  padding-block: var(--wp-space-1);
+  border-top: var(--wp-hairline) solid var(--wp-line);
+}
+
+.numbers dt {
+  color: var(--wp-muted);
+}
+
+.numbers dd {
+  margin: 0;
+  font-weight: var(--wp-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wp-space-1) var(--wp-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--wp-muted);
+  font-size: var(--wp-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.key li {
+  display: flex;
+  align-items: center;
+  gap: var(--wp-space-1);
+}
+
+.key [data-layer]::before {
+  content: '';
+  width: var(--wp-swatch-width);
+  height: var(--wp-swatch-height);
+  border-radius: var(--wp-radius-round);
+  background: var(--wp-layer);
+}
+
+.chart {
+  height: var(--wp-chart-height);
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--wp-radius);
+  background: var(--wp-field);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.barb {
+  fill: none;
+  stroke: var(--wp-layer);
+  stroke-width: var(--wp-stroke-barb);
+  stroke-linecap: round;
+  transition: opacity var(--wp-fade) ease-out;
+}
+
+.barb[data-dim='true'] {
+  opacity: var(--wp-dim);
+}
+
+.pennant {
+  fill: var(--wp-layer);
+}
+
+.readout {
+  min-height: var(--wp-readout-min);
+  margin: 0;
+  color: var(--wp-muted);
+  font-size: var(--wp-text-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barb {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .trace,
+  .barb,
+  .storm {
+    stroke: currentColor;
+  }
+}
