@@ -51,7 +51,7 @@
     "jscpd": "^5.4.4",
     "knip": "^6.57.0",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^7"
   },
   "overrides": {
     "@vercel/cli-config": {
