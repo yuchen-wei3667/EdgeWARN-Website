@@ -53,6 +53,11 @@ interface ModelMapLibreLayerOptions {
     settleMs?: number;
     strictFrames?: boolean;
     retainPreviousFrame?: boolean;
+    /**
+     * The camera never moves and each frame is drawn once (an export): only the tiles in view load, without the ring around
+     * them or the overview under them, and the tiles of frames already drawn are dropped.
+     */
+    fixedView?: boolean;
     onFrameFailed?: (frameId: string) => void;
     onFrameInvalidated?: (frameId: string) => void;
     /** The CPU copies the readout asked for (`sample`) for the shown frame have landed. */
@@ -223,6 +228,8 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
     private target: ModelFrameRef | null = null;
     /** The frame being drawn; it stays on screen until the target is drawable. */
     private shown: string | null = null;
+    /** The frame drawn before `shown`, which a fixed view never draws again. */
+    private passed: string | null = null;
     private playing = false;
     private preloadFrames: ModelFrameRef[] = [];
     /** Preloaded frames load at the level on screen, instead of the coarser one used while playing. */
@@ -309,12 +316,14 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         this.retainFrames();
         if (this.targetFrame) this.pipeline.setPinned(this.targetFrame, true, this);
         this.unsubscribeEvict = this.pipeline.onEvict((tile) => {
+            // The pipeline is shared: most evictions are of tiles only another map's layer has drawn.
+            const drawn = this.store.has(tile.frame, tile.key);
             this.store.evict(tile);
             this.options.onFrameInvalidated?.(tile.frame);
             this.preloadSubs.get(tile.frame)?.sub.cancel();
             this.preloadSubs.delete(tile.frame);
             if (tile.pinned && !this.disposed && !this.events.contextLost) this.events.handleMove();
-            this.map?.triggerRepaint();
+            if (drawn) this.map?.triggerRepaint();
         });
         this.events.attach(map);
         this.refresh();
@@ -485,6 +494,8 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
             this.options.onFrameShown?.(null);
         }
         this.retainFrames();
+        // Here rather than when the next frame is shown: the step redraws the map anyway.
+        if (this.passed && this.options.fixedView) this.pipeline.dropFrames(this.passed);
         this.refresh();
         return this;
     }
@@ -611,11 +622,11 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         // Playback asks only for tiles in view, the same set preloading loaded; the ring is for panning.
         const { moving } = this.ctx;
         const inView = planModelTiles(moving, proj, bounds, level, factors, 0);
-        const visible = this.animating ? inView : planModelTiles(moving, proj, bounds, level, factors, 1);
+        const visible = this.animating || this.options.fixedView ? inView : planModelTiles(moving, proj, bounds, level, factors, 1);
         const inViewIds = new Set(inView.map(tileId));
         const ring = visible.filter(key => !inViewIds.has(tileId(key)));
         // The coarse level always backs the finer one, so zooming and panning never show holes.
-        const coarse = level === MODEL_COARSEST_LEVEL ? [] : planModelTiles(moving, proj, bounds, MODEL_COARSEST_LEVEL, factors, 0);
+        const coarse = level === MODEL_COARSEST_LEVEL || this.options.fixedView ? [] : planModelTiles(moving, proj, bounds, MODEL_COARSEST_LEVEL, factors, 0);
         this.wanted = visible;
         const frameId = this.frameOf(frame);
         const handlers = { onTile: this.handleTile, onError: (keys: ModelTileKey[], message: string, missing: boolean) => this.handleError(frameId, keys, message, missing) };
@@ -721,7 +732,7 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         const level = this.drawLevel();
         const tiles = planModelTiles(this.ctx.moving, this.ctx.proj, this.viewBounds(map), level, this.ctx.factors, 0);
         // The overview too for the next frames, so stepping onto a loaded one finds both sets it can show from.
-        const coarse = level === MODEL_COARSEST_LEVEL ? [] : planModelTiles(this.ctx.moving, this.ctx.proj, this.viewBounds(map), MODEL_COARSEST_LEVEL, this.ctx.factors, 0);
+        const coarse = level === MODEL_COARSEST_LEVEL || this.options.fixedView ? [] : planModelTiles(this.ctx.moving, this.ctx.proj, this.viewBounds(map), MODEL_COARSEST_LEVEL, this.ctx.factors, 0);
         const tileSig = (list: readonly ModelTileKey[]) => list.map((t) => `${t.level},${t.tx},${t.ty}`).join(';');
         const sigWith = `${level}|${tileSig([...coarse, ...tiles])}`;
         const sigWithout = `${level}|${tileSig(tiles)}`;
@@ -780,6 +791,7 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
         const frame = this.targetFrame;
         if (!frame || this.shown === frame) return;
         if (this.shown) this.pipeline.setPinned(this.shown, false, this);
+        this.passed = this.shown;
         this.shown = frame;
         this.drawField = this.field;
         this.drawColormap = this.colormap;
@@ -1086,7 +1098,8 @@ export class ModelMapLibreLayer implements CustomLayerInterface {
     /** Create textures for tiles that arrived, a few per frame. Returns true if any were uploaded. */
     private uploadPending(gl: WebGL2RenderingContext): boolean {
         // The frame under the cursor first, then look-ahead frames, so a preload never delays what is about to show.
-        const tiles = this.store.drainUploads(MODEL_UPLOADS_PER_FRAME, (tile) => tile.frame === this.targetFrame);
+        // A fixed view has no motion to keep smooth: everything goes up at once, instead of over several full redraws.
+        const tiles = this.store.drainUploads(this.options.fixedView ? Infinity : MODEL_UPLOADS_PER_FRAME, (tile) => tile.frame === this.targetFrame);
         if (tiles.length === 0) return false;
         const alignment = gl.getParameter(gl.UNPACK_ALIGNMENT) as number;
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);

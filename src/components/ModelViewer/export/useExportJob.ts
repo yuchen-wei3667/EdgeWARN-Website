@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type Dispatch } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type RefObject } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { EXPORT_BURN_IN, EXPORT_IMAGE_FORMATS, type ExportFormat } from '@/config/models/export';
 import { burnInText, composeFrame } from '@/utils/models/export/compose';
@@ -34,6 +34,8 @@ interface Options {
     initMs: number | null;
     /** The export map, once its style, projection and camera are set; null until then. */
     map: MapLibreMap | null;
+    /** Whether the map's canvas already shows the map as it stands (`paceRepaints`). */
+    canvasCurrent: RefObject<() => boolean>;
     /** Set to `state.times[state.index]`, so the frame drawn is always the job's current one, never a preloaded one. */
     panel: Panel;
     onDone: (result: ExportJobResult) => void;
@@ -42,7 +44,7 @@ interface Options {
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Runs one export: waits for each frame's data and basemap, composites it, then encodes it. Effects drive it, with no polling. */
-export function useExportJob({ state, dispatch, mode, fps, format, strictFormat, size, entry, initMs, map, panel, onDone }: Options): void {
+export function useExportJob({ state, dispatch, mode, fps, format, strictFormat, size, entry, initMs, map, canvasCurrent, panel, onDone }: Options): void {
     const imageFormat = EXPORT_IMAGE_FORMATS.find(f => f.id === format) ?? EXPORT_IMAGE_FORMATS[0];
     const [idleTick, setIdleTick] = useState(0);
     const output = useRef<HTMLCanvasElement | null>(null);
@@ -92,6 +94,7 @@ export function useExportJob({ state, dispatch, mode, fps, format, strictFormat,
 
     const t = state.times[state.index];
     const { drawable, failed, shownFrame, barbsDrawn } = panel.layer;
+    const { contoursDrawn } = panel;
     useEffect(() => {
         if (state.phase !== 'loading' || !map || t === undefined) return;
         // Until the panel addresses a frame for this time (its catalog is still loading) there is nothing to wait for yet.
@@ -100,14 +103,14 @@ export function useExportJob({ state, dispatch, mode, fps, format, strictFormat,
         const shown = panel.frame !== null && shownFrame === modelFrameId(panel.frame);
         dispatch({
             type: 'observe',
-            // Wind barbs draw after the frame is shown, from its readout data; the capture waits for them.
-            drawable: shown && panel.drawableAt(t) && barbsDrawn,
+            // Wind barbs draw after the frame is shown, from its readout data, and contours load apart from it; the capture waits for both.
+            drawable: shown && panel.drawableAt(t) && barbsDrawn && contoursDrawn,
             failed: addressed && !panel.drawableAt(t) && panel.readyAt(t),
             basemapIdle: map.areTilesLoaded(),
         });
         // The layer's sets, the frame on screen and the idle tick are what change while a frame loads.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state.phase, state.index, map, drawable, failed, shownFrame, barbsDrawn, idleTick, panel.frame]);
+    }, [state.phase, state.index, map, drawable, failed, shownFrame, barbsDrawn, contoursDrawn, idleTick, panel.frame]);
 
     useEffect(() => {
         if (!map || t === undefined) return;
@@ -122,7 +125,7 @@ export function useExportJob({ state, dispatch, mode, fps, format, strictFormat,
                 const ctx = canvas.getContext('2d');
                 if (!ctx) throw new Error('This browser cannot draw the export image.');
                 const { panel: p, entry: e, initMs: init } = latest.current;
-                map.redraw();
+                if (!canvasCurrent.current()) map.redraw();
                 composeFrame(ctx, map.getCanvas(), { ...burnInText(e, t, init, undefined, Object.fromEntries(Object.entries(p.operandRuns.runs).map(([id, run]) => [id, run.initMs]))), colormap: p.layer.displayColormap, logo: logoImage, size });
                 dispatch({ type: 'drawn' });
             } else if (state.phase === 'capturing') {

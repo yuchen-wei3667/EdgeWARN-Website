@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useReducer, useState, type CSSProperties } from 'react';
+import { useEffect, useReducer, useRef, useState, type CSSProperties } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { Colormap } from '@/types';
 import type { ExportBounds, ExportFormat } from '@/config/models/export';
@@ -17,6 +17,7 @@ import { useViewerPanel, type usePanelCatalog } from '../useViewerPanel';
 import type { PanelEntry } from '../viewerComparison';
 import type { StormTrack } from '@edgewarn/web-utils/models';
 import { useStormTrackLayer } from '../tracks/useStormTrackLayer';
+import { paceRepaints } from './paceRepaints';
 import { useExportJob,type ExportJobResult } from './useExportJob';
 import styles from './ExportStudio.module.css';
 
@@ -60,8 +61,11 @@ const NO_CONTEXT = 'Not enough graphics memory; close other panels and try again
 export function ExportRenderer({ job, catalog, quality, colormaps, tempUnit, windSpeedUnit, storm, tracks, onState, onDone, onFail }: Props) {
     // The studio and /automation/models both draw the way this device's /models does.
     const { settings } = useSettings();
-    const { mapContainerRef, mapInstance } = useMapLibreMapInstance(quality, { pixelRatio: 1, preserveDrawingBuffer: true });
+    // Without a symbol fade the map stops drawing once a frame is complete, instead of redrawing it at full size through every fade.
+    const { mapContainerRef, mapInstance } = useMapLibreMapInstance(quality, { pixelRatio: 1, preserveDrawingBuffer: true, fadeDuration: 0 });
     const [ready, setReady] = useState<MapLibreMap | null>(null);
+    const canvasCurrent = useRef<() => boolean>(() => false);
+    useEffect(() => { if (mapInstance) canvasCurrent.current = paceRepaints(mapInstance); }, [mapInstance]);
 
     useEffect(() => {
         if (mapInstance) return;
@@ -94,12 +98,12 @@ export function ExportRenderer({ job, catalog, quality, colormaps, tempUnit, win
     const panel = useViewerPanel({
         catalog, map: ready, validMs: job.times[index] ?? null,
         preloadTimes: job.times.slice(index + 1, index + 1 + EXPORT_LIMITS.preloadAhead),
-        colormaps, tempUnit, windSpeedUnit, playing: false, storm, look: panelLook(settings),
+        colormaps, tempUnit, windSpeedUnit, playing: false, storm, look: panelLook(settings), fixedView: true,
     });
     useStormTrackLayer(ready, tracks, job.times[index] ?? null);
     useExportJob({
         state, dispatch, mode: job.mode, fps: job.fps, format: job.format, strictFormat: job.strictFormat, size: job.size, entry: job.entry,
-        initMs: catalog.selected?.initMs ?? null, map: ready, panel, onDone,
+        initMs: catalog.selected?.initMs ?? null, map: ready, canvasCurrent, panel, onDone,
     });
 
     useEffect(() => { onState(state); }, [state, onState]);

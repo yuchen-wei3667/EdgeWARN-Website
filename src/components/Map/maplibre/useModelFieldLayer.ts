@@ -70,6 +70,8 @@ interface Props {
     backgroundPreload?: boolean;
     strictFrames?: boolean;
     retainPreviousFrame?: boolean;
+    /** The camera never moves and each frame is drawn once (an export): only the tiles in view load, and frames already drawn are forgotten. Read when the layer is made. */
+    fixedView?: boolean;
     /** The MapLibre layer id, for a second field drawn on the same map. */
     layerId?: string;
     /** Draw as filled contours this many display units wide; null or absent draws a smooth fill. */
@@ -90,7 +92,7 @@ interface Props {
  * (a wall-clock timeline) and the `/models` page (lead time) share everything below that choice.
  */
 export function useModelFieldLayer({
-    map, model, fieldId, frame, preloadFrames, isobars, opacity, colormaps, tempUnit, windSpeedUnit, showBarbs, isPlaying, backgroundPreload = false, strictFrames = false, retainPreviousFrame = false,
+    map, model, fieldId, frame, preloadFrames, isobars, opacity, colormaps, tempUnit, windSpeedUnit, showBarbs, isPlaying, backgroundPreload = false, strictFrames = false, retainPreviousFrame = false, fixedView = false,
     layerId, bands = null, autoHeightContours = true, contourLook, barbSpacingPx, relief = null,
 }: Props) {
     const dataset = getDataset(model);
@@ -117,7 +119,7 @@ export function useModelFieldLayer({
         return { ...resolved, display: { ...resolved.display, name } };
     }, [field, colormaps, units, product, member, thresholdOp, thresholdValue]);
 
-    useModelContours({ kind: 'pressure', map, enabled: isobars !== null, frame: isobars?.frame ?? null, preloadFrames: isobars?.preload ?? [], strictFrames: strictFrames && !retainPreviousFrame, look: contourLook });
+    const isobarsDrawn = useModelContours({ kind: 'pressure', map, enabled: isobars !== null, frame: isobars?.frame ?? null, preloadFrames: isobars?.preload ?? [], strictFrames: strictFrames && !retainPreviousFrame, look: contourLook, once: fixedView });
     // Fields with automatic GPH contours share the height overlay, independent of MSLP.
     const heightField = autoHeightContours ? heightContourFieldForModel(fieldId, model, product) : null;
     const heightFrame = frame && heightField ? { ...frame, fieldId: heightField.id } : null;
@@ -125,7 +127,7 @@ export function useModelFieldLayer({
         const height = heightContourFieldForModel(f.fieldId, f.model, f.product);
         return height ? [{ ...f, fieldId: height.id }] : [];
     });
-    useModelContours({ kind: 'height', map, enabled: heightField !== null, frame: heightFrame, preloadFrames: heightPreload, strictFrames: strictFrames && !retainPreviousFrame, look: contourLook });
+    const heightsDrawn = useModelContours({ kind: 'height', map, enabled: heightField !== null, frame: heightFrame, preloadFrames: heightPreload, strictFrames: strictFrames && !retainPreviousFrame, look: contourLook, once: fixedView });
     const frameKey = frame ? modelFrameId(frame) : null;
 
     // A computed ensemble product reads many members: how far along it is, and how many it found once done.
@@ -164,6 +166,7 @@ export function useModelFieldLayer({
                 opacity,
                 strictFrames,
                 retainPreviousFrame,
+                fixedView,
                 onStatus: setStatus,
                 onFrameFailed: (id) => setFailed(prev => prev.has(id) ? prev : new Set(prev).add(id)),
                 onFrameInvalidated: (id) => setDrawable(prev => {
@@ -266,14 +269,14 @@ export function useModelFieldLayer({
     }, [dataset.shortLabel, field, colormap, model, units, strictFrames, frameKey]);
 
     const barbsOn = showBarbs && field !== null && isVectorField(field, model) && (!strictFrames || retainPreviousFrame || shownFrame === frameKey);
-    const barbsFrame = useModelBarbs({ map, layerRef, enabled: barbsOn, shownFrame, readoutVersion, spacingPx: barbSpacingPx, ...(layerId ? { id: `${layerId}-barbs` } : {}) });
+    const barbsFrame = useModelBarbs({ map, layerRef, enabled: barbsOn, shownFrame, readoutVersion, spacingPx: barbSpacingPx, ...(fixedView ? { settleMs: 0 } : {}), ...(layerId ? { id: `${layerId}-barbs` } : {}) });
     // Barbs are drawn from the shown frame's readout data a moment after the frame is shown; an export waits for them.
     const barbsDrawn = !barbsOn || (shownFrame !== null && barbsFrame === shownFrame);
 
     // Whether this field stands as heights in the 3D view (else it draws flat on the tilted map), so the height slider shows only for it.
     const reliefSupported = supportsRelief(field, colormap?.stored ?? null);
 
-    return { field, reliefSupported, status: modelLoadingStatus(status, loadingMessage), loadingMessage, members, membersUsed, failed, displayColormap: retainPreviousFrame && shownFrame ? shownColormap : colormap?.display ?? null, shownFrame, drawable, barbsDrawn, getValueAt };
+    return { field, reliefSupported, status: modelLoadingStatus(status, loadingMessage), loadingMessage, members, membersUsed, failed, displayColormap: retainPreviousFrame && shownFrame ? shownColormap : colormap?.display ?? null, shownFrame, drawable, barbsDrawn, contoursDrawn: isobarsDrawn && heightsDrawn, getValueAt };
 }
 
 function toSample(
