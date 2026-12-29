@@ -101,6 +101,15 @@ test('a draw that finds the style still loading is made again once the map settl
     assert.equal(env.timers.length, before + 1, 'and draws again');
 });
 
+test('barbs settle after a move before they draw, unless the caller says the camera never moves', () => {
+    const env = harness();
+    env.render({ readoutVersion: 0 });
+    assert.ok(env.timers.at(-1).ms > 0);
+    const still = harness();
+    still.render({ readoutVersion: 0, settleMs: 0 });
+    assert.equal(still.timers.at(-1).ms, 0);
+});
+
 test('the export waits for the barbs of a frame before it draws it', () => {
     const source = readFileSync(new URL('../../src/components/ModelViewer/export/useExportJob.ts', import.meta.url), 'utf8');
     assert.match(source, /drawable: shown && panel\.drawableAt\(t\) && barbsDrawn/);
