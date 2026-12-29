@@ -1,5 +1,6 @@
 import { formatRunId, parseRunId } from '@/utils/models/viewerParams';
 import { DEFAULT_ARCHIVE_HOURS, isArchiveHours, type ArchiveHours } from '../archive/archiveModel.ts';
+import { STORM_MOTION_MAX_KNOTS, type StormMotion } from '../../../utils/nexrad/velocity.ts';
 
 /**
  * The interactive map's URL contract: the only place that names its query parameters.
@@ -11,7 +12,15 @@ type Query = { get(name: string): string | null };
 
 export interface MapUrlView { lat: number; lon: number; zoom: number }
 
-export interface MapUrlNexrad { site: string; product: string | null; angle: number | null }
+export interface MapUrlNexrad {
+    site: string;
+    product: string | null;
+    angle: number | null;
+    /** Velocity is shown as measured, with dealiasing off. */
+    raw?: boolean;
+    /** The storm motion set by hand for storm-relative velocity. */
+    motion?: StormMotion;
+}
 
 export interface MapUrlState {
     view: MapUrlView | null;
@@ -66,9 +75,10 @@ const NO_MRMS = 'none';
 /** Every query key this contract owns. A write replaces these and leaves any other key alone. */
 export const MAP_URL_KEYS: readonly string[] = [
     'lat', 'lon', 'zoom', 'v', 'layers', 'mrms', 'goes', 'sector', 'model', 'modelDataset', 'field', 'run', 'product',
-    'radar', 'rp', 'ra', 't', 'archive', 'aw', 'alertId', 'id', 'focusCell',
+    'radar', 'rp', 'ra', 'rd', 'rm', 't', 'archive', 'aw', 'alertId', 'id', 'focusCell',
 ];
 
+const MOTION = /^(\d{1,3}(?:\.\d+)?),(\d{1,3}(?:\.\d+)?)$/;
 const TIMESTAMP = /^\d{8}-\d{6}$/;
 const SITE = /^[A-Za-z0-9]{4}$/;
 const MAX_ZOOM = 22;
@@ -84,6 +94,14 @@ const number = (query: Query, name: string): number | null => {
     const value = Number(raw);
     return Number.isFinite(value) ? value : null;
 };
+
+/** `rm=225,35`: a storm moving from 225 degrees at 35 knots. */
+function stormMotion(query: Query): StormMotion | null {
+    const match = MOTION.exec(text(query, 'rm') ?? '');
+    if (!match) return null;
+    const [fromDeg, knots] = [Number(match[1]), Number(match[2])];
+    return fromDeg <= 360 && knots <= STORM_MOTION_MAX_KNOTS ? { fromDeg: fromDeg % 360, knots } : null;
+}
 
 /** Round for the URL without trailing zeros: `40.7128`, not `40.712800`. */
 const round = (value: number, places: number): string => String(Number(value.toFixed(places)));
@@ -135,8 +153,14 @@ export function parseMapUrl(query: Query): { state: MapUrlState; notes: string[]
     const siteText = text(query, 'radar');
     let nexrad: MapUrlNexrad | null = null;
     if (siteText !== null) {
-        if (SITE.test(siteText)) nexrad = { site: siteText.toUpperCase(), product: text(query, 'rp'), angle: number(query, 'ra') };
-        else notes.push(`Radar station "${siteText}" is not a station id.`);
+        if (SITE.test(siteText)) {
+            const motion = stormMotion(query);
+            if (text(query, 'rm') !== null && !motion) notes.push(`Storm motion "${text(query, 'rm')}" is not a direction and a speed.`);
+            nexrad = {
+                site: siteText.toUpperCase(), product: text(query, 'rp'), angle: number(query, 'ra'),
+                ...(text(query, 'rd') === '0' ? { raw: true } : {}), ...(motion ? { motion } : {}),
+            };
+        } else notes.push(`Radar station "${siteText}" is not a station id.`);
     }
 
     const timeText = text(query, 't');
@@ -227,6 +251,8 @@ export function serializeMapUrl(snapshot: MapUrlSnapshot): URLSearchParams {
         query.set('radar', snapshot.nexrad.site);
         if (snapshot.nexrad.product && snapshot.nexrad.product !== 'DBZH') query.set('rp', snapshot.nexrad.product);
         if (snapshot.nexrad.angle !== null && snapshot.nexrad.angle !== 0.5) query.set('ra', round(snapshot.nexrad.angle, 2));
+        if (snapshot.nexrad.raw) query.set('rd', '0');
+        if (snapshot.nexrad.motion) query.set('rm', `${round(snapshot.nexrad.motion.fromDeg, 0)},${round(snapshot.nexrad.motion.knots, 1)}`);
     }
     if (snapshot.time) query.set('t', snapshot.time);
     if (snapshot.archive) {

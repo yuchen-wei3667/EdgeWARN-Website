@@ -5,6 +5,7 @@ import type { Colormap } from '@/types';
 import { createColormapTextureData } from '@edgewarn/web-utils/colormap';
 import type { CutField, SiteLocation } from '@edgewarn/web-utils/nexrad';
 import { NexradGpuFrameStore } from '../layers/nexrad/NexradGpuFrameStore';
+import { motionAlongBeam } from '@/utils/nexrad/velocity';
 import { beamHeightMeters, locateGate, maxRangeMeters, mercatorY, radarQuad, codeToValue } from '@edgewarn/web-utils/nexrad';
 import { NEXRAD_FRAGMENT_SHADER, NEXRAD_LUT_SIDE, NEXRAD_VERTEX_SHADER } from './nexradShader';
 import { linkGlProgram } from './glProgram';
@@ -12,6 +13,8 @@ import { MapLayerEvents } from '../layers/tiles/layerEvents';
 
 const COLORMAP_SIZE = 256;
 const RAD = Math.PI / 180;
+/** Below any value a product can take. */
+const NO_FLOOR = -1e9;
 
 interface Handle { tex: WebGLTexture; lut: WebGLTexture }
 
@@ -36,6 +39,8 @@ interface NexradMapLibreLayerOptions {
     valueRange: [number, number];
     /** Colour for range-folded gates (velocity), or null to hide them. */
     foldColor?: readonly [number, number, number] | null;
+    /** The product has values on both sides of zero, so what is below its scale is drawn in the lowest colour. */
+    signed?: boolean;
     opacity?: number;
     /** A frame (or a newer revision of it) is on the GPU and drawable. */
     onFrameContent?: (info: NexradFrameInfo) => void;
@@ -70,10 +75,15 @@ export class NexradMapLibreLayer implements CustomLayerInterface {
     private vbo: WebGLBuffer | null = null;
     private ibo: WebGLBuffer | null = null;
     private cmap: WebGLTexture | null = null;
+    /** For reading single gates back (`readCode`). */
+    private readFramebuffer: WebGLFramebuffer | null = null;
     private cmapDirty = true;
     private colormap: Colormap | null;
     private valueRange: [number, number];
     private foldColor: readonly [number, number, number] | null;
+    private signed: boolean;
+    /** Storm motion toward the east and north (m/s) taken off the velocity; null for every product but storm-relative. */
+    private motion: readonly [number, number] | null = null;
     private opacity: number;
     private readonly store: NexradGpuFrameStore<Handle>;
     private pending: Pending[] = [];
@@ -92,6 +102,7 @@ export class NexradMapLibreLayer implements CustomLayerInterface {
         this.colormap = options.colormap;
         this.valueRange = options.valueRange;
         this.foldColor = options.foldColor ?? null;
+        this.signed = options.signed ?? false;
         this.opacity = options.opacity ?? 0.75;
         this.store = new NexradGpuFrameStore<Handle>({
             budgetBytes: options.budgetBytes,
@@ -127,9 +138,10 @@ export class NexradMapLibreLayer implements CustomLayerInterface {
             if (this.vbo) gl.deleteBuffer(this.vbo);
             if (this.ibo) gl.deleteBuffer(this.ibo);
             if (this.cmap) gl.deleteTexture(this.cmap);
+            if (this.readFramebuffer) gl.deleteFramebuffer(this.readFramebuffer);
         }
         this.pending = [];
-        this.program = this.vao = this.vbo = this.ibo = this.cmap = null;
+        this.program = this.vao = this.vbo = this.ibo = this.cmap = this.readFramebuffer = null;
         this.shownKey = null;
         this.gl = null;
         this.map = null;
@@ -140,7 +152,7 @@ export class NexradMapLibreLayer implements CustomLayerInterface {
         this.store.clear();
         this.partial = null;
         this.pendingPartial = null;
-        this.program = this.vao = this.vbo = this.ibo = this.cmap = null;
+        this.program = this.vao = this.vbo = this.ibo = this.cmap = this.readFramebuffer = null;
         this.pending = [];
         this.shownKey = null;
         this.shownRevision = -1;
@@ -170,6 +182,8 @@ export class NexradMapLibreLayer implements CustomLayerInterface {
         gl.uniform2f(this.uniforms.u_siteRad, this.options.site.lon * RAD, this.options.site.lat * RAD);
         gl.uniform1f(this.uniforms.u_siteMercY, mercatorY(this.options.site.lat));
         gl.uniform2f(this.uniforms.u_range, this.valueRange[0], this.valueRange[1]);
+        gl.uniform1f(this.uniforms.u_floor, this.signed ? NO_FLOOR : this.valueRange[0]);
+        gl.uniform2f(this.uniforms.u_motion, this.motion?.[0] ?? 0, this.motion?.[1] ?? 0);
         const fold = this.foldColor;
         gl.uniform4f(this.uniforms.u_fold, fold?.[0] ?? 0, fold?.[1] ?? 0, fold?.[2] ?? 0, fold ? 1 : 0);
         gl.uniform1f(this.uniforms.u_opacity, this.opacity);
@@ -255,14 +269,36 @@ export class NexradMapLibreLayer implements CustomLayerInterface {
         return this.shownKey;
     }
 
-    /** Frames are gone on purpose (product or station changed). */
-    clearFrames(): this {
+    /** Take the frame off the map (its product is no longer the chosen one). It stays in the GPU cache, so going back is instant. */
+    hideFrame(): this {
         this.pending = [];
         this.pendingPartial = null;
         this.dropPartial();
-        this.store.clear();
         this.shownKey = null;
         this.shownRevision = -1;
+        this.targetKey = null;
+        this.store.setShown(null);
+        this.map?.triggerRepaint();
+        return this;
+    }
+
+    /**
+     * Another product or tilt was chosen. Its frames still in the cache are announced again, and marked as used so the
+     * byte budget drops the frames of the one left behind first.
+     */
+    reuseFrames(isWanted: (key: string) => boolean): this {
+        for (const key of this.store.keys().filter(isWanted)) {
+            this.store.get(key);
+            const info = this.has(key);
+            if (info) this.options.onFrameContent?.(info);
+        }
+        return this;
+    }
+
+    /** The storm motion to take off the velocity, or null to draw it as it is. Only a uniform changes: no frame is read again. */
+    setMotion(motion: readonly [number, number] | null): this {
+        if (motion?.[0] === this.motion?.[0] && motion?.[1] === this.motion?.[1]) return this;
+        this.motion = motion;
         this.map?.triggerRepaint();
         return this;
     }
@@ -272,10 +308,11 @@ export class NexradMapLibreLayer implements CustomLayerInterface {
         return this;
     }
 
-    setColormap(colormap: Colormap | null, valueRange: [number, number], foldColor: readonly [number, number, number] | null): this {
+    setColormap(colormap: Colormap | null, valueRange: [number, number], foldColor: readonly [number, number, number] | null, signed = false): this {
         this.colormap = colormap;
         this.valueRange = valueRange;
         this.foldColor = foldColor;
+        this.signed = signed;
         this.cmapDirty = true;
         this.map?.triggerRepaint();
         return this;
@@ -289,17 +326,19 @@ export class NexradMapLibreLayer implements CustomLayerInterface {
             : null;
     }
 
-    /** Value under a point, from the CPU copy of the frame on screen. */
+    /** Value under a point of the frame on screen, from its CPU copy or, for a frame that has none any more, its texture. */
     getValueAt(lat: number, lon: number): NexradReadout | null {
         const frame = this.shownKey ? this.store.peek(this.shownKey) : undefined;
-        const cpu = frame?.cpu;
-        if (!frame || !cpu) return null;
+        if (!frame) return null;
         const f = frame.field;
-        const hit = locateGate({ ...f, azimuthLut: cpu.azimuthLut }, this.options.site, lat, lon);
+        const hit = locateGate({ ...f, azimuthLut: frame.radials.azimuthLut }, this.options.site, lat, lon);
         if (!hit) return null;
-        const code = cpu.data[hit.row * f.gates + hit.gate];
-        const value = codeToValue(code, f.scale, f.offset);
-        if (value === null || value <= this.valueRange[0]) return null;
+        const code = frame.cpu ? frame.cpu.data[hit.row * f.gates + hit.gate] : this.readCode(frame.handle.tex, hit.gate, hit.row);
+        if (code === null) return null;
+        const measured = codeToValue(code, f.scale, f.offset);
+        if (measured === null) return null;
+        const value = this.motion ? measured - motionAlongBeam(this.motion, frame.radials.azimuths[hit.row], f.elevation) : measured;
+        if (!this.signed && value <= this.valueRange[0]) return null;
         return {
             value, code, slantMeters: hit.slantMeters, groundMeters: hit.groundMeters,
             beamHeightMeters: beamHeightMeters(hit.slantMeters, f.elevation, this.options.site.elevationMeters ?? 0),
@@ -308,6 +347,22 @@ export class NexradMapLibreLayer implements CustomLayerInterface {
     }
 
     // --- internals ------------------------------------------------------------------------------
+
+    /** One gate's code read back from a frame's texture. */
+    private readCode(tex: WebGLTexture, gate: number, row: number): number | null {
+        const gl = this.gl;
+        if (!gl || this.events.contextLost) return null;
+        const previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+        this.readFramebuffer ??= gl.createFramebuffer();
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.readFramebuffer);
+        gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        const pixel = new Uint32Array(4);
+        const readable = gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        if (readable) gl.readPixels(gate, row, 1, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, pixel);
+        gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, previous);
+        return readable ? pixel[0] : null;
+    }
 
     private flushPending(gl: WebGL2RenderingContext) {
         if (!this.pending.length) { this.flushPartial(gl); return; }
@@ -445,7 +500,7 @@ export class NexradMapLibreLayer implements CustomLayerInterface {
         const program = linkGlProgram(gl, 'NEXRAD layer', NEXRAD_VERTEX_SHADER, NEXRAD_FRAGMENT_SHADER, ['a_pos', 'a_local']);
         this.program = program;
         this.uniforms = {};
-        for (const name of ['u_matrix', 'u_tex', 'u_lut', 'u_cmap', 'u_siteRad', 'u_siteMercY', 'u_elev', 'u_gates', 'u_scaleOffset', 'u_range', 'u_fold', 'u_opacity', 'u_edge']) {
+        for (const name of ['u_matrix', 'u_tex', 'u_lut', 'u_cmap', 'u_siteRad', 'u_siteMercY', 'u_elev', 'u_gates', 'u_scaleOffset', 'u_range', 'u_floor', 'u_motion','u_fold', 'u_opacity', 'u_edge']) {
             this.uniforms[name] = gl.getUniformLocation(program, name);
         }
     }

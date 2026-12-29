@@ -17,6 +17,16 @@ export const NEXRAD_LEVEL3_PROBE_BYTES = 256;
  */
 export const NEXRAD_LEVEL3_PRODUCT_LAG_MS = 15_000;
 
+/** The NWS storm-relative velocity product. Only its header is read, for the average motion of the storms the radar tracks. */
+export const NEXRAD_STORM_MOTION_PRODUCT = 'N0S';
+/** Finished volumes tried for it, newest first: it is published a minute or two after the volume ends. */
+export const NEXRAD_STORM_MOTION_LOOKBACK = 4;
+
+/** Volumes in the wind profile's time chart: about an hour in storm mode, as in the NWS chart. */
+export const NEXRAD_WIND_PROFILE_VOLUMES = 11;
+/** The volume on screen is asked for its wind profile again this long after it had none. */
+export const NEXRAD_WIND_PROFILE_RETRY_MS = 30_000;
+
 /**
  * Estimated sweep time (ms) of one cut by Message 5 waveform, for the scan times of cuts not yet received. Measured on
  * KTLX VCP 212: contiguous surveillance 16 s, contiguous Doppler 24 s, Doppler without range unfolding 12 s, batch 12.5 s.

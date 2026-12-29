@@ -126,6 +126,21 @@ test('station defaults are left out of the link', () => {
     assert.equal(write({ nexrad: { site: 'KOKX', product: 'DBZH', angle: 0.5 } }), 'radar=KOKX');
 });
 
+test('velocity options round trip; dealiasing on and the NWS storm track are left out', () => {
+    const base = { site: 'KOAX', product: 'SRV', angle: 0.5 };
+    assert.equal(write({ nexrad: { ...base, raw: false, motion: undefined } }), 'radar=KOAX&rp=SRV');
+    const text = write({ nexrad: { ...base, raw: true, motion: { fromDeg: 224.6, knots: 34.25 } } });
+    assert.equal(text, 'radar=KOAX&rp=SRV&rd=0&rm=225%2C34.3');
+    const { state, notes } = parse(text);
+    assert.deepEqual(notes, []);
+    assert.deepEqual(state.nexrad, { ...base, angle: null, raw: true, motion: { fromDeg: 225, knots: 34.3 } });
+    for (const bad of ['400,20', '225', '225,900', 'x,y', '-5,20']) {
+        const read = parse(`radar=KOAX&rp=SRV&rm=${bad}`);
+        assert.equal(read.state.nexrad.motion, undefined);
+        assert.equal(read.notes.length, 1);
+    }
+});
+
 test('MRMS: default writes nothing, another product or none is written', () => {
     assert.equal(write({ mrms: 'PrecipRate_00.00' }), 'mrms=PrecipRate_00.00');
     assert.equal(write({ mrms: null }), 'mrms=none');

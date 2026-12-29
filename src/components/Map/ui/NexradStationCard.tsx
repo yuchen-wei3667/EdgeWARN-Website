@@ -1,10 +1,12 @@
 'use client';
 
-import type { NexradCardState } from '@/types';
-import { Radio, X } from 'lucide-react';
-import { getNexradProductLabel } from '../layers/nexrad/nexradProducts';
+import type { NexradCardState, NexradProduct } from '@/types';
+import { Wind, X } from 'lucide-react';
 import { LiveAnnouncer } from '../a11y/LiveAnnouncer';
-import { NexradElevationPicker } from './NexradElevationPicker';
+import { receivedLabel } from './receivedLabel';
+import { StationMenu } from './station/StationMenu';
+import { VelocityControls } from './station/VelocityControls';
+import styles from './station/stationCard.module.css';
 
 interface NexradStationCardProps {
     cardState: NexradCardState | null;
@@ -14,61 +16,68 @@ interface NexradStationCardProps {
     announcement?: string;
     /** The full-width colour scale strip is showing along the bottom edge (no timeline bar), so the card sits above it. */
     aboveScaleStrip?: boolean;
+    windProfileOpen: boolean;
+    onToggleWindProfile: () => void;
 }
 
-export function NexradStationCard({ cardState, receivingText = null, announcement = '', aboveScaleStrip = false }: NexradStationCardProps) {
-    if (!cardState) return null;
+function Received({ value }: { value: number | null }) {
+    const { text, loading } = receivedLabel(value);
+    return text ? <span className={styles.received} data-state={loading ? 'loading' : text === 'Loaded' ? 'loaded' : 'waiting'}>{text}</span> : null;
+}
 
-    const { site, selection, productOptions, elevationOptions, acquisition } = cardState;
-    const title = `${site.id} - ${getNexradProductLabel(selection.product)}`;
-    const subtext = acquisition
-        ? `Scan ${acquisition.time}${acquisition.repeat ? ` · SAILS ${acquisition.repeat}` : ''}${acquisition.arriving ? ' · arriving' : ''}${acquisition.provisional ? ', waiting for the Doppler cut' : ''}`
-        : 'Loading scan';
+/** The scan on screen in a line: its time, which SAILS scan it is, and what is still to come. */
+function scanText(acquisition: NexradCardState['acquisition']): string {
+    if (!acquisition) return 'Loading scan';
+    const { time, repeat, arriving, provisional, folds } = acquisition;
+    return [
+        `Scan ${time}`,
+        repeat && `SAILS ${repeat}`,
+        // Raw velocity needs no words: the Dealias switch below already says it is off.
+        folds === 'nws' && 'Dealiased by NWS',
+        arriving && 'Arriving',
+        provisional && 'Waiting for the Doppler cut',
+    ].filter(Boolean).join(' · ');
+}
+
+/** The open station (desktop): its scan, and what the radar shows of it. */
+export function NexradStationCard({ cardState, receivingText = null, announcement = '', aboveScaleStrip = false, windProfileOpen, onToggleWindProfile }: NexradStationCardProps) {
+    if (!cardState) return null;
+    const { site, selection, productOptions, productGroup, velocity, elevationOptions, acquisition } = cardState;
+    const scan = scanText(acquisition);
 
     return (
-        <div className={`pointer-events-auto absolute left-[0.3rem] right-3 z-[540] md:right-auto ${aboveScaleStrip ? 'bottom-[var(--ew-map-strip-clearance)]' : 'bottom-[0.3rem] md:left-[var(--ew-map-legend-clearance)]'}`}>
-            <div className="max-w-[min(100%,46rem)] rounded-2xl border border-slate-700/70 bg-slate-950/88 px-3 py-2 shadow-[0_18px_40px_rgba(2,6,23,0.55)] backdrop-blur-xl">
-                <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
-                    <div className="flex min-w-0 items-center gap-2 pr-1 text-slate-100">
-                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
-                            <Radio size={16} />
-                        </span>
-                        <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold tracking-wide text-slate-50">{title}</div>
-                            <div className="truncate text-[11px] text-slate-400">{subtext}</div>
-                            {receivingText && <div className="truncate text-[11px] text-amber-300">{receivingText}</div>}
-                            <LiveAnnouncer text={announcement} />
-                        </div>
-                    </div>
-
-                    <label className="min-w-[10.5rem] flex-1 text-[11px] font-medium text-slate-400 md:max-w-[13rem] md:flex-none">
-                        <select
-                            value={selection.product}
-                            onChange={(event) => cardState.onProductChange(event.target.value as typeof selection.product)}
-                            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 shadow-sm shadow-black/20"
-                        >
-                            {productOptions.map((option) => (
-                                <option key={option.value} value={option.value}>{option.label}</option>
-                            ))}
-                        </select>
-                    </label>
-
-                    <NexradElevationPicker
-                        options={elevationOptions}
-                        value={selection.elevation ?? ''}
-                        onChange={cardState.onElevationChange}
-                    />
-
-                    <button
-                        type="button"
-                        onClick={cardState.onClose}
-                        className="ml-auto shrink-0 rounded-xl p-2 text-slate-500 transition hover:bg-slate-900 hover:text-slate-200"
-                        aria-label="Close NEXRAD card"
-                    >
-                        <X size={16} />
+        <section className={styles.card} data-above-strip={aboveScaleStrip} aria-label={`Radar station ${site.id}`}>
+            <div className={styles.grid}>
+                <div className={styles.identity}>
+                    <div className={styles.title} title={site.name}><strong>{site.id}</strong> {site.name}</div>
+                    <div className={styles.scan} title={scan}>{scan}</div>
+                    {receivingText && <div className={styles.warning} title={receivingText}>{receivingText}</div>}
+                    <LiveAnnouncer text={announcement} />
+                </div>
+                <StationMenu
+                    label="Product"
+                    options={productOptions}
+                    value={productGroup}
+                    emptyText="Product"
+                    onChange={(value) => cardState.onProductChange(value as NexradProduct)}
+                />
+                <StationMenu
+                    label="Tilt"
+                    options={elevationOptions.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled, detail: <Received value={option.received} /> }))}
+                    value={selection.elevation ?? ''}
+                    emptyText={elevationOptions.length ? 'Tilt' : 'Reading scan'}
+                    onChange={cardState.onElevationChange}
+                />
+                <div className={styles.actions}>
+                    <button type="button" onClick={onToggleWindProfile} className={styles.action} aria-pressed={windProfileOpen} aria-label="Wind profile" title="Wind profile">
+                        <Wind aria-hidden="true" />
+                    </button>
+                    <button type="button" onClick={cardState.onClose} className={styles.action} aria-label={`Close station ${site.id}`} title="Close station">
+                        <X aria-hidden="true" />
                     </button>
                 </div>
+                {velocity && <VelocityControls velocity={velocity} onProductChange={cardState.onProductChange} />}
             </div>
-        </div>
+        </section>
     );
 }

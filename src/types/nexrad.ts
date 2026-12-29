@@ -1,4 +1,7 @@
-export type NexradProduct = 'DBZH' | 'VRADH' | 'WRADH' | 'PHIDP' | 'RHOHV' | 'ZDR';
+import type { StormMotion } from '@/utils/nexrad/velocity';
+
+/** The radar's moments, plus what the browser computes from velocity: storm-relative velocity and azimuthal shear. */
+export type NexradProduct = 'DBZH' | 'VRADH' | 'SRV' | 'AZSHR' | 'WRADH' | 'PHIDP' | 'RHOHV' | 'ZDR';
 
 export interface NexradSite {
     id: string;
@@ -45,17 +48,45 @@ export interface NexradElevationOption {
     received: number | null;
 }
 
+export interface NexradStormMotionState {
+    /** The motion taken off the velocity now. Calm while there is none. */
+    value: StormMotion;
+    /**
+     * `manual`: set by the user. The rest follow the NWS storm track of the station: `tracked` has one, `none` means the
+     * radar tracks no storms, `loading` and `unavailable` mean it has not been read.
+     */
+    source: 'manual' | 'tracked' | 'none' | 'loading' | 'unavailable';
+    /** Clock time of the volume the NWS track comes from. */
+    trackTime: string | null;
+    /** Draw with this motion now, while it is being dragged. */
+    onPreview: (motion: StormMotion) => void;
+    /** Keep this motion; null goes back to the NWS track. */
+    onChange: (motion: StormMotion | null) => void;
+}
+
+/** The controls of the velocity products; null while another moment is on. */
+export interface NexradVelocityState {
+    product: NexradProduct;
+    dealias: boolean;
+    onDealiasChange: (on: boolean) => void;
+    motion: NexradStormMotionState;
+}
+
 export interface NexradCardState {
     site: NexradSite;
     selection: NexradSelection;
+    /** One entry per moment: the velocity products share the velocity entry, `productGroup`. */
     productOptions: Array<{ value: NexradProduct; label: string }>;
+    productGroup: NexradProduct;
+    velocity: NexradVelocityState | null;
     /** Unified elevation scans of the volume on screen; empty until its VCP has been read. */
     elevationOptions: NexradElevationOption[];
     /**
      * Acquisition time of the displayed scan, `HH:MM:SSZ`, whether its Doppler cut is still to come, which SAILS scan of
-     * the volume it is (`2/3`, null when the tilt is scanned once), and whether it is still being received.
+     * the volume it is (`2/3`, null when the tilt is scanned once), and whether it is still being received. `folds` says
+     * how velocity is shown with dealiasing off: as measured, or already dealiased by the NWS when no raw file exists.
      */
-    acquisition: { time: string; provisional: boolean; repeat: string | null; arriving: boolean } | null;
+    acquisition: { time: string; provisional: boolean; repeat: string | null; arriving: boolean; folds: 'raw' | 'nws' | null } | null;
     onProductChange: (product: NexradProduct) => void;
     onElevationChange: (elevation: string) => void;
     onClose: () => void;

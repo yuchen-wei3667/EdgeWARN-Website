@@ -1,5 +1,6 @@
 import type { CutField, CutKind } from '@edgewarn/web-utils/nexrad';
 import type { ChunkObject } from '@edgewarn/web-utils/nexrad/feed';
+import type { VelocityDerivation } from './velocity.ts';
 
 export type NexradJobSource =
     | { kind: 'archive'; key: string }
@@ -32,6 +33,8 @@ export interface NexradJob {
     partial?: boolean;
     /** Moment codes wanted (REF, VEL, SW, ZDR, PHI, RHO). */
     moments: string[];
+    /** Velocity jobs: dealias the cut, or turn it into azimuthal shear, before it is posted. */
+    derive?: VelocityDerivation;
     /**
      * Target by nominal angle (resolved against this volume's VCP) or by unified elevation id. `occurrence` picks the
      * k-th scan at that angle in the volume (0-based; SAILS scans the lowest tilt several times).

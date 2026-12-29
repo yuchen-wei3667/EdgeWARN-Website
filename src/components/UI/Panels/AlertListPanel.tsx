@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronRight, ChevronDown } from 'lucide-react';
 import type { NWSAlertFeature } from '@/types';
 import { getEventColors } from '@edgewarn/web-utils/alerts';
 import { Virtuoso } from 'react-virtuoso';
+import { nwsAlertsFailureText } from '@/utils/alerts/nws-snapshots';
 import { getAlertGeometry } from '@/utils/alerts/nws-alert-store';
 import { getFeatureAlertCacheKey, normalizeAlertGeometry } from '@edgewarn/web-utils/alerts';
 import { compareAlertPriority } from '@edgewarn/web-utils/alerts';
@@ -18,6 +19,8 @@ interface AlertListPanelProps {
     onAlertHover: (alertId: string | null) => void;
     selectedAlertId?: string | null;
     isLoading?: boolean;
+    /** The newest load failed, so an empty list does not mean there are no alerts. */
+    loadFailed?: boolean;
     selectedSeverity: string;
     onSeverityChange: (severity: string) => void;
     selectedEventType: string;
@@ -39,7 +42,7 @@ function expirationLabel(expires: string, now: number | null) {
     return `Expires in ${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
 }
 
-function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, isLoading, selectedSeverity, onSeverityChange, selectedEventType, onEventTypeChange, bare = false, compact = false }: AlertListPanelProps) {
+function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, isLoading, loadFailed = false, selectedSeverity, onSeverityChange, selectedEventType, onEventTypeChange, bare = false, compact = false }: AlertListPanelProps) {
     const [now, setNow] = useState<number | null>(null);
     useEffect(() => {
         const update = () => setNow(Date.now());
@@ -70,7 +73,8 @@ function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, i
     }, [filteredAlerts]);
 
     const hasFilters = selectedSeverity !== 'All' || selectedEventType !== 'All';
-    const initialLoading = Boolean(isLoading && alerts.length === 0);
+    const unavailable = loadFailed && alerts.length === 0;
+    const initialLoading = Boolean(isLoading && !unavailable && alerts.length === 0);
     const clearFilters = () => { onSeverityChange('All'); onEventTypeChange('All'); };
 
     return (
@@ -79,7 +83,7 @@ function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, i
                 <div className={styles.heading}>
                     <AlertTriangle size={16} aria-hidden="true" />
                     <h2>Active Alerts</h2>
-                    <span className={styles.count} aria-label={`${alerts.length} total active alerts`}>{initialLoading ? '—' : alerts.length}</span>
+                    <span className={styles.count} aria-label={unavailable ? 'Alerts unavailable' : `${alerts.length} total active alerts`}>{initialLoading || unavailable ? '—' : alerts.length}</span>
                 </div>
                 <p>Official weather warnings and advisories</p>
             </header>}
@@ -126,13 +130,18 @@ function AlertListPanel({ alerts, onAlertClick, onAlertHover, selectedAlertId, i
                     </span>
                 </label>
                 <div className={styles.results}>
-                    <span role="status">{isLoading ? 'Updating alerts…' : `${sortedAlerts.length} ${hasFilters ? 'matching' : 'active'} alerts`}</span>
+                    <span role="status">{unavailable ? 'Not loaded' : isLoading ? 'Updating alerts…' : `${sortedAlerts.length} ${hasFilters ? 'matching' : 'active'} alerts`}</span>
                     {hasFilters && <button type="button" onClick={clearFilters}>Clear filters</button>}
                 </div>
             </div>}
             <div className={styles.list} aria-busy={isLoading} data-tour="alerts-list">
                 {initialLoading ? (
                     <div className={styles.empty} role="status">Loading active alerts…</div>
+                ) : unavailable ? (
+                    <div className={styles.empty}>
+                        <strong>Alerts unavailable</strong>
+                        <p>{nwsAlertsFailureText(0)}</p>
+                    </div>
                 ) : sortedAlerts.length === 0 ? (
                     <div className={styles.empty}>
                         <strong>{hasFilters ? 'No matching alerts' : 'No active alerts'}</strong>

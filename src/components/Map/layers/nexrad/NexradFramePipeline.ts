@@ -2,6 +2,8 @@ import { isStaleRevision } from '../../../../utils/nexrad/protocol.ts';
 import type {
     ElevationSummary, NexradJob, NexradJobSource, NexradWorkerMessage, NexradWorkerRequest,
 } from '../../../../utils/nexrad/protocol.ts';
+import { frameMoment } from '../../../../utils/nexrad/velocity.ts';
+import type { VelocityDerivation } from '../../../../utils/nexrad/velocity.ts';
 import { usesLevel3 } from '@edgewarn/web-utils/nexrad/feed';
 import type { NexradVolume } from '@edgewarn/web-utils/nexrad/feed';
 
@@ -35,6 +37,8 @@ interface NexradFrameRequest {
     volume: NexradVolume;
     /** Moment code (REF, VEL, SW, ZDR, PHI, RHO). */
     moment: string;
+    /** What the worker makes of a velocity cut (dealiased, azimuthal shear). */
+    derive?: VelocityDerivation;
     /** Target nominal elevation angle. */
     angle: number;
     /** Which scan of that tilt in the volume (SAILS), and the Level III key of its products when it is a repeat. */
@@ -82,11 +86,21 @@ function jobSourceOf(volume: NexradVolume, site: string, moment?: string): Nexra
 export const volumeKeyOf = (site: string, volumeId: string, moments: readonly string[]) => `${site}|${volumeId}|volume|${[...moments].sort().join('+')}`;
 
 /**
- * One frame per scan: `occurrence` is which scan of the tilt in the volume (SAILS repeats are frames of their own). A frame
- * read from Level III has its own key: its velocity is dealiased, so it replaces the Level II frame of the same scan.
+ * One frame per scan: `occurrence` is which scan of the tilt in the volume (SAILS repeats are frames of their own), and
+ * `moment` names what was made of a velocity cut too (`frameMoment`). A frame read from Level III has its own key, so it
+ * replaces the Level II frame of the same scan.
  */
 export const frameKeyOf = (site: string, volumeId: string, moment: string, angle: number, level3 = false, occurrence = 0) =>
     `${site}|${volumeId}|${moment}|${angle.toFixed(2)}${occurrence ? `#${occurrence}` : ''}${level3 ? '|L3' : ''}`;
+
+/** Whether a frame key is of this product's frames (`frameMoment`) at this tilt, whatever the scan. */
+export function isFrameOf(key: string, moment: string, angle: number): boolean {
+    const [, , name, tilt = ''] = key.split('|');
+    return name === moment && tilt.split('#')[0] === angle.toFixed(2);
+}
+
+/** Whether a frame was read from Level III. */
+export const isLevel3Frame = (key: string): boolean => key.endsWith('|L3');
 
 /** The scan a frame key belongs to, as `scanKeyOf` writes it (`volumeId#occurrence`). */
 export function scanKeyOfFrame(key: string): string {
@@ -159,7 +173,7 @@ export class NexradFramePipeline {
 
     request(request: NexradFrameRequest, handlers: NexradFrameHandlers): NexradSubscription {
         const occurrence = request.scan?.occurrence ?? 0;
-        const key = frameKeyOf(request.site, request.volume.id, request.moment, request.angle, usesLevel3(request.volume, request.moment), occurrence);
+        const key = frameKeyOf(request.site, request.volume.id, frameMoment(request.moment, request.derive), request.angle,usesLevel3(request.volume, request.moment), occurrence);
         const joined = this.joinExisting(key, request.priority, handlers);
         if (joined) return joined;
         const found = this.sourceOrFail(request.volume, request.site, handlers, request.moment);
@@ -168,7 +182,7 @@ export class NexradFramePipeline {
         const source: NexradJobSource = found.kind === 'level3' && level3Scan ? { kind: 'level3', scan: level3Scan } : found;
         const entry = this.enqueue(key, {
             jobId: this.nextJobId++, site: request.site, volumeId: request.volume.id, source,
-            moments: [request.moment], elevation: { angle: request.angle, occurrence }, partial: request.partial,
+            moments: [request.moment], derive: request.derive, elevation: { angle: request.angle, occurrence }, partial: request.partial,
         }, request.priority, handlers);
         return this.subscription(entry, handlers);
     }

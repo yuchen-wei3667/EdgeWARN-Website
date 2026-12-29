@@ -1,6 +1,7 @@
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
 import type { EnsembleProduct, ModelId } from '@edgewarn/web-utils/models';
 import type { NexradProduct } from './nexrad';
+import type { StormMotion } from '@/utils/nexrad/velocity';
 import type { ObsLayerState } from './obsLayers';
 // Layer state types for the map overlay system
 
@@ -103,6 +104,12 @@ export interface LayerStateManager extends ObsLayerState {
     setNexradSiteId: (siteId: string | null) => void;
     setNexradProduct: (product: NexradProduct) => void;
     setNexradAngle: (angle: number) => void;
+    /** Radial velocity is shown with its folds taken out. */
+    nexradDealias: boolean;
+    setNexradDealias: (on: boolean) => void;
+    /** The storm motion set by hand for storm-relative velocity; null follows the NWS storm track. */
+    nexradStormMotion: StormMotion | null;
+    setNexradStormMotion: (motion: StormMotion | null) => void;
 
     // --- EdgeWARN ---
     showStormCells: boolean;

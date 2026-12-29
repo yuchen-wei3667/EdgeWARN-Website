@@ -25,11 +25,10 @@ export const RELEASE_HEADLINE_STUB = 'Write a one-line headline for this release
 /** The most releases one page is sent. Someone further behind sees these and never the older ones. */
 export const ROUTE_RELEASE_LIMIT = 12;
 
-export const RELEASE_ROUTES =['map', 'models', 'dashboard'] as const;
+const RELEASE_ROUTES =['map', 'models', 'dashboard'] as const;
 export type ReleaseRoute = (typeof RELEASE_ROUTES)[number];
 
-export const CHANGE_KINDS = ['new', 'improved', 'fixed'] as const;
-export type ChangeKind = (typeof CHANGE_KINDS)[number];
+export type ChangeKind = 'new' | 'improved' | 'fixed';
 
 export interface ReleaseChange {
   kind: ChangeKind;

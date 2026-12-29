@@ -3277,7 +3277,14 @@ body:has(.ew-map-shell) {
   --ew-map-legend-clearance: calc(var(--ew-map-legend-width) + 1.5rem);
   /* Without a timeline bar the colour scale is a strip along the bottom edge; map cards sit above it. */
   --ew-map-strip-clearance: 2.5rem;
+  /* The toolbox button in the bottom-right corner, with its margin; map widgets end before it. */
+  --ew-map-tools-clearance: 5rem;
   background: transparent;
+}
+
+/* With the toolbox open, its row of tools stands to the left of the button. */
+.ew-map-main:has(.ew-map-toolbar > [data-open='true']) {
+  --ew-map-tools-clearance: 25rem;
 }
 
 .ew-map-loading-pill {
