@@ -3,7 +3,7 @@
 import { MODEL_CONTOUR_STYLE as STYLE, type ContourWeight } from '@/config/modelContourStyle';
 import { ExpiringMap } from '../../../utils/helpers/expiringMap.ts';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { ISOBAR_CACHE_FRAMES, ISOBAR_LEVEL } from '@/config/models';
 import { modelFrameId, type ModelContourSet } from '@/utils/models/protocol';
@@ -19,7 +19,9 @@ const FONT_BOLD = ['Noto Sans Bold'];
 type Data = { lines: GeoJSON.FeatureCollection<GeoJSON.LineString>; centers: GeoJSON.FeatureCollection<GeoJSON.Point> };
 const EMPTY: Data = { lines: { type: 'FeatureCollection', features: [] }, centers: { type: 'FeatureCollection', features: [] } };
 
-/** Finished sets by frame id, newest last, so looping and scrubbing never contour twice. */
+const contourId = (frameId: string, interval?: number) => `${frameId}${interval !== undefined ? `~${interval}` : ''}`;
+
+/** Finished sets by `contourId`, newest last, so looping and scrubbing never contour twice. */
 const cache = new ExpiringMap<string, Data>();
 function remember(id: string, data: Data): void {
     cache.delete(id);
@@ -38,7 +40,7 @@ const lineWidth = (scale: number, extra = 0) => ['interpolate', ['linear'], ['zo
  * decoded, so no tile of it comes to this thread. Null when the frame is missing or not published.
  */
 async function loadContours(frame: ModelFrameRef, priority: number, subs: Set<ModelSubscription>, interval?: number): Promise<Data | null> {
-    const id = `${modelFrameId(frame)}${interval !== undefined ? `~${interval}` : ''}`;
+    const id = contourId(modelFrameId(frame), interval);
     const hit = cache.get(id);
     if (hit) { remember(id, hit); return hit; }
     let set: ModelContourSet | null = null;
@@ -88,10 +90,15 @@ interface Props {
     preloadFrames: readonly ModelFrameRef[];
     strictFrames?: boolean;
     look?: ContourLook;
+    /** Each hour is drawn once and never again (an export), so its contours are forgotten when the next hour comes. */
+    once?: boolean;
 }
 
-/** Cached labeled scalar contours, with pressure centers for MSLP. Shared by both map surfaces. */
-export function useModelContours({ kind, sourceId, interval, color = STYLE.line, unit, map, enabled, frame, preloadFrames, strictFrames = false, look = DEFAULT_LOOK }: Props): void {
+/**
+ * Cached labeled scalar contours, with pressure centers for MSLP. Shared by both map surfaces. Returns whether the lines of
+ * `frame` are on screen, or there are none to draw; an export waits for them.
+ */
+export function useModelContours({ kind, sourceId, interval, color = STYLE.line, unit, map, enabled, frame, preloadFrames, strictFrames = false, look = DEFAULT_LOOK, once = false }: Props): boolean {
     const scale = STYLE.weights[look.weight];
     const labels = look.labels ? 'visible' : 'none';
     const LINE_SOURCE = sourceId ?? (kind === 'pressure' ? 'model-isobars' : kind === 'height' ? 'model-height-contours' : 'model-field-contours');
@@ -103,7 +110,10 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
     const CENTER_LAYER = `${LINE_SOURCE}-centers-labels`;
     const ALL_LAYERS = [CASING_LAYER, LINE_LAYER, LABEL_LAYER, CENTER_LAYER];
     const dataRef = useRef<Data>(EMPTY);
-    const applyRef = useRef<((data: Data) => void) | null>(null);
+    /** The hour `dataRef` holds; null while it is empty. */
+    const dataFrameRef = useRef<string | null>(null);
+    const [drawnFrame, setDrawnFrame] = useState<string | null>(null);
+    const applyRef = useRef<((data: Data, id?: string | null) => void) | null>(null);
     /** Requests in flight. A step change must not cancel them: stepping or playing faster than an hour loads would otherwise never let one finish. */
     const subsRef = useRef(new Set<ModelSubscription>());
     /** The hour that should be on screen, so a load that finishes late draws only if it is still the one wanted. */
@@ -185,23 +195,26 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
             try { return ALL_LAYERS.every((id) => map.getLayer(id)) && !!map.getSource(LINE_SOURCE) && !!map.getSource(CENTER_SOURCE); } catch { return false; }
         };
         let retrying = false;
-        const apply = (data: Data) => {
+        const apply = (data: Data, id: string | null = null) => {
             dataRef.current = data;
+            dataFrameRef.current = id;
             // `isStyleLoaded()` is false whenever any source is loading, which is the case as a model hour is drawn. Once the layers
             // exist new data goes straight in; before that it waits for the map to settle instead of being dropped.
             if (!built() && !ensure()) {
                 if (!retrying) {
                     retrying = true;
-                    map.once('idle', () => { retrying = false; if (applyRef.current === apply) apply(dataRef.current); });
+                    map.once('idle', () => { retrying = false; if (applyRef.current === apply) apply(dataRef.current, dataFrameRef.current); });
                 }
                 return;
             }
             (map.getSource(LINE_SOURCE) as GeoJSONSource | undefined)?.setData(data.lines);
             (map.getSource(CENTER_SOURCE) as GeoJSONSource | undefined)?.setData(data.centers);
+            // The sources load the data in a worker, so the lines are on screen at the next idle, not at setData.
+            if (id) map.once('idle', () => setDrawnFrame(id));
         };
         applyRef.current = apply;
-        apply(dataRef.current);
-        const stop = subscribeStyleRecovery(map, () => apply(dataRef.current));
+        apply(dataRef.current, dataFrameRef.current);
+        const stop = subscribeStyleRecovery(map, () => apply(dataRef.current, dataFrameRef.current));
         const subs = subsRef.current;
         return () => {
             stop();
@@ -216,6 +229,7 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
             }
             for (const id of ALL_LAYERS) unregisterLayerSlot(map, id);
             dataRef.current = EMPTY;
+            dataFrameRef.current = null;
         };
     // Layer ids follow the source id; colour, unit, weight and labels restyle in place below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -251,12 +265,18 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
         if (strictFrames) applyRef.current?.(EMPTY);
         if (!enabled || !frame || !map) return;
         void loadContours(frame, MODEL_PRIORITY.coarse, subsRef.current, interval).then((data) => {
-            if (wantedRef.current === frameKey && data) applyRef.current?.(data);
-        }).catch(() => { /* the hour stays as it was; the next change tries again */ });
-        return () => { wantedRef.current = null; };
+            if (wantedRef.current !== frameKey) return;
+            if (data) applyRef.current?.(data, frameKey);
+            // An hour without contours has nothing to wait for.
+            else setDrawnFrame(frameKey);
+        }).catch(() => { setDrawnFrame(frameKey); /* the hour stays as it was; the next change tries again */ });
+        return () => {
+            wantedRef.current = null;
+            if (once) cache.delete(contourId(modelFrameId(frame), interval));
+        };
     // `frame` is identified by its key; a new map starts empty and needs the hour drawn again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [map, enabled, frameKey, strictFrames, interval]);
+    }, [map, enabled, frameKey, strictFrames, interval, once]);
 
     // The rest of the timeline, for playback.
     const preloadKey = preloadFrames.map((f) => modelFrameId(f)).join(',');
@@ -267,4 +287,6 @@ export function useModelContours({ kind, sourceId, interval, color = STYLE.line,
         });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the frames are identified by `preloadKey`.
     }, [map, enabled, preloadKey, interval]);
+
+    return !enabled || frameKey === null || drawnFrame === frameKey;
 }

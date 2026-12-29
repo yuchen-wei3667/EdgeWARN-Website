@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { DOMParser } from '@xmldom/xmldom';
+import { DOMParser, type Element } from '@xmldom/xmldom';
 import { NextResponse } from 'next/server';
 import type { WpcMpdProperties } from '@/utils/api/wpc-mpd-client';
 

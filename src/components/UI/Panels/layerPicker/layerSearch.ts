@@ -21,6 +21,7 @@ type LayerSearchIndex = CatalogIndex<LayerHitData>;
 const SOURCES_OF_FAMILY: Partial<Record<LayerFamily['source'], readonly DataSourceEntry[]>> = { mrms: [MRMS_SOURCE] };
 const SOURCES_OF_SINGLE: Readonly<Record<string, readonly DataSourceEntry[]>> = {
     nexrad_station_radar: NEXRAD_SOURCES,
+    tdwr_station_radar: NEXRAD_SOURCES.filter((entry) => entry.id === 'nexrad-l3'),
     lightning: [GLM_SOURCE, MRMS_SOURCE],
     station_plots: OBS_SOURCES.filter((entry) => entry.id === 'awc-metar'),
 };

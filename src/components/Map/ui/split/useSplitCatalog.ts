@@ -11,10 +11,10 @@ import { getNexradProductLabel } from '../../layers/nexrad/nexradProducts';
 import { isMrmsProduct } from '../../layers/mrms/mrmsSource';
 import { splitLayerNames, type MainLayer } from './splitLayers';
 
-const SOURCE_NAMES = { mrms: 'MRMS', goes: 'GOES', nexrad: 'NEXRAD' } as const;
+const SOURCE_NAMES = { mrms: 'MRMS', goes: 'GOES' } as const;
 
 /** What a strip shows for a layer, named as the Map layers and Models windows name it. */
-export function useSplitCatalog(products: readonly string[], modelId: ModelId, modelProduct: EnsembleProduct) {
+export function useSplitCatalog(products: readonly string[], modelId: ModelId, modelProduct: EnsembleProduct, stationNetwork: 'NEXRAD' | 'TDWR' = 'NEXRAD') {
     const dataset = getDataset(modelId);
     const names = useMemo(() => {
         const families = buildLayerFamilies({ products, isMrmsProduct, isGoesProduct: isGoesLayerId }).flatMap((section) => section.families);
@@ -24,9 +24,9 @@ export function useSplitCatalog(products: readonly string[], modelId: ModelId, m
     /** Where a layer comes from and what it is called. */
     return useCallback((layer: MainLayer): { source: string | null; name: string | null } => {
         if (!layer) return { source: null, name: null };
-        if (layer.kind === 'nexrad') return { source: SOURCE_NAMES.nexrad, name: getNexradProductLabel(layer.id as NexradProduct) };
+        if (layer.kind === 'nexrad') return { source: stationNetwork, name: getNexradProductLabel(layer.id as NexradProduct) };
         const source = layer.kind === 'model' ? dataset.shortLabel : SOURCE_NAMES[layer.kind];
         const fallback = layer.kind === 'model' ? getModelField(layer.id)?.label : layer.kind === 'mrms' ? getMrmsProduct(layer.id)?.label : undefined;
         return { source, name: names.get(`${layer.kind}:${layer.id}`) ?? fallback ?? layer.id };
-    }, [dataset.shortLabel, names]);
+    }, [dataset.shortLabel, names, stationNetwork]);
 }

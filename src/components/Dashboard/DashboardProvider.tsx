@@ -11,7 +11,9 @@ import { useExtremeWeatherBrief, type DashboardBrief } from './hooks/useExtremeW
 import { useStormProbImpacts } from './hooks/useStormProbImpacts';
 import { useLightningAssessment } from './hooks/useLightningAssessment';
 import { isDashboardSignificantAlert, isDashboardTopBannerAlert } from '@edgewarn/web-utils/alerts';
-import type { DashboardLocation, DashboardWeatherState } from './types';
+import { useNearbyRivers } from './hooks/useNearbyRivers';
+import type { NearbyRiver } from './utils/nearbyRivers';
+import type { DashboardLocation, DashboardWeatherState, SourceState } from './types';
 import type { ManualLocation } from '@/hooks/useManualLocation';
 import { parseTimestampUTC } from '@edgewarn/web-utils/time';
 
@@ -33,6 +35,8 @@ interface DashboardContextValue {
   forecastFailure: ForecastFailure | null;
   /** Loads the forecast, alerts and outlooks again. */
   retryWeather: () => void;
+  /** Official river gauges near the location, worst flooding first. */
+  rivers: SourceState<NearbyRiver[]>;
   discussions: { data: LocalDiscussion[]; updatedAt: string | null; error: string | null; loading: boolean; stale: boolean };
   brief: DashboardBrief;
   briefLoading: boolean;
@@ -76,6 +80,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the coordinates on purpose (see above).
   const weatherLocation = useMemo(() => resolved.location, [lat, lon]);
   const { retry: retryWeather, forecastFailure, ...weather } = useDashboardWeather(weatherLocation, apiRef, timestamps);
+  const rivers = useNearbyRivers(weatherLocation);
   const discussions = useDashboardDiscussions(weatherLocation);
   const stormProb = useStormProbImpacts(weatherLocation, apiRef, timestamps, true, weather.alerts.data);
   const lightning = useLightningAssessment(weatherLocation);
@@ -128,6 +133,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     weather,
     forecastFailure,
     retryWeather,
+    rivers,
     discussions,
     brief,
     briefLoading: loadingBrief && !weather.forecast.data,

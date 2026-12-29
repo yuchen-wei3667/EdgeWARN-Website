@@ -30,11 +30,13 @@ import { mapSoundingLink } from './mapSoundingLink';
 import { useNOHRSCMapLibreLayer } from './useNOHRSCMapLibreLayer';
 import { useGibsMapLibreLayer } from './useGibsMapLibreLayer';
 import { useUsgsGaugeMapLibreLayer } from './useUsgsGaugeMapLibreLayer';
+import { useRiverStageMapLibreLayer } from './useRiverStageMapLibreLayer';
 import { useRadarMapLibreLayer } from './useRadarMapLibreLayer';
 import { useModelMapLibreLayer } from './useModelMapLibreLayer';
 import { reliefScaleOf } from '../layers/models/modelRelief';
 import { useNexradMapLibreLayer } from './useNexradMapLibreLayer';
 import type { NexradRadarBridge } from './useNexradMapLibreLayer';
+import { isTdwrSite } from '@/utils/nexrad/tdwr';
 import { useStormCellsMapLibreLayer } from './useStormCellsMapLibreLayer';
 import { useStormProbMapLibreLayer } from './useStormProbMapLibreLayer';
 import { STORMPROB_PRODUCT_ID } from '@/config/stormProb';
@@ -79,6 +81,10 @@ interface UseMapLibreWeatherLayersProps {
     modelTimestamp: string | null;
     /** Newest observed frame time (ms): later frames are forecast. */
     observedEndMs: number | null;
+    /** The last frame the timeline can show (ms). */
+    timelineEndMs: number | null;
+    /** Move the timeline to the frame nearest a time. */
+    onSeekTime: (ms: number) => void;
     /** Every timeline frame (observed and forecast), for the model to preload before playback. */
     modelTimelineTimestamps?: readonly string[];
     filterSeverity: string;
@@ -122,6 +128,8 @@ export function useMapLibreWeatherLayers({
     modelProduct,
     modelTimestamp,
     observedEndMs,
+    timelineEndMs,
+    onSeekTime,
     modelTimelineTimestamps,
     filterSeverity,
     filterEventType,
@@ -192,7 +200,7 @@ export function useMapLibreWeatherLayers({
         precipUnit: settings.precipUnit,
     });
 
-    const { isLoading: nwsAlertsLoading } = useNWSMapLibreLayer({
+    const { isLoading: nwsAlertsLoading, loadFailed: nwsAlertsFailed } = useNWSMapLibreLayer({
         map: mapInstance,
         apiRef,
         showNWSAlerts: layers.showNWSAlerts,
@@ -284,6 +292,15 @@ export function useMapLibreWeatherLayers({
         show: layers.showUsgsGauges,
     });
 
+    useRiverStageMapLibreLayer({
+        map: mapInstance,
+        show: layers.showRiverStages,
+        mapTimestamp: modelTimestamp,
+        observedEndMs,
+        timelineEndMs,
+        onSeek: onSeekTime,
+    });
+
     const { getRawValueAt: getRadarValueAt } = useRadarMapLibreLayer({
         map: mapInstance,
         activeLayers,
@@ -330,8 +347,9 @@ export function useMapLibreWeatherLayers({
         getValueAt: getNexradValueAt,
     } = useNexradMapLibreLayer({
         map: mapInstance,
-        show: layers.showNexradRadar,
-        opacity: layers.nexradOpacity,
+        showNexrad: layers.showNexradRadar,
+        showTdwr: layers.showTdwrRadar,
+        opacity: isTdwrSite(nexradRadar.siteId) ? layers.tdwrOpacity : layers.nexradOpacity,
         colormaps,
         currentZoom,
         currentTimestamp,
@@ -341,7 +359,8 @@ export function useMapLibreWeatherLayers({
     const tvsVolumeIds = useMemo(() => nexradRadar.volumes.map((volume) => volume.id), [nexradRadar.volumes]);
     useTvsMapLibreLayer({
         map: mapInstance,
-        show: layers.showNexradRadar,
+        // The NWS runs its vortex detection on the WSR-88D only.
+        show: layers.showNexradRadar && !isTdwrSite(nexradRadar.siteId),
         siteId: nexradRadar.siteId,
         volumeIds: tvsVolumeIds,
         cursorId: nexradRadar.scan?.volumeId ?? null,
@@ -382,6 +401,7 @@ export function useMapLibreWeatherLayers({
         nwsFeatures,
         nwsFeaturesWithGeometry,
         anyAlertsLoading: nwsAlertsLoading,
+        nwsAlertsFailed,
         cycloneStatus,
         getRawValueAt,
         model,

@@ -128,6 +128,21 @@ test('station defaults are left out of the link', () => {
     assert.equal(write({ nexrad: { site: 'KOKX', product: 'DBZH', angle: 0.5 } }), 'radar=KOKX');
 });
 
+test('velocity options round trip; dealiasing on and the NWS storm track are left out', () => {
+    const base = { site: 'KOAX', product: 'SRV', angle: 0.5 };
+    assert.equal(write({ nexrad: { ...base, raw: false, motion: undefined } }), 'radar=KOAX&rp=SRV');
+    const text = write({ nexrad: { ...base, raw: true, motion: { fromDeg: 224.6, knots: 34.25 } } });
+    assert.equal(text, 'radar=KOAX&rp=SRV&rd=0&rm=225%2C34.3');
+    const { state, notes } = parse(text);
+    assert.deepEqual(notes, []);
+    assert.deepEqual(state.nexrad, { ...base, angle: null, raw: true, motion: { fromDeg: 225, knots: 34.3 } });
+    for (const bad of ['400,20', '225', '225,900', 'x,y', '-5,20']) {
+        const read = parse(`radar=KOAX&rp=SRV&rm=${bad}`);
+        assert.equal(read.state.nexrad.motion, undefined);
+        assert.equal(read.notes.length, 1);
+    }
+});
+
 test('MRMS: default writes nothing, another product or none is written', () => {
     assert.equal(write({ mrms: 'PrecipRate_00.00' }), 'mrms=PrecipRate_00.00');
     assert.equal(write({ mrms: null }), 'mrms=none');
@@ -183,7 +198,7 @@ function fakeLayers(initial = {}) {
         showCoCoRaHS: false, showLSR: false, showWpc: false,
         showWpcEroDay1: false, showWpcEroDay2: false, showWpcEroDay3: false, showWpcEroDay4: false, showWpcEroDay5: false,
         showTropicalCyclones: false, showWssiDay1: false, showWssiDay2: false, showWssiDay3: false,
-        showNOHRSCDepth: false, showNOHRSCSWE: false, showGibsSst: false, showUsgsGauges: false,
+        showNOHRSCDepth: false, showNOHRSCSWE: false, showGibsSst: false, showUsgsGauges: false, showRiverStages: false,
         showModelIsobars: false, showModelBarbs: false,
         showStationPlots: false, showStormReports: false, showWarningReplay: false, showLightning: false,
         ...initial,
@@ -211,6 +226,7 @@ function fakeLayers(initial = {}) {
     layers.toggleNOHRSCSWE = flip('nohrsc-swe', 'showNOHRSCSWE');
     layers.toggleGibsSst = flip('sst', 'showGibsSst');
     layers.toggleUsgsGauges = flip('gauges', 'showUsgsGauges');
+    layers.toggleRiverStages = flip('rivers', 'showRiverStages');
     layers.toggleModelIsobars = flip('isobars', 'showModelIsobars');
     layers.toggleModelBarbs = flip('barbs', 'showModelBarbs');
     layers.toggleStationPlots = flip('plots', 'showStationPlots');

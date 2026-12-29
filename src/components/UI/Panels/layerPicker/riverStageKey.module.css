@@ -1,0 +1,37 @@
+/* The key for the river gauges, under their row in the layer picker. The marks are the map's own (Map/rivers). */
+.key {
+    /* space and shape */
+    --rk-gap: var(--ew-float-space-1, 0.25rem);
+    --rk-row-gap: var(--ew-float-space-3, 0.75rem);
+    --rk-column: 9rem;
+    --rk-mark: 1.75rem;
+
+    /* type */
+    --rk-type: var(--ew-float-text-xs, 0.75rem);
+    --rk-type-note: var(--ew-float-text-2xs, 0.6875rem);
+    --rk-lead: 1.45;
+
+    /* colour */
+    --rk-text: var(--ew-float-text, #e2e8f0);
+    --rk-note: var(--ew-float-muted, #94a3b8);
+
+    display: grid;
+    gap: var(--rk-row-gap);
+    color: var(--rk-text);
+    font-size: var(--rk-type);
+}
+
+.levels {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--rk-column), 1fr));
+    gap: var(--rk-gap) var(--rk-row-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.levels li { display: flex; align-items: center; gap: var(--rk-row-gap); }
+
+.mark { flex: none; width: var(--rk-mark); height: var(--rk-mark); }
+
+.note { margin: 0; color: var(--rk-note); font-size: var(--rk-type-note); line-height: var(--rk-lead); }

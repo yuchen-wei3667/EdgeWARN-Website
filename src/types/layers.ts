@@ -2,6 +2,7 @@ import type { GoesSectorId } from '@edgewarn/web-utils/goes';
 import type { GoesSatellite } from '@/config/goes';
 import type { EnsembleProduct, ModelId } from '@edgewarn/web-utils/models';
 import type { NexradProduct } from './nexrad';
+import type { StormMotion } from '@/utils/nexrad/velocity';
 import type { ObsLayerState } from './obsLayers';
 // Layer state types for the map overlay system
 
@@ -49,8 +50,9 @@ export interface SectionActiveCounts {
  */
 export type RadarSource = 'mrms' | 'nexrad';
 
-export function deriveRadarSource(showNexradRadar: boolean, siteId: string | null): RadarSource {
-    return showNexradRadar && siteId ? 'nexrad' : 'mrms';
+/** `showStations`: the layer the open station belongs to is on. */
+export function deriveRadarSource(showStations: boolean, siteId: string | null): RadarSource {
+    return showStations && siteId ? 'nexrad' : 'mrms';
 }
 
 export interface LayerStateManager extends ObsLayerState {
@@ -94,16 +96,28 @@ export interface LayerStateManager extends ObsLayerState {
     toggleNexradRadar: () => void;
     setShowNexradRadar: (show: boolean) => void;
     setNexradOpacity: (opacity: number) => void;
-    /** The open station, or null. */
+    /** The airport radars (TDWR), a layer of their own. A station of either opens in the same card, one at a time. */
+    showTdwrRadar: boolean;
+    tdwrOpacity: number;
+    toggleTdwrRadar: () => void;
+    setShowTdwrRadar: (show: boolean) => void;
+    setTdwrOpacity: (opacity: number) => void;
+    /** The open station of either network, or null. */
     nexradSiteId: string | null;
     nexradProduct: NexradProduct;
     /** Target nominal elevation angle in degrees. */
     nexradAngle: number;
-    /** 'nexrad' while a station is open on the visible NEXRAD layer; MRMS radar is off then. */
+    /** 'nexrad' while a station of either network is open on its visible layer; MRMS radar is off then. */
     radarSource: RadarSource;
     setNexradSiteId: (siteId: string | null) => void;
     setNexradProduct: (product: NexradProduct) => void;
     setNexradAngle: (angle: number) => void;
+    /** Radial velocity is shown with its folds taken out. */
+    nexradDealias: boolean;
+    setNexradDealias: (on: boolean) => void;
+    /** The storm motion set by hand for storm-relative velocity; null follows the NWS storm track. */
+    nexradStormMotion: StormMotion | null;
+    setNexradStormMotion: (motion: StormMotion | null) => void;
 
     // --- EdgeWARN ---
     showStormCells: boolean;
@@ -190,6 +204,11 @@ export interface LayerStateManager extends ObsLayerState {
     /** Observed discharge at USGS gauges in view; a live feed, so it ignores the timeline. */
     showUsgsGauges: boolean;
     toggleUsgsGauges: () => void;
+
+    // --- NOAA NWPS ---
+    /** River flood stages and official forecasts. Past now, the gauges follow the timeline into the forecast. */
+    showRiverStages: boolean;
+    toggleRiverStages: () => void;
 
     // --- Snow/Ice Prob ---
     snowProbState: SnowProbState;

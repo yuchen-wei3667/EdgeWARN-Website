@@ -2,8 +2,8 @@ import type { CutField } from '@edgewarn/web-utils/nexrad';
 import { clockAt } from '@/components/Automation/alerts/model';
 import { ALERT_CARD_LAYOUT } from '@/components/Automation/alerts/cardLayout';
 import { NEXRAD_CARD_CANDIDATES, NEXRAD_CARD_MAX_AGE_MS, NEXRAD_VOLUME_RANGE_M } from '@/config/nexrad';
-import { locateGate, NEXRAD_SITES, NEXRAD_SITE_BY_ID, NEXRAD_FOLD_COLOR, NEXRAD_MOMENT_OF, codeToValue, formatAngle } from '@edgewarn/web-utils/nexrad';
-import { createFallbackNexradColormap, getNexradValueRange, resolveNexradColormap } from '@/components/Map/layers/nexrad/nexradProducts';
+import { locateGate, NEXRAD_SITES, NEXRAD_SITE_BY_ID, codeToValue, formatAngle } from '@edgewarn/web-utils/nexrad';
+import { createFallbackNexradColormap, getNexradValueRange, nexradFoldColor, nexradMomentOf, resolveNexradColormap } from '@/components/Map/layers/nexrad/nexradProducts';
 import { mapValueToRgba } from '@edgewarn/web-utils/colormap';
 import type { NexradProduct, NexradSite } from '@/types';
 import { measureArea, rankNexradStations } from './nexradStation';
@@ -46,7 +46,7 @@ function usable(sweep: LowSweep | null, request: NexradRequest): sweep is LowSwe
  * wins: the read is the live check, so a station down for maintenance is passed over.
  */
 export async function chooseNexradSweep(request: NexradRequest, readSweep: ReadSweep, deps: Omit<SweepDeps, 'before'>): Promise<NexradChoice> {
-  const moment = NEXRAD_MOMENT_OF[request.product];
+  const moment = nexradMomentOf(request.product);
   const sweepDeps: SweepDeps = { ...deps, before: request.before };
   if (request.station) {
     const site = NEXRAD_SITE_BY_ID.get(request.station);
@@ -73,7 +73,7 @@ const FOLDED = 1;
 export function paintNexrad(field: CutField, site: NexradSite, product: NexradProduct, view: RadarView): Uint8ClampedArray {
   const colormap = resolveNexradColormap(product, CARD_COLORMAPS) ?? createFallbackNexradColormap(product);
   const range = getNexradValueRange(product, colormap);
-  const fold = NEXRAD_FOLD_COLOR[product];
+  const fold = nexradFoldColor(product);
   const alpha = ALERT_CARD_LAYOUT.map.radarOpacity;
   return paintWindow(view, (lon, lat, out, offset) => {
     const at = locateGate(field, site, lat, lon);

@@ -31,6 +31,7 @@ const LAYER_CATEGORIES: LayerCategoryConfig[] = [
 
 const LAYER_CONFIGS: LayerItemConfig[] = [
     { id: 'nexrad_station_radar', label: 'NEXRAD Station Radar', searchTerms: ['nexrad', 'station', 'radar', 'level 2', 'level 3', 'sweep', 'reflectivity', 'velocity', 'wsr-88d'] },
+    { id: 'tdwr_station_radar', label: 'TDWR Airport Radar', searchTerms: ['tdwr', 'terminal doppler', 'airport', 'faa', 'station', 'radar', 'level 3', 'sweep', 'reflectivity', 'velocity', 'microburst', 'wind shear'] },
     { id: 'GOES_RGB_TrueColor', label: 'True Color', searchTerms: ['goes', 'satellite', 'rgb', 'composite', 'true color', 'natural', 'visible', 'sector', 'meso', 'mesoscale', 'm1', 'm2', 'conus'] },
     { id: 'GOES_RGB_Airmass', label: 'Airmass RGB', searchTerms: ['goes', 'satellite', 'rgb', 'composite', 'airmass', 'air mass', 'jet', 'dry slot', 'stratospheric', 'sector', 'meso', 'mesoscale', 'm1', 'm2', 'conus'] },
     { id: 'GOES_RGB_DayCloudPhase', label: 'Day Cloud Phase', searchTerms: ['goes', 'satellite', 'rgb', 'composite', 'day cloud phase', 'dcp', 'ice', 'glaciation', 'sector', 'meso', 'mesoscale', 'm1', 'm2', 'conus'] },
@@ -82,6 +83,7 @@ const LAYER_CONFIGS: LayerItemConfig[] = [
     { id: 'wpc_surface', label: 'WPC Surface Analysis', searchTerms: ['wpc', 'surface', 'analysis', 'fronts', 'pressure', 'isobars'] },
     { id: 'gibs_sst', label: 'Sea Surface Temperature', searchTerms: ['sst', 'sea surface', 'ocean', 'marine', 'water temperature', 'gulf stream', 'gibs', 'nasa', 'mursst'] },
     { id: 'usgs_gauges', label: 'USGS Stream Gauges', searchTerms: ['usgs', 'nwis', 'gauge', 'streamflow', 'discharge', 'river', 'cubic feet', 'stream'] },
+    { id: 'river_stages', label: 'River Flood Stages', searchTerms: ['river', 'flood', 'flooding', 'stage', 'crest', 'forecast', 'gauge', 'nwps', 'ahps', 'hydrograph', 'tide', 'noaa'] },
     { id: 'wssi_day1', label: 'WSSI Day 1', searchTerms: ['wssi', 'winter', 'storm', 'severity', 'index', 'day 1'] },
     { id: 'wssi_day2', label: 'WSSI Day 2', searchTerms: ['wssi', 'winter', 'storm', 'severity', 'index', 'day 2'] },
     { id: 'wssi_day3', label: 'WSSI Day 3', searchTerms: ['wssi', 'winter', 'storm', 'severity', 'index', 'day 3'] },

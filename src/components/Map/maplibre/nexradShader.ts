@@ -35,6 +35,8 @@ uniform float u_elev;        // radians
 uniform vec3 u_gates;        // first gate (m), spacing (m), gate count
 uniform vec2 u_scaleOffset;  // value = (code - offset) / scale
 uniform vec2 u_range;        // colormap domain
+uniform float u_floor;       // values at or below this are not drawn
+uniform vec2 u_motion;       // storm motion (m/s toward east, north) taken off the velocity; zero for every other product
 uniform vec4 u_fold;         // range-folded colour, w = 1 when drawn
 uniform float u_opacity;
 uniform float u_edge;        // sweep azimuth (degrees) to mark with a thin line while a cut is arriving; negative for none
@@ -73,7 +75,9 @@ void main() {
         return;
     }
     float value = (float(code) - u_scaleOffset.y) / u_scaleOffset.x;
-    if (value <= u_range.x) discard;
+    float azimuth = radians(bearing);
+    value -= dot(u_motion, vec2(sin(azimuth), cos(azimuth))) * cos(u_elev);
+    if (value <= u_floor) discard;
     float t = clamp((value - u_range.x) / (u_range.y - u_range.x), 0.0, 1.0);
     vec4 color = texture(u_cmap, vec2(t, 0.5));
     if (color.a <= 0.0) discard;

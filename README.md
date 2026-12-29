@@ -12,8 +12,8 @@ about safety, use official NWS products and instructions from local authorities.
 
 ## Features
 
-- **Interactive map** (`/interactive-map`): MRMS and NEXRAD radar (Level III and Level II), GOES satellite,
-  lightning, storm cells, NWS alerts, SPC and WPC outlooks, discussions and storm reports, with a timeline,
+- **Interactive map** (`/interactive-map`): MRMS and NEXRAD radar (Level III and Level II), TDWR airport radar,
+  GOES satellite, lightning, storm cells, NWS alerts, SPC and WPC outlooks, discussions and storm reports, with a timeline,
   playback, split view, radar volume tools and an archive mode back to 2021.
 - **Forecast dashboard** (`/dashboard`): a briefing for a place, with hourly, daily, heat and cold, and extreme
   weather pages.
@@ -121,6 +121,7 @@ the source's own page before you rely on it commercially.
 | **NOAA public S3**: MRMS, GOES, NEXRAD, HRRR, RRFS, REFS, NBM, GFS, GEFS, AIGFS, HAFS | US government works, public domain | Radar and satellite layers, model maps, soundings, storm tracks |
 | **NOHRSC** | US government work, public domain | Snow analysis tiles |
 | **NASA GIBS** | NASA open data; credit NASA GIBS | Satellite imagery layers |
+| **NOAA National Water Prediction Service** | US government work, public domain | River flood stages, official river forecasts and flood impacts |
 | **USGS NWIS** | US government work, public domain | Stream gauges and their 7-day history |
 | **IEM** (Iowa Environmental Mesonet) | Free to use with credit to IEM; see its disclaimer | Warning Replay archive, local storm reports |
 | **CoCoRaHS** | Its own terms of use; credit CoCoRaHS | Precipitation observations |
@@ -144,7 +145,7 @@ Shared readers and decoders come from [`@edgewarn/web-utils`](https://www.npmjs.
 | `tests/` | Node test runner tests |
 | `styling/` | The styling guide, tokens and official colours |
 
-`AGENTS.md` has a longer map of the code, written for coding agents but useful to anyone.
+`AGENTS.md` has a short map of the code, written for coding agents but useful to anyone.
 
 ## Contributing
 
