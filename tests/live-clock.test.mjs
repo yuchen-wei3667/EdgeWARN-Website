@@ -15,9 +15,9 @@ const span = (frames) => timestampToMs(frames.at(-1)) - timestampToMs(frames[0])
 const layers = (...visible) => Object.fromEntries(['PrecipRate_00.00', 'MergedReflectivityQCComposite_00.50', C13].map((id) => [id, { visible: visible.includes(id) }]));
 
 test('the clock is the MRMS product on the map, else the GOES product in its sector, else composite reflectivity', () => {
-    assert.deepEqual(liveClockFor(layers('PrecipRate_00.00', C13), 'C'), { kind: 'mrms', product: 'PrecipRate_00.00' });
-    assert.deepEqual(liveClockFor(layers(C13), 'M1'), { kind: 'goes', product: C13, sector: 'M1' });
-    assert.deepEqual(liveClockFor(layers(), 'C'), DEFAULT_LIVE_CLOCK);
+    assert.deepEqual(liveClockFor(layers('PrecipRate_00.00', C13), 'east', 'C'), { kind: 'mrms', product: 'PrecipRate_00.00' });
+    assert.deepEqual(liveClockFor(layers(C13), 'east', 'M1'), { kind: 'goes', product: C13, satellite: 'east', sector: 'M1' });
+    assert.deepEqual(liveClockFor(layers(), 'east', 'C'), DEFAULT_LIVE_CLOCK);
     assert.equal(DEFAULT_LIVE_CLOCK.product, 'MergedReflectivityQCComposite_00.50');
 });
 
@@ -25,7 +25,8 @@ test('products with the same scans share a clock, so switching between them list
     const composite = liveClockKey({ kind: 'mrms', product: 'MergedReflectivityQCComposite_00.50' });
     assert.equal(liveClockKey({ kind: 'mrms', product: 'PrecipTypeReflectivity' }), composite, 'PTYPE radar is drawn from the composite scans');
     assert.notEqual(liveClockKey({ kind: 'mrms', product: 'PrecipRate_00.00' }), composite);
-    assert.notEqual(liveClockKey({ kind: 'goes', product: C13, sector: 'C' }), liveClockKey({ kind: 'goes', product: C13, sector: 'M1' }));
+    assert.notEqual(liveClockKey({ kind: 'goes', product: C13, satellite: 'east', sector: 'C' }), liveClockKey({ kind: 'goes', product: C13, satellite: 'east', sector: 'M1' }));
+    assert.notEqual(liveClockKey({ kind: 'goes', product: C13, satellite: 'east', sector: 'C' }), liveClockKey({ kind: 'goes', product: C13, satellite: 'west', sector: 'C' }));
 });
 
 test('an MRMS product\'s frames are its own scans, not the composite\'s', async () => {
@@ -62,7 +63,7 @@ function goesBucket(from, to) {
 test('a GOES product\'s frames are its own scans over the last 6 hours, with no 2-minute frames between them', async () => {
     const { fetcher } = goesBucket(new Date('2026-10-11T04:01:00Z'), new Date('2026-10-11T12:51:00Z'));
     // The newest scan is a few minutes old, as GOES files always are.
-    const frames = await fetchGoesLiveFrames(C13, 'C', new Date('2026-10-11T12:58:00Z'), { fetcher });
+    const frames = await fetchGoesLiveFrames(C13, 'east', 'C', new Date('2026-10-11T12:58:00Z'), { fetcher });
     assert.equal(frames.at(-1), '20261011-125118');
     assert.equal(frames[0], '20261011-065118');
     assert.equal(span(frames), LIVE_WINDOW_MS);
@@ -71,8 +72,8 @@ test('a GOES product\'s frames are its own scans over the last 6 hours, with no 
 
 test('the GOES refresh adds newer scans, drops the oldest and lists only from the newest frame on', async () => {
     const { fetcher, requests } = goesBucket(new Date('2026-10-11T04:01:00Z'), new Date('2026-10-11T13:06:00Z'));
-    const shown = await fetchGoesLiveFrames(C13, 'C', new Date('2026-10-11T12:58:00Z'), { fetcher: goesBucket(new Date('2026-10-11T04:01:00Z'), new Date('2026-10-11T12:51:00Z')).fetcher });
-    const refreshed = await refreshGoesLiveFrames(C13, 'C', shown, new Date('2026-10-11T13:08:00Z'), { fetcher });
+    const shown = await fetchGoesLiveFrames(C13, 'east', 'C', new Date('2026-10-11T12:58:00Z'), { fetcher: goesBucket(new Date('2026-10-11T04:01:00Z'), new Date('2026-10-11T12:51:00Z')).fetcher });
+    const refreshed = await refreshGoesLiveFrames(C13, 'east', 'C', shown, new Date('2026-10-11T13:08:00Z'), { fetcher });
     assert.equal(refreshed.at(-1), '20261011-130618');
     assert.equal(refreshed[0], '20261011-070618');
     assert.ok(requests.every((query) => /\/(12|13|14)\//.test(query.prefix)), 'only the hours from the newest frame on');
@@ -80,5 +81,5 @@ test('the GOES refresh adds newer scans, drops the oldest and lists only from th
 
 test('no GOES scans at all is an error, so the map can say satellite is unavailable', async () => {
     const { fetcher } = goesBucket(new Date('2026-10-11T00:00:00Z'), new Date('2026-10-10T00:00:00Z'));
-    await assert.rejects(fetchGoesLiveFrames(C13, 'C', new Date('2026-10-11T12:00:00Z'), { fetcher }), /No GOES_ABI_C13_BrightnessTemp scans/);
+    await assert.rejects(fetchGoesLiveFrames(C13, 'east', 'C', new Date('2026-10-11T12:00:00Z'), { fetcher }), /No GOES_ABI_C13_BrightnessTemp scans/);
 });

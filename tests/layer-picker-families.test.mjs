@@ -76,6 +76,14 @@ test('day families run D1 to Dn', () => {
     assert.equal(rows.spc.products[0].id, 'spc_day1');
 });
 
+test('every GOES row is found by satellite', () => {
+    const all = sections();
+    for (const query of ['goes-west', 'goes-east', 'pacus']) {
+        const found = searchLayerSections(all, buildLayerSearchIndex(all), query).flatMap((s) => s.rows);
+        assert.deepEqual(found.map((r) => r.family.id), ['goes:rgb', 'goes:visible', 'goes:infrared'], query);
+    }
+});
+
 test('GOES bands are split into three rows and chips use readable names', () => {
     const rows = byId(base);
     assert.equal(rows['goes:rgb'].products.length, 6);

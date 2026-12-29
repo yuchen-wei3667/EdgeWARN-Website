@@ -9,6 +9,7 @@ import { isTdwrSite } from '@/utils/nexrad/tdwr';
 import type { StormMotion } from '@/utils/nexrad/velocity';
 import { resolveSpcConfig } from '@/utils/spcConfig';
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
+import type { GoesSatellite } from '@/config/goes';
 import { useSettings } from './useSettings';
 import { fieldsForModel, modelHasField, resolveModelFieldId } from '@edgewarn/web-utils/models';
 import { getDataset, initialModelFields, initialModelRuns, MAP_MODEL_IDS, type EnsembleProduct, type ModelId } from '@edgewarn/web-utils/models';
@@ -201,6 +202,12 @@ export function useLayerState(): LayerStateManager {
         setGoesOpacityRaw(opacity);
     }, []);
 
+    const [goesSatellite, setGoesSatelliteRaw] = useState<GoesSatellite>(() => settings.goesSatellite);
+    const setGoesSatellite = useCallback((satellite: GoesSatellite) => {
+        trackEvent('map_product_change', { product: `goes_satellite_${satellite}` });
+        setGoesSatelliteRaw(satellite);
+    }, []);
+
     const [goesSector, setGoesSectorRaw] = useState<GoesSectorId>(() => settings.goesSector);
     const setGoesSector = useCallback((sector: GoesSectorId) => {
         trackEvent('map_product_change', { product: `goes_sector_${sector}` });
@@ -215,6 +222,11 @@ export function useLayerState(): LayerStateManager {
         if (defaults.stormProb !== seenDefaults.stormProb) setStormProbOpacityRaw(defaults.stormProb / 100);
         if (defaults.alertFill !== seenDefaults.alertFill) setNwsAlertOpacityRaw(defaults.alertFill / 100);
         if (defaults.satellite !== seenDefaults.satellite) setGoesOpacityRaw(defaults.satellite / 100);
+    }
+    const [seenSatellite, setSeenSatellite] = useState(settings.goesSatellite);
+    if (seenSatellite !== settings.goesSatellite) {
+        setSeenSatellite(settings.goesSatellite);
+        setGoesSatelliteRaw(settings.goesSatellite);
     }
     const [seenSector, setSeenSector] = useState(settings.goesSector);
     if (seenSector !== settings.goesSector) {
@@ -461,7 +473,7 @@ export function useLayerState(): LayerStateManager {
         showCoCoRaHS, showLSR, showNWSAlerts, nwsAlertOpacity, showWpc,
         toggleCoCoRaHS,toggleLSR, toggleNWSAlerts, setNwsAlertOpacity, setShowNWSAlerts, toggleWpc,
         // GOES
-        activeGoesProductId, goesOpacity, goesSector, setActiveGoesProductId, setGoesOpacity, setGoesSector,
+        activeGoesProductId, goesOpacity, goesSatellite, goesSector, setActiveGoesProductId, setGoesOpacity, setGoesSatellite, setGoesSector,
         // ERO
         showWpcEroDay1, showWpcEroDay2, showWpcEroDay3, showWpcEroDay4, showWpcEroDay5, toggleWpcEroDay,
         showTropicalCyclones, toggleTropicalCyclones,

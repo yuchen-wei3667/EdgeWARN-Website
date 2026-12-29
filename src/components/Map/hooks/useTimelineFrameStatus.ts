@@ -3,10 +3,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { LayerState } from '@/types';
 import { timeOf } from '../ui/timeline/timelineModel';
-import { getGoesBand, getGoesSector, channelOf, goesFrameKey, type GoesSectorId, getGoesComposite } from '@edgewarn/web-utils/goes';
+import { getGoesBand, getGoesSector, channelOf, type GoesSectorId, getGoesComposite } from '@edgewarn/web-utils/goes';
 import { getMrmsProduct } from '@edgewarn/web-utils/mrms';
 import { isMrmsProduct, mrmsLabel, MRMS_MAX_FRAME_GAP_MS, pickMrmsFrame } from '../layers/mrms/mrmsSource';
 import { isGoesS3Product, pickGoesFrame } from '../layers/goes/goesSource';
+import { goesViewKey } from '../layers/goes/goesView';
+import type { GoesSatellite } from '@/config/goes';
 
 
 
@@ -82,6 +84,7 @@ interface Props {
     productTimestamps: Record<string, string[]>;
     /** The frame each drawn radar layer shows, per `productTimestamps` key (null before its first). */
     shownFrames: Record<string, string | null>;
+    goesSatellite: GoesSatellite;
     goesSector: GoesSectorId;
     showStormCells: boolean;
     showNWSAlerts: boolean;
@@ -118,6 +121,7 @@ export function useTimelineFrameStatus({
     activeLayers,
     productTimestamps,
     shownFrames,
+    goesSatellite,
     goesSector,
     showStormCells,
     showNWSAlerts,
@@ -147,7 +151,7 @@ export function useTimelineFrameStatus({
             .filter(([product, state]) => state.visible && (isMrmsProduct(product) || isGoesS3Product(product)))
             .map(([product]) => {
                 const mrms = isMrmsProduct(product);
-                const key = mrms ? product : goesFrameKey(product, goesSector);
+                const key = mrms ? product : goesViewKey(product, goesSatellite, goesSector);
                 const maxGap = mrms ? MRMS_MAX_FRAME_GAP_MS : getGoesSector(goesSector).cadenceMin * 60_000;
                 // Heavy MRMS products are never prefetched, so playback cannot wait on them.
                 const gates = !(mrms && getMrmsProduct(product)?.heavy);
@@ -176,7 +180,7 @@ export function useTimelineFrameStatus({
             if (source) list.push({ id, label: source.label, has: (_time, ts) => source.has(ts), timeIndexed: true, gates: true, shows: source.shows, forecast: true });
         }
         return list;
-    }, [log, activeLayers, productTimestamps, shownFrames, goesSector, showStormCells, showNWSAlerts, alertsLoading, model, splitModel, nexrad, cellFrameFor]);
+    }, [log, activeLayers, productTimestamps, shownFrames, goesSatellite, goesSector, showStormCells, showNWSAlerts, alertsLoading, model, splitModel, nexrad, cellFrameFor]);
 
     /** Sources that apply to a frame: all of them for observed frames, model layers for forecast ones. */
     const applies = useMemo(() => (time: number | null) => {

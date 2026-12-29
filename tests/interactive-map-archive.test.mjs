@@ -136,8 +136,14 @@ test('the map draws live-only layers off, NWS alerts from the IEM archive and no
 });
 
 test('GOES lists an older satellite\'s archive only before the current GOES-East took its slot', () => {
-  assert.ok(beforeLiveSatellite(Date.UTC(2021, 0, 1), NOW));
-  assert.ok(beforeLiveSatellite(Date.UTC(2024, 3, 27), NOW));
-  assert.ok(!beforeLiveSatellite(Date.UTC(2025, 5, 1), NOW));
-  assert.ok(!beforeLiveSatellite(NOW, NOW));
+  assert.ok(beforeLiveSatellite('east', Date.UTC(2021, 0, 1), NOW));
+  assert.ok(beforeLiveSatellite('east', Date.UTC(2024, 3, 27), NOW));
+  assert.ok(!beforeLiveSatellite('east', Date.UTC(2025, 5, 1), NOW));
+  assert.ok(!beforeLiveSatellite('east', NOW, NOW));
+});
+
+test('GOES-West lists GOES-17\'s archive only before GOES-18 took its slot', () => {
+  assert.ok(beforeLiveSatellite('west', Date.UTC(2023, 0, 3), NOW));
+  assert.ok(!beforeLiveSatellite('west', Date.UTC(2023, 0, 4), NOW));
+  assert.ok(!beforeLiveSatellite('west', NOW, NOW));
 });

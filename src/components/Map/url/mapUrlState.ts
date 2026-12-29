@@ -31,6 +31,7 @@ export interface MapUrlState {
     /** The one visible MRMS product, or `none`; null when the link says nothing. */
     mrms: string | null;
     goes: string | null;
+    goesSatellite: string | null;
     goesSector: string | null;
     /** Raw `model`, `modelDataset` and `field`, checked by `parseModelParams` when applied. */
     model: string | null;
@@ -74,7 +75,7 @@ const NO_MRMS = 'none';
 
 /** Every query key this contract owns. A write replaces these and leaves any other key alone. */
 export const MAP_URL_KEYS: readonly string[] = [
-    'lat', 'lon', 'zoom', 'v', 'layers', 'mrms', 'goes', 'sector', 'model', 'modelDataset', 'field', 'run', 'product',
+    'lat', 'lon', 'zoom', 'v', 'layers', 'mrms', 'goes', 'sat', 'sector', 'model', 'modelDataset', 'field', 'run', 'product',
     'radar', 'rp', 'ra', 'rd', 'rm', 't', 'archive', 'aw', 'alertId', 'id', 'focusCell',
 ];
 
@@ -185,6 +186,7 @@ export function parseMapUrl(query: Query): { state: MapUrlState; notes: string[]
             radarOnly,
             mrms: text(query, 'mrms'),
             goes: text(query, 'goes'),
+            goesSatellite: text(query, 'sat'),
             goesSector: text(query, 'sector'),
             model: text(query, 'model'),
             modelDataset: text(query, 'modelDataset'),
@@ -209,6 +211,8 @@ export interface MapUrlSnapshot {
     mrms: string | null;
     defaultMrms: string;
     goes: string | null;
+    goesSatellite: string;
+    defaultGoesSatellite: string;
     goesSector: string | null;
     defaultGoesSector: string;
     /** The dataset and field when a field is on or the dataset is not the default; null otherwise. */
@@ -239,6 +243,7 @@ export function serializeMapUrl(snapshot: MapUrlSnapshot): URLSearchParams {
     if (snapshot.mrms !== snapshot.defaultMrms) query.set('mrms', snapshot.mrms ?? NO_MRMS);
     if (snapshot.goes) {
         query.set('goes', snapshot.goes);
+        if (snapshot.goesSatellite !== snapshot.defaultGoesSatellite) query.set('sat', snapshot.goesSatellite);
         if (snapshot.goesSector && snapshot.goesSector !== snapshot.defaultGoesSector) query.set('sector', snapshot.goesSector);
     }
     if (snapshot.model) {

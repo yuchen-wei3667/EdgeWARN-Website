@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { MapRenderQuality } from '@/components/Map/maplibre/mapPixelRatio';
 import { isGoesSectorId, type GoesSectorId } from '@edgewarn/web-utils/goes';
+import { DEFAULT_GOES_SATELLITE, isGoesSatellite, type GoesSatellite } from '@/config/goes';
 import { EXPORT_IMAGE_FORMATS, EXPORT_LIMITS, EXPORT_SIZES, type ExportImageFormat, type ExportSizeId } from '@/config/models/export';
 import type { ContourWeight } from '@/config/modelContourStyle';
 import type { WindSpacing } from '@/config/modelFieldToolStyle';
@@ -57,6 +58,7 @@ export interface AppSettings {
     /** The map query saved as "My view", or null. */
     savedView: string | null;
     layerOpacity: LayerOpacityDefaults;
+    goesSatellite: GoesSatellite;
     goesSector: GoesSectorId;
     volumeHideBelowDbz: number;
     volumeHeightStretch: 1 | 2 | 3;
@@ -127,6 +129,7 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = Object.freeze({
     startupView: 'last',
     savedView: null,
     layerOpacity: { radar: 60, model: 70, satellite: 75, stormProb: 70, alertFill: 40 },
+    goesSatellite: DEFAULT_GOES_SATELLITE,
     goesSector: 'C',
     volumeHideBelowDbz: 20,
     volumeHeightStretch: 2,
@@ -218,6 +221,7 @@ export function sanitizeSettings(parsed: unknown): AppSettings {
             stormProb: pickPercent(ops.stormProb, d.layerOpacity.stormProb),
             alertFill: pickPercent(ops.alertFill, d.layerOpacity.alertFill),
         },
+        goesSatellite: isGoesSatellite(p.goesSatellite) ? p.goesSatellite : d.goesSatellite,
         goesSector: isGoesSectorId(p.goesSector) ? p.goesSector : d.goesSector,
         volumeHideBelowDbz: pickPercent(p.volumeHideBelowDbz, d.volumeHideBelowDbz, 40),
         volumeHeightStretch: pickEnum(p.volumeHeightStretch, [1, 2, 3] as const, d.volumeHeightStretch),

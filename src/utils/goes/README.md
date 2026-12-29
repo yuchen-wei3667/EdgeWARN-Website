@@ -61,7 +61,7 @@ folder holds only the browser-side fetch policy and job plumbing.
 - **Reads in `jobRunner.ts`**: jobs share one request per piece of a file, so bytes already cached or on their way
   are never asked for again. Neighbouring pieces are merged into one range (limits in `config/goes.ts`), and metadata
   past the head is read in 32 KB blocks.
-- **`components/Map/layers/goes/goesNominalGrid.ts`**: the fixed CONUS and Full Disk grids, so tiles are requested without opening the scan
+- **`components/Map/layers/goes/goesNominalGrid.ts`**: the fixed CONUS and Full Disk grids of each satellite, so tiles are requested without opening the scan
   first. A file whose grid differs corrects the stored one.
 - **Package behaviour** (`AbiFile` caches links, attributes and the chunk index; `read()` coalesces chunks
   into ≤16 MB ranged GETs and decodes through ≤3 workers) is covered by `tests/goes-abi.test.mjs`.

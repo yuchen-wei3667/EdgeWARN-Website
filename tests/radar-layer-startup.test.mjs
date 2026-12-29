@@ -55,6 +55,7 @@ function harness(props = {}) {
         '../layers/goes/goesPipelineSingleton': {},
         '../layers/goes/goesSource': { isGoesS3Product: () => false },
         '../layers/goes/goesSectorStore': {},
+        '../layers/goes/goesView': {},
         '../utils/colormapResolution': { resolveProductColormap: () => null },
         '@edgewarn/web-utils/goes': { GOES_PRODUCTS: [], GOES_RGB_PRODUCTS: [], DEFAULT_GOES_SECTOR: 'C' },
         '@edgewarn/web-utils/mrms': { getMrmsProduct: (id) => ({ id }) },

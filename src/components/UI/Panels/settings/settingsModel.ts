@@ -5,6 +5,7 @@
  */
 import type { AppSettings } from '@/hooks/useSettings';
 import { DEFAULT_SETTINGS } from '@/hooks/useSettings';
+import { GOES_SATELLITE_NAMES } from '@/config/goes';
 import type { DisplayUnits } from '@/utils/units/displayUnits';
 
 export type SectionId = 'map' | 'alerts' | 'units' | 'view' | 'data';
@@ -145,6 +146,9 @@ export const SECTIONS: readonly Section[] = [
             ], 'startup launch home', { wide: true }),
             { id: 'save', kind: 'saveView', setting: 'savedView', startup: 'startupView', label: 'My view', description: 'Layers, zoom and place', keywords: 'bookmark home position', keys: ['savedView'] },
             { id: 'ops', kind: 'opacities', label: 'Default opacity', wide: true, keywords: 'transparency fade layers', keys: ['layerOpacity'] },
+            segment('satellite', 'goesSatellite', 'Satellite', [
+                { label: GOES_SATELLITE_NAMES.east, value: 'east' }, { label: GOES_SATELLITE_NAMES.west, value: 'west' },
+            ], 'goes pacific western pacus', { wide: true }),
             segment('sector', 'goesSector', 'Satellite sector', [
                 { label: 'CONUS', value: 'C' }, { label: 'Meso 1', value: 'M1' }, { label: 'Meso 2', value: 'M2' },
             ], 'goes satellite mesoscale', { wide: true }),

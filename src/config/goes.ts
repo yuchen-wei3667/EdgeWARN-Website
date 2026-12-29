@@ -1,8 +1,17 @@
 /**
- * GOES-East ABI from NOAA's public bucket, decoded in the browser. Independent of the MRMS config by
+ * GOES ABI imagery from NOAA's public buckets, decoded in the browser. Independent of the MRMS config by
  * design: GOES shares no modules with the MRMS stack.
  */
 import { isPhoneClass, type DeviceEnv } from '../utils/helpers/device.ts';
+
+/**
+ * The two operational GOES positions: East over 75°W, West over 137°W. Which satellite holds one changes over time;
+ * `goesSatelliteFor` in web-utils says which it is, and with it the bucket.
+ */
+export type GoesSatellite = 'east' | 'west';
+export const DEFAULT_GOES_SATELLITE: GoesSatellite = 'east';
+export const GOES_SATELLITE_NAMES: Readonly<Record<GoesSatellite, string>> = { east: 'GOES-East', west: 'GOES-West' };
+export const isGoesSatellite = (value: unknown): value is GoesSatellite => value === 'east' || value === 'west';
 
 /** Scan mode in file names. If a listing comes back empty, the listing reads the live mode from the keys. */
 export const GOES_SCAN_MODE = '6';

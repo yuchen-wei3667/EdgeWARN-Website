@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { LayerState } from '@/types';
 import type { LayerStateManager } from '@/types/layers';
+import { DEFAULT_GOES_SATELLITE, isGoesSatellite } from '@/config/goes';
 import { isTdwrSite } from '@/utils/nexrad/tdwr';
 import { isStationProduct } from '../layers/nexrad/nexradProducts';
 import { isGoesBandId, isGoesSectorId, DEFAULT_GOES_SECTOR, isGoesCompositeId } from '@edgewarn/web-utils/goes';
@@ -70,6 +71,8 @@ function snapshotOf(p: Props, view: MapUrlView | null): MapUrlSnapshot {
         mrms: mrmsKeys.length ? visible : DEFAULT_MAP_PRODUCT,
         defaultMrms: DEFAULT_MAP_PRODUCT,
         goes: layers.activeGoesProductId,
+        goesSatellite: layers.goesSatellite,
+        defaultGoesSatellite: DEFAULT_GOES_SATELLITE,
         goesSector: layers.goesSector,
         defaultGoesSector: DEFAULT_GOES_SECTOR,
         model: modelOn ? { dataset: layers.modelId, field: layers.activeModelField } : null,
@@ -165,6 +168,8 @@ export function useMapUrlSync(props: Props): void {
 
         if (request.goes && (isGoesBandId(request.goes) || isGoesCompositeId(request.goes))) {
             layers.setActiveGoesProductId(request.goes);
+            // Left out for GOES-East, so a link without it means East even where Settings opens on West.
+            layers.setGoesSatellite(isGoesSatellite(request.goesSatellite) ? request.goesSatellite : DEFAULT_GOES_SATELLITE);
             if (isGoesSectorId(request.goesSector)) layers.setGoesSector(request.goesSector);
         }
         if (request.nexrad) {

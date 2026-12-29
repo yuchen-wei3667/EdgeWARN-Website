@@ -12,7 +12,7 @@ The interactive map's state lives in its address, so a link opens the same view.
 | `lat`, `lon`, `zoom` | Camera. Zoom clamps to 0-22, default 8 |
 | `v`, `layers` | `layers` is a comma list of overlay tokens. With `v=1` it is the **absolute** set (defaults not listed are off); without `v` it is **additive** over the defaults, as older links send it |
 | `mrms` | The visible MRMS product id, or `none` |
-| `goes`, `sector` | GOES product and sector (`sector` only when not CONUS) |
+| `goes`, `sat`, `sector` | GOES product, satellite and sector (`sat=west` for GOES-West, left out for GOES-East; `sector` only when not CONUS, which is PACUS on GOES-West) |
 | `model`, `field`, `run`, `product` | Model dataset, field, run pin (`YYYYMMDDHH`, UTC) and ensemble product. `modelDataset` is still read |
 | `radar`, `rp`, `ra` | NEXRAD or TDWR station, product and elevation angle. `rp` is also `SRV` (storm-relative velocity), `AZSHR` (azimuthal shear) or `DBZHL` (a TDWR's long-range reflectivity). A product the station does not have is ignored. The station's layer is turned on with it |
 | `rd`, `rm` | Velocity options: `rd=0` shows velocity with dealiasing off, `rm=225,35` is a storm motion set by hand (direction it comes from in degrees, knots). Without `rm` the motion follows the NWS storm track |

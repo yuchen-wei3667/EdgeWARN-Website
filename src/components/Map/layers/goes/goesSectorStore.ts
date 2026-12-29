@@ -1,5 +1,6 @@
 import type { GoesSectorId, LonLat } from '@edgewarn/web-utils/goes';
 import type { LonLatBounds } from '@edgewarn/web-utils/goes/feed';
+import type { GoesSatellite } from '../../../../config/goes.ts';
 
 /** What the panel knows about a mesoscale sector's newest scan. */
 export interface GoesSectorStatus {
@@ -10,12 +11,22 @@ export interface GoesSectorStatus {
     region: string | null;
 }
 
+export type GoesSectorStatuses = Partial<Record<GoesSectorId, GoesSectorStatus>>;
+
+/** A drawn frame's outline and what it was drawn from. */
+export interface GoesFootprint {
+    satellite: GoesSatellite;
+    sector: GoesSectorId;
+    ring: LonLat[];
+}
+
 interface GoesSectorState {
     /** The drawn frame's outline, for the off-screen notice and the map outline. */
-    footprint: { sector: GoesSectorId; ring: LonLat[] } | null;
+    footprint: GoesFootprint | null;
     /** The map's current view. */
     view: LonLatBounds | null;
-    status: Partial<Record<GoesSectorId, GoesSectorStatus>>;
+    /** Each satellite aims its own mesoscale sectors. */
+    status: Record<GoesSatellite, GoesSectorStatuses>;
 }
 
 type Listener = () => void;
@@ -25,7 +36,7 @@ type Listener = () => void;
  * and fits the camera) and the settings panel (reads both). Lives with the GOES modules; MRMS has none.
  */
 class GoesSectorStore {
-    private state: GoesSectorState = { footprint: null, view: null, status: {} };
+    private state: GoesSectorState = { footprint: null, view: null, status: { east: {}, west: {} } };
     private listeners = new Set<Listener>();
     private fitter: ((bounds: LonLatBounds) => void) | null = null;
 
@@ -43,7 +54,7 @@ class GoesSectorStore {
 
     setFootprint(footprint: GoesSectorState['footprint']): void {
         const prev = this.state.footprint;
-        if (prev === footprint || (prev && footprint && prev.sector === footprint.sector && sameRing(prev.ring, footprint.ring))) return;
+        if (prev === footprint || (prev && footprint && prev.satellite === footprint.satellite && prev.sector === footprint.sector && sameRing(prev.ring, footprint.ring))) return;
         this.set({ footprint });
     }
 
@@ -51,10 +62,10 @@ class GoesSectorStore {
         this.set({ view });
     }
 
-    setStatus(sector: GoesSectorId, status: GoesSectorStatus): void {
-        const prev = this.state.status[sector];
+    setStatus(satellite: GoesSatellite, sector: GoesSectorId, status: GoesSectorStatus): void {
+        const prev = this.state.status[satellite][sector];
         if (prev && prev.newest === status.newest && prev.paused === status.paused && prev.region === status.region) return;
-        this.set({ status: { ...this.state.status, [sector]: status } });
+        this.set({ status: { ...this.state.status, [satellite]: { ...this.state.status[satellite], [sector]: status } } });
     }
 
     /** The map hook registers how to move the camera; the panel's "Show on map" calls `fitTo`. */
@@ -68,7 +79,7 @@ class GoesSectorStore {
 
     /** For tests. */
     reset(): void {
-        this.state = { footprint: null, view: null, status: {} };
+        this.state = { footprint: null, view: null, status: { east: {}, west: {} } };
         this.fitter = null;
     }
 }

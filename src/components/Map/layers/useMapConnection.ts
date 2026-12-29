@@ -14,7 +14,9 @@ import { UseMapConnectionReturn } from '@/types';
 import { debugLog } from '@/utils/helpers/debug';
 import { fetchMrmsTimelineNear, isMrmsProduct, MRMS_UNAVAILABLE_REASON, MRMS_UNSUPPORTED_REASON } from './mrms/mrmsSource';
 import { isMrmsPipelineSupported } from './mrms/mrmsPipelineSingleton';
-import { GOES_PRODUCTS, GOES_RGB_PRODUCTS, DEFAULT_GOES_SECTOR, goesFrameKey } from '@edgewarn/web-utils/goes';
+import { GOES_PRODUCTS, GOES_RGB_PRODUCTS, DEFAULT_GOES_SECTOR } from '@edgewarn/web-utils/goes';
+import { DEFAULT_GOES_SATELLITE } from '@/config/goes';
+import { goesViewKey } from './goes/goesView';
 import { fetchGoesBandTimelineNear, GOES_UNAVAILABLE_REASON, isGoesS3Product } from './goes/goesSource';
 import { MRMS_PRODUCTS } from '@edgewarn/web-utils/mrms';
 import { parseTimestampUTC } from '@edgewarn/web-utils/time';
@@ -332,8 +334,8 @@ export function useMapConnection(): UseMapConnectionReturn {
                                 const cursor = ts.at(-1) ? parseTimestampUTC(ts.at(-1)!) : null;
                                 const productTs = !cursor ? [] : isMrmsProduct(p)
                                     ? await fetchMrmsTimelineNear(p, cursor)
-                                    : isGoesS3Product(p) ? await fetchGoesBandTimelineNear(p, DEFAULT_GOES_SECTOR, cursor) : [];
-                                return { p: isGoesS3Product(p) ? goesFrameKey(p, DEFAULT_GOES_SECTOR) : p, ts: productTs };
+                                    : isGoesS3Product(p) ? await fetchGoesBandTimelineNear(p, DEFAULT_GOES_SATELLITE, DEFAULT_GOES_SECTOR, cursor) : [];
+                                return { p: isGoesS3Product(p) ? goesViewKey(p, DEFAULT_GOES_SATELLITE, DEFAULT_GOES_SECTOR) : p, ts: productTs };
                             } catch (e) {
                                 console.warn(`Failed to update timestamps for ${p}`, e);
                                 return null;
