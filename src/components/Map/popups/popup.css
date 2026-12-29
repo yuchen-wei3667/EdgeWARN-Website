@@ -100,6 +100,10 @@
     --pp-skel-value: 1.25rem;
     --pp-skel-fill: linear-gradient(90deg, var(--pp-surface-2), var(--pp-surface-3), var(--pp-surface-2));
     --pp-plot-h: 3.75rem;
+    --pp-plot-tall: 8rem;
+    --pp-band-tint: 16%;
+    /* SVG user units along the stroke, which does not scale */
+    --pp-dash: 5 4;
     --pp-plot-stroke: 1.5px;
     --pp-plot-fill: color-mix(in srgb, var(--pp-accent) 14%, transparent);
     --pp-plot-mark: 0.5rem;
@@ -653,6 +657,55 @@
     color: var(--pp-faint);
     font-size: var(--pp-type-xs);
 }
+
+/* river chart (popupHydrograph.ts): taller, with the flood categories behind the line */
+.ew-pop__plot[data-tall] { height: var(--pp-plot-tall); overflow: hidden; border-radius: var(--pp-radius-s); }
+.ew-pop__skel[data-w='plot-tall'] { height: var(--pp-plot-tall); }
+.ew-pop__plot[data-tall] svg { position: relative; }
+
+.ew-pop__band {
+    position: absolute;
+    top: var(--pp-top);
+    right: 0;
+    bottom: var(--pp-bottom);
+    left: 0;
+    border-bottom: var(--pp-hair) solid var(--pp-c);
+    background: color-mix(in srgb, var(--pp-c) var(--pp-band-tint), transparent);
+    font-style: normal;
+}
+
+/* over the next band up, which a thin band's label reaches into */
+.ew-pop__band span {
+    z-index: 1;
+    position: absolute;
+    bottom: 0;
+    left: var(--pp-space-1);
+    color: var(--pp-body);
+    font-size: var(--pp-type-xs);
+    line-height: var(--pp-lead);
+    white-space: nowrap;
+}
+
+.ew-pop__line[data-forecast] { stroke: var(--pp-text); stroke-dasharray: var(--pp-dash); }
+
+.ew-pop__now,
+.ew-pop__maptime {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    pointer-events: none;
+}
+
+.ew-pop__now { left: var(--pp-now); border-left: var(--pp-hair) dashed var(--pp-muted); }
+.ew-pop__maptime { left: min(var(--pp-maptime), calc(100% - var(--pp-edge-width))); border-left: var(--pp-edge-width) solid var(--pp-accent); opacity: 0; }
+.ew-pop__plot[data-maptime] .ew-pop__maptime { opacity: 1; }
+
+.ew-pop__axis[data-now] { position: relative; }
+.ew-pop__axis[data-now] > span:nth-child(2) { position: absolute; left: var(--pp-now); color: var(--pp-body); transform: translateX(-50%); }
+.ew-pop__axis[data-now] > span:first-child:empty ~ span:nth-child(2) { transform: none; }
+.ew-pop__axis[data-now] > span:last-child:empty { display: none; }
+.ew-pop__axis[data-now]:has(> span:last-child:empty) > span:nth-child(2) { right: 0; left: auto; transform: none; }
 
 @keyframes ew-pop-plot-in {
     from { opacity: 0; }

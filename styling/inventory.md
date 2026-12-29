@@ -13,6 +13,7 @@ Every stylesheet in `src/`, with its token prefix, family, the test that guards 
 | Stylesheet | Prefix | Test | Status | Notes |
 |---|---|---|---|---|
 | `Map/ui/floating/FloatingWindow.module.css` | `--ew-float-` | `floating-panels.test.mjs`, `radar-volume-tokens.test.mjs` | Standard | **Source of the Instrument scales.** Also defines `--temperature-*` and `--slider-*`, which should move under the prefix |
+| `UI/Panels/layerPicker/riverStageKey.module.css` | `--rk-` | none | Standard | The river gauges' key under their layer row; aliases `--ew-float-*` with fallbacks |
 | `UI/Panels/layerPicker/layerPicker.module.css` | uses `--ew-float-` | `floating-panels.test.mjs` | Standard | No block of its own; reads the floating layer's tokens |
 | `Map/ui/sidebar/SidebarShell.module.css` | `--sb-` | `map-sidebar-tokens.test.mjs` | Standard | Desktop rail; it never resizes the map |
 | `UI/Panels/settings/settings.module.css` | `--st-` | `settings-panel.test.mjs` | Standard | The Settings window: modal over the map on desktop, sheet on phones; phone density on `[data-phone]`; `[data-dock]` fills the /models sidebar |

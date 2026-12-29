@@ -12,6 +12,10 @@ export const hourLabel = (time: TimeInput, zone: string): string =>
 export const clockTime = (time: TimeInput, zone: string): string =>
   clean(new Date(time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone }));
 
+/** "Sun 1 AM" in `zone`: forecast times, which are not good to the minute. */
+export const dayHour = (time: TimeInput, zone: string): string =>
+  clean(new Date(time).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', timeZone: zone }).replace(',', ''));
+
 /** "Sun 1:00 AM" in `zone`: alert start and end times. */
 export const dayClock = (time: TimeInput, zone: string | undefined): string =>
   clean(new Date(time).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', ...(zone ? { timeZone: zone } : {}) }).replace(',', ''));
