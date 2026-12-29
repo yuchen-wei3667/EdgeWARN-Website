@@ -1,7 +1,10 @@
 import type { StormMotion } from '@/utils/nexrad/velocity';
 
-/** The radar's moments, plus what the browser computes from velocity: storm-relative velocity and azimuthal shear. */
-export type NexradProduct = 'DBZH' | 'VRADH' | 'SRV' | 'AZSHR' | 'WRADH' | 'PHIDP' | 'RHOHV' | 'ZDR';
+/**
+ * The radar's moments, plus what the browser computes from velocity: storm-relative velocity and azimuthal shear. `DBZHL`
+ * is the long-range reflectivity of a TDWR, a sweep of its own beside the detailed one.
+ */
+export type NexradProduct = 'DBZH' | 'DBZHL' | 'VRADH' | 'SRV' | 'AZSHR' | 'WRADH' | 'PHIDP' | 'RHOHV' | 'ZDR';
 
 export interface NexradSite {
     id: string;
@@ -82,9 +85,10 @@ export interface NexradCardState {
     /** Unified elevation scans of the volume on screen; empty until its VCP has been read. */
     elevationOptions: NexradElevationOption[];
     /**
-     * Acquisition time of the displayed scan, `HH:MM:SSZ`, whether its Doppler cut is still to come, which SAILS scan of
-     * the volume it is (`2/3`, null when the tilt is scanned once), and whether it is still being received. `folds` says
-     * how velocity is shown with dealiasing off: as measured, or already dealiased by the NWS when no raw file exists.
+     * Acquisition time of the displayed scan, `HH:MM:SSZ`, whether its Doppler cut is still to come, which scan of the
+     * tilt in the volume it is (`SAILS 2/3`, `Sweep 2/5` at a TDWR, null when the tilt is scanned once), and whether it is
+     * still being received. `folds` says how velocity is shown with dealiasing off: as measured, or already dealiased by
+     * the NWS when no raw file exists.
      */
     acquisition: { time: string; provisional: boolean; repeat: string | null; arriving: boolean; folds: 'raw' | 'nws' | null } | null;
     onProductChange: (product: NexradProduct) => void;

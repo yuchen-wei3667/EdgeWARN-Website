@@ -33,6 +33,7 @@ import { stormCellWindow, type CellWindowInput } from './ui/cell';
 import { FloatingWindowLayer, type FloatingWindowDefinition, type FloatingWindowId, type FloatingWindowsApi } from './ui/floating';
 import { useShortcuts } from './keyboard/useShortcuts';
 import { receivingAnnouncement } from '@/utils/nexrad/receiving';
+import { isTdwrSite } from '@/utils/nexrad/tdwr';
 import LayerPicker, { isGoesLayerId } from '../UI/Panels/layerPicker/LayerPicker';
 import { countActiveLayers } from '../UI/Panels/layerPicker/layerBindings';
 import { useFamilyMemory } from '../UI/Panels/layerPicker/useFamilyMemory';
@@ -352,9 +353,11 @@ export function MapLayout({
 
     // In a forecast hour, say which run is shown and that observation layers hold their last frame.
     const lastObserved = timelineForecast ? timestamps[timelineForecast.observedCount - 1] : undefined;
+    // The volume tools need every elevation, which a TDWR does not publish: beside one they read the MRMS mosaic.
+    const volumeStation = nexradStation && !isTdwrSite(nexradStation.siteId) ? nexradStation : null;
     const volume = useRadarVolume({
         windows,
-        station: nexradStation,
+        station: volumeStation,
         frameTimestamp: timestamps[currentIndex] ?? null,
         latestObserved: lastObserved ?? null,
         inForecast,
@@ -425,7 +428,7 @@ export function MapLayout({
             <StormPathTool map={mapInstance} />
             <DistanceTool map={mapInstance} />
             <CircleTool map={mapInstance} />
-            {!isPhone && <RadarVolumeTools map={mapInstance} volume={volume} stationVolumes={nexradStation ? nexradStation.volumes.length : null} />}
+            {!isPhone && <RadarVolumeTools map={mapInstance} volume={volume} stationVolumes={volumeStation ? volumeStation.volumes.length : null} />}
         </>
     );
 
@@ -703,7 +706,7 @@ export function MapLayout({
                                 connected: isConnected,
                                 playing: isPlaying,
                                 buffering: isBuffering,
-                                stationVolumes: nexradStation ? nexradStation.volumes.length : null,
+                                stationVolumes: volumeStation ? volumeStation.volumes.length : null,
                             }))}
                             phone={isPhone}
                         />

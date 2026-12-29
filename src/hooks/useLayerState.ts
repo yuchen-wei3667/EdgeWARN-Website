@@ -5,6 +5,7 @@ import { trackEvent } from '@/utils/analytics';
 import { useObsLayerState } from './useObsLayerState';
 import { deriveRadarSource } from '@/types/layers';
 import type { NexradProduct } from '@/types/nexrad';
+import { isTdwrSite } from '@/utils/nexrad/tdwr';
 import type { StormMotion } from '@/utils/nexrad/velocity';
 import { resolveSpcConfig } from '@/utils/spcConfig';
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
@@ -95,20 +96,27 @@ export function useLayerState(): LayerStateManager {
     const [nexradAngle, setNexradAngleRaw] = useState(0.5);
     const [nexradDealias, setNexradDealiasRaw] = useState(true);
     const [nexradStormMotion, setNexradStormMotionRaw] = useState<StormMotion | null>(null);
-    const toggleNexradRadar = useCallback(() => {
-        // Switching the layer off closes the station, which ends radar mode.
-        if (showNexradRadar) setNexradSiteIdRaw(null);
-        setShowNexradRadarRaw(prev => {
-            // Side-effect inside updater: re-invoked in dev StrictMode only; harmless (no-op without website ID).
-            trackEvent('map_layer_toggle', { layer: 'nexrad_radar', visible: !prev });
-            return !prev;
-        });
-    }, [showNexradRadar]);
+    const [showTdwrRadar, setShowTdwrRadarRaw] = useState(false);
+    const [tdwrOpacity, setTdwrOpacityRaw] = useState(0.75);
+    // Switching a layer off closes its station, which ends radar mode; a station of the other network stays open.
     const setShowNexradRadar = useCallback((show: boolean) => {
-        if (!show) setNexradSiteIdRaw(null);
+        if (!show) setNexradSiteIdRaw((open) => (isTdwrSite(open) ? open : null));
         setShowNexradRadarRaw(show);
     }, []);
+    const setShowTdwrRadar = useCallback((show: boolean) => {
+        if (!show) setNexradSiteIdRaw((open) => (isTdwrSite(open) ? null : open));
+        setShowTdwrRadarRaw(show);
+    }, []);
+    const toggleNexradRadar = useCallback(() => {
+        trackEvent('map_layer_toggle', { layer: 'nexrad_radar', visible: !showNexradRadar });
+        setShowNexradRadar(!showNexradRadar);
+    }, [setShowNexradRadar, showNexradRadar]);
+    const toggleTdwrRadar = useCallback(() => {
+        trackEvent('map_layer_toggle', { layer: 'tdwr_radar', visible: !showTdwrRadar });
+        setShowTdwrRadar(!showTdwrRadar);
+    }, [setShowTdwrRadar, showTdwrRadar]);
     const setNexradOpacity = useCallback((opacity: number) => setNexradOpacityRaw(opacity), []);
+    const setTdwrOpacity = useCallback((opacity: number) => setTdwrOpacityRaw(opacity), []);
     /** Picking a station starts radar mode with that station's lowest elevation of reflectivity; null closes it. */
     const setNexradSiteId = useCallback((siteId: string | null) => {
         setNexradSiteIdRaw(siteId);
@@ -123,7 +131,7 @@ export function useLayerState(): LayerStateManager {
     const setNexradStormMotion = useCallback((motion: StormMotion | null) => setNexradStormMotionRaw(motion), []);
     const setNexradProduct = useCallback((product: NexradProduct) => setNexradProductRaw(product), []);
     const setNexradAngle = useCallback((angle: number) => setNexradAngleRaw(angle), []);
-    const radarSource = deriveRadarSource(showNexradRadar, nexradSiteId);
+    const radarSource = deriveRadarSource(isTdwrSite(nexradSiteId) ? showTdwrRadar : showNexradRadar, nexradSiteId);
 
     // ── EdgeWARN ─────────────────────────────────────────
     const [showStormCells, setShowStormCells] = useState(true);
@@ -396,6 +404,7 @@ export function useLayerState(): LayerStateManager {
     // ── clearAll ─────────────────────────────────────────
     const clearAll = useCallback(() => {
         setShowNexradRadarRaw(false);
+        setShowTdwrRadarRaw(false);
         setNexradSiteIdRaw(null);
         setShowStormCells(false);
         setShowStormProb(false);
@@ -439,6 +448,7 @@ export function useLayerState(): LayerStateManager {
         setModelId: changeModel, setActiveModelField, setModelOpacity, setModelRun, setModelProduct, toggleModelBarbs, toggleModelIsobars,
         // NEXRAD
         showNexradRadar, nexradOpacity, toggleNexradRadar, setShowNexradRadar, setNexradOpacity,
+        showTdwrRadar, tdwrOpacity, toggleTdwrRadar, setShowTdwrRadar, setTdwrOpacity,
         nexradSiteId, nexradProduct, nexradAngle, radarSource, setNexradSiteId, setNexradProduct, setNexradAngle,
         nexradDealias, setNexradDealias, nexradStormMotion, setNexradStormMotion,
         // EdgeWARN

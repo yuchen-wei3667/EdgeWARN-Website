@@ -5,7 +5,14 @@ import {
 
 const DAY_MS = 86_400_000;
 /** Volumes this long before the window are kept, so its first frames have a volume to show. */
-const LEAD_MS = 15 * 60_000;
+export const ARCHIVE_LEAD_MS = 15 * 60_000;
+
+/** The UTC days a past window covers, its lead included. */
+export function windowDays(fromMs: number, toMs: number): Date[] {
+    const days: Date[] = [];
+    for (let day = Math.floor((fromMs - ARCHIVE_LEAD_MS) / DAY_MS) * DAY_MS; day <= toMs; day += DAY_MS) days.push(new Date(day));
+    return days;
+}
 
 /**
  * A station's volumes in a past window (archive mode): Level III where it has the volume, else the Level II
@@ -13,8 +20,7 @@ const LEAD_MS = 15 * 60_000;
  * chunk ring, which a past window has no use for; this lists only the UTC days the window covers.
  */
 export async function listNexradWindow(site: string, fromMs: number, toMs: number, opts: NexradListingOptions = {}): Promise<NexradVolume[]> {
-    const days: Date[] = [];
-    for (let day = Math.floor((fromMs - LEAD_MS) / DAY_MS) * DAY_MS; day <= toMs; day += DAY_MS) days.push(new Date(day));
+    const days = windowDays(fromMs, toMs);
     const lowTiltProduct = opts.limits?.level3LowTiltProduct ?? NEXRAD_LIMITS.level3LowTiltProduct;
     const [archiveResult, level3Result, lowTiltResult] = await Promise.allSettled([
         Promise.all(days.map((day) => listArchiveDay(site, day, opts))),
@@ -26,7 +32,7 @@ export async function listNexradWindow(site: string, fromMs: number, toMs: numbe
     const archive = archiveResult.status === 'fulfilled' ? archiveResult.value : [];
     const level3 = level3Result.status === 'fulfilled' ? level3Result.value : [];
     const lowTilt = lowTiltResult.status === 'fulfilled' ? lowTiltResult.value : [];
-    const first = msToTimestamp(fromMs - LEAD_MS);
+    const first = msToTimestamp(fromMs - ARCHIVE_LEAD_MS);
     const last = msToTimestamp(toMs);
     const inWindow = (volume: NexradVolume) => volume.id >= first && volume.id <= last;
     const merged = mergeVolumes(archive.flat().map(volumeFromArchive).filter(inWindow), [], level3.flat().map(volumeFromLevel3).filter(inWindow));

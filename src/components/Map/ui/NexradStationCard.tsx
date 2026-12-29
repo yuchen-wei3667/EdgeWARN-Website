@@ -25,13 +25,13 @@ function Received({ value }: { value: number | null }) {
     return text ? <span className={styles.received} data-state={loading ? 'loading' : text === 'Loaded' ? 'loaded' : 'waiting'}>{text}</span> : null;
 }
 
-/** The scan on screen in a line: its time, which SAILS scan it is, and what is still to come. */
+/** The scan on screen in a line: its time, which scan of the tilt it is, and what is still to come. */
 function scanText(acquisition: NexradCardState['acquisition']): string {
     if (!acquisition) return 'Loading scan';
     const { time, repeat, arriving, provisional, folds } = acquisition;
     return [
         `Scan ${time}`,
-        repeat && `SAILS ${repeat}`,
+        repeat,
         // Raw velocity needs no words: the Dealias switch below already says it is off.
         folds === 'nws' && 'Dealiased by NWS',
         arriving && 'Arriving',

@@ -79,7 +79,8 @@ export function FamilyExtras({ source, activeId, layerState }: { source: string;
 
 /** Extra controls for a single row while it is on. */
 export function ToggleExtras({ id, layerState }: { id: string; layerState: LayerStateManager }) {
-    if (id === 'nexrad_station_radar') {
+    if (id === 'nexrad_station_radar' || id === 'tdwr_station_radar') {
+        // Both networks draw a product with one colour table.
         const product = nexradColorProduct(layerState.nexradProduct);
         return <ColorTableControl source="nexrad" product={product} label={getNexradProductLabel(product)} withRange />;
     }
@@ -88,4 +89,4 @@ export function ToggleExtras({ id, layerState }: { id: string; layerState: Layer
 }
 
 /** Single layers that show extra controls while on. */
-export const TOGGLE_EXTRAS: ReadonlySet<string> = new Set(['nexrad_station_radar', 'river_stages']);
+export const TOGGLE_EXTRAS: ReadonlySet<string> = new Set(['nexrad_station_radar', 'tdwr_station_radar', 'river_stages']);

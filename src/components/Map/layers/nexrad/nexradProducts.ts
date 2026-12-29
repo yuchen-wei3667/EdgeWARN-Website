@@ -1,11 +1,14 @@
 import type { Colormap, NexradProduct } from '@/types';
 import { colorTableType } from '@/utils/colormaps/colorTables';
+import { isTdwrSite, TDWR_LONG_RANGE_MOMENT } from '@/utils/nexrad/tdwr';
 import type { VelocityDerivation } from '@/utils/nexrad/velocity';
 import { findColormapByKey } from '@edgewarn/web-utils/colormap';
 import { NEXRAD_FOLD_COLOR, NEXRAD_MOMENT_OF } from '@edgewarn/web-utils/nexrad';
 
-/** The products the station's picker lists, one per moment. */
+/** The products a NEXRAD station's picker lists, one per moment. */
 export const NEXRAD_PRODUCTS: NexradProduct[] = ['DBZH', 'VRADH', 'WRADH', 'PHIDP', 'RHOHV', 'ZDR'];
+/** A TDWR carries no other moment, but sweeps reflectivity twice: in detail, and coarser out to long range. */
+const TDWR_PRODUCTS: NexradProduct[] = ['DBZH', 'DBZHL', 'VRADH'];
 /** The products that come from the velocity moment, in the order the velocity switch shows them. */
 export const NEXRAD_VELOCITY_PRODUCTS = ['VRADH', 'SRV', 'AZSHR'] as const satisfies readonly NexradProduct[];
 export type NexradVelocityProduct = (typeof NEXRAD_VELOCITY_PRODUCTS)[number];
@@ -16,8 +19,16 @@ const isVelocityProduct = (product: NexradProduct): product is NexradVelocityPro
 /** The picker entry a product belongs to. */
 export const nexradProductGroup = (product: NexradProduct): NexradProduct => (isVelocityProduct(product) ? 'VRADH' : product);
 
+/** The products a station's picker lists. */
+export const stationProducts = (siteId: string): readonly NexradProduct[] => (isTdwrSite(siteId) ? TDWR_PRODUCTS : NEXRAD_PRODUCTS);
+
+/** Whether a station has the product `product` names (a link may name anything). Both networks have what is computed from velocity. */
+export const isStationProduct = (siteId: string, product: string): product is NexradProduct =>
+    stationProducts(siteId).includes(nexradProductGroup(product as NexradProduct));
+
 /** The moment a product is read from. */
-export const nexradMomentOf = (product: NexradProduct): string => NEXRAD_MOMENT_OF[isVelocityProduct(product) ? 'VRADH' : product];
+export const nexradMomentOf = (product: NexradProduct): string =>
+    (product === 'DBZHL' ? TDWR_LONG_RANGE_MOMENT : NEXRAD_MOMENT_OF[isVelocityProduct(product) ? 'VRADH' : product]);
 
 /**
  * What the worker makes of the product's cut. Storm-relative velocity is the dealiased cut with the storm motion taken
@@ -35,11 +46,13 @@ export const isSignedNexradProduct = isVelocityProduct;
 export const nexradFoldColor = (product: NexradProduct): readonly [number, number, number] | null =>
     (product === 'VRADH' || product === 'SRV' ? NEXRAD_FOLD_COLOR.VRADH ?? null : null);
 
-/** The product whose colour table draws this one: storm-relative velocity uses velocity's. */
-export const nexradColorProduct = (product: NexradProduct): NexradProduct => (product === 'SRV' ? 'VRADH' : product);
+/** The product whose colour table draws this one: storm-relative velocity uses velocity's, long-range reflectivity uses reflectivity's. */
+export const nexradColorProduct = (product: NexradProduct): Exclude<NexradProduct, 'SRV' | 'DBZHL'> =>
+    (product === 'SRV' ? 'VRADH' : product === 'DBZHL' ? 'DBZH' : product);
 
 const NEXRAD_PRODUCT_LABELS: Record<NexradProduct, string> = {
     DBZH: 'Reflectivity',
+    DBZHL: 'Long-Range Reflectivity',
     VRADH: 'Radial Velocity',
     SRV: 'Storm-Relative Velocity',
     AZSHR: 'Azimuthal Shear',
@@ -51,6 +64,7 @@ const NEXRAD_PRODUCT_LABELS: Record<NexradProduct, string> = {
 
 export const NEXRAD_PRODUCT_UNITS: Record<NexradProduct, string> = {
     DBZH: 'dBZ',
+    DBZHL: 'dBZ',
     VRADH: 'm/s',
     SRV: 'm/s',
     AZSHR: '0.001/s',
@@ -93,7 +107,7 @@ const stationShearColormap = (colormap: Colormap): Colormap => ({
 });
 
 export function createFallbackNexradColormap(product: NexradProduct): Colormap {
-    if (product === 'DBZH') {
+    if (nexradColorProduct(product) === 'DBZH') {
         return {
             name: 'NEXRAD Reflectivity',
             description: 'Fallback NEXRAD reflectivity colormap',
