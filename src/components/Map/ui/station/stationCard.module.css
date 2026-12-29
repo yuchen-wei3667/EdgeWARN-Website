@@ -1,0 +1,825 @@
+/* The open radar station: its card on desktop, and the velocity controls the phone's station sheet shares.
+   Instrument family. Every value comes from the token block, which the card and the controls both carry. */
+.card,
+.velocity {
+  /* placement: past the colour scale card, above the strip when there is no timeline bar */
+  --nx-left: var(--ew-map-legend-clearance, 21.5rem);
+  --nx-right: var(--ew-map-tools-clearance, 5rem);
+  --nx-bottom: 0.5rem; /* the colour scale card's own gap (--tl-float-offset), so the two stand on one line */
+  --nx-bottom-strip: var(--ew-map-strip-clearance, 2.5rem);
+  --nx-z: 540;
+  --nx-z-popover: 1;
+
+  /* layout */
+  /* one width for every product, so a switch never moves the controls under the pointer; it ends short of the map tools */
+  --nx-width: clamp(21rem, calc(100% - var(--nx-left) - var(--nx-right)), 40rem);
+  /* station, product, tilt, buttons: the velocity row stands on the same columns. The menus hold their longest text. */
+  --nx-columns: minmax(0, 1fr) 11.5rem 9.25rem var(--nx-actions-width);
+  --nx-columns-narrow: repeat(2, minmax(0, 1fr));
+  --nx-actions-width: calc(2 * var(--nx-control) + var(--nx-gap));
+  --nx-list-height: min(20rem, 50vh);
+  --nx-motion-width: min(21rem, 100%);
+  --nx-readings: 1fr 1fr;
+  --nx-modes: repeat(3, 1fr);
+  --nx-mode-share: calc((100% - 2 * var(--nx-space-1) - 2 * var(--nx-gap)) / 3);
+
+  /* space and shape: a corner inside another is smaller by the padding between them */
+  --nx-gap: 0.125rem;
+  --nx-space-1: 0.125rem;
+  --nx-space-2: 0.375rem;
+  --nx-space-3: 0.5rem;
+  --nx-space-4: 0.75rem;
+  --nx-pad: 0.625rem;
+  --nx-radius-card: 1rem;
+  --nx-radius-control: 0.375rem;
+  --nx-radius-inner: 0.25rem;
+  --nx-radius-round: 624rem;
+  --nx-control: 2rem;
+  --nx-hairline: 1px;
+  --nx-focus: 2px;
+  --nx-icon: 0.875rem;
+  --nx-icon-action: 1rem;
+  --nx-toggle-width: 2.125rem;
+  --nx-toggle-height: 1.25rem;
+  --nx-knob: 1rem;
+  --nx-knob-travel: 0.875rem;
+  --nx-dial: 7.5rem;
+  --nx-slider-hit: 1.5rem;
+  --nx-slider-track: 0.25rem;
+  --nx-slider-thumb: 1.125rem;
+  --nx-slider-lift: calc((var(--nx-slider-track) - var(--nx-slider-thumb)) / 2);
+  --nx-stroke: 1;
+  --nx-stroke-arrow: 3;
+
+  /* type */
+  --nx-font: var(--font-sora), system-ui, sans-serif;
+  --nx-text-xs: 0.6875rem;
+  --nx-text-sm: 0.8125rem;
+  --nx-text-md: 0.875rem;
+  --nx-text-lg: 1.125rem;
+  --nx-text-dial: 0.625rem;
+  --nx-weight: 500;
+  --nx-weight-strong: 600;
+  --nx-track-tight: -0.01em;
+  --nx-track-wide: 0.01em;
+  --nx-leading: 1.35;
+  --nx-leading-tight: 1.2;
+
+  /* colour */
+  --nx-glass: rgba(10, 18, 36, 0.86);
+  --nx-solid: var(--ew-float-surface, #0a1224);
+  --nx-raised: rgba(17, 28, 52, 0.97);
+  --nx-raised-solid: var(--ew-float-surface-2, #111c34);
+  --nx-well: rgba(148, 163, 184, 0.14);
+  --nx-well-hover: rgba(148, 163, 184, 0.22);
+  --nx-thumb: rgba(203, 213, 225, 0.24);
+  --nx-track-off: rgba(203, 213, 225, 0.34);
+  --nx-line: var(--ew-float-line, rgba(148, 163, 184, 0.22));
+  --nx-line-strong: #94a3b8;
+  --nx-shine: rgba(255, 255, 255, 0.1);
+  --nx-text: var(--ew-float-text, #e2e8f0);
+  --nx-muted: #a8b5c7;
+  --nx-faint: var(--ew-float-faint, #8a9bb0);
+  --nx-accent: var(--ew-float-accent, #22d3ee);
+  --nx-accent-ink: var(--ew-float-accent-ink, #04101c);
+  --nx-knob-ink: #f8fafc;
+  --nx-receiving: #fbbf24;
+  --nx-disabled: 0.45;
+  --nx-blur: blur(20px) saturate(170%);
+  --nx-shadow: 0 1rem 2.5rem rgba(2, 6, 23, 0.5);
+  --nx-shadow-popover: 0 1.25rem 3rem rgba(2, 6, 23, 0.62);
+  --nx-shadow-knob: 0 0.0625rem 0.1875rem rgba(2, 6, 23, 0.4);
+
+  /* motion: a critically damped spring's curve for what slides; press answers first, leaving is faster than arriving */
+  --nx-spring: linear(0, 0.049, 0.163, 0.301, 0.438, 0.561, 0.665, 0.749, 0.815, 0.866, 0.904, 0.932, 0.952, 0.977, 0.989, 1);
+  --nx-slide: 0.34s;
+  --nx-arrive: 0.2s;
+  --nx-leave: 0.13s;
+  --nx-press: 0.1s;
+  --nx-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --nx-press-scale: 0.97;
+  --nx-pop-scale: 0.94;
+  --nx-rise: 0.375rem;
+  --nx-degree: 1deg;
+
+  font-family: var(--nx-font);
+  font-size: var(--nx-text-sm);
+  line-height: var(--nx-leading);
+  color: var(--nx-text);
+}
+
+.card {
+  position: absolute;
+  left: var(--nx-left);
+  bottom: var(--nx-bottom);
+  z-index: var(--nx-z);
+  container: station-card / inline-size;
+  box-sizing: border-box;
+  width: var(--nx-width);
+  padding: var(--nx-pad);
+  border: var(--nx-hairline) solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-glass);
+  box-shadow: inset 0 var(--nx-hairline) 0 var(--nx-shine), var(--nx-shadow);
+  backdrop-filter: var(--nx-blur);
+  pointer-events: auto;
+}
+
+.card[data-above-strip='true'] {
+  bottom: var(--nx-bottom-strip);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: var(--nx-columns);
+  align-items: center;
+  gap: var(--nx-space-3);
+}
+
+/* --- which station, which scan ------------------------------------------------------------------ */
+
+.identity {
+  min-width: 0;
+}
+
+.title,
+.scan,
+.warning {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  color: var(--nx-muted);
+  line-height: var(--nx-leading-tight);
+}
+
+.title strong {
+  color: var(--nx-text);
+  font-size: var(--nx-text-md);
+  font-weight: var(--nx-weight-strong);
+}
+
+.scan {
+  color: var(--nx-muted);
+  font-size: var(--nx-text-xs);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--nx-track-wide);
+}
+
+.warning {
+  color: var(--nx-receiving);
+  font-size: var(--nx-text-xs);
+}
+
+/* --- buttons ------------------------------------------------------------------------------------- */
+
+.control,
+.action,
+.toggle,
+.textButton {
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.menu {
+  position: relative;
+  min-width: 0;
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: var(--nx-space-3);
+  width: 100%;
+  height: var(--nx-control);
+  padding: 0 var(--nx-space-3) 0 var(--nx-space-4);
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-well);
+  font-weight: var(--nx-weight);
+  white-space: nowrap;
+  transition: background-color var(--nx-press) ease-out, transform var(--nx-press) ease-out;
+}
+
+.control:active:not(:disabled) {
+  background: var(--nx-well-hover);
+  transform: scale(var(--nx-press-scale));
+}
+
+.control[aria-expanded='true'] {
+  background: var(--nx-well-hover);
+}
+
+.control:disabled {
+  color: var(--nx-faint);
+  cursor: default;
+}
+
+.controlText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron,
+.heading,
+.check {
+  flex: none;
+  width: var(--nx-icon);
+  height: var(--nx-icon);
+}
+
+.chevron {
+  color: var(--nx-faint);
+}
+
+.heading {
+  color: var(--nx-accent);
+  transform: rotate(calc(var(--nx-heading) * var(--nx-degree)));
+}
+
+.actions {
+  display: flex;
+  gap: var(--nx-gap);
+  width: var(--nx-actions-width);
+}
+
+.action {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--nx-control);
+  height: var(--nx-control);
+  padding: 0;
+  border-radius: var(--nx-radius-control);
+  background: transparent;
+  color: var(--nx-muted);
+  transition: background-color var(--nx-press) ease-out, transform var(--nx-press) ease-out;
+}
+
+.action[aria-pressed='true'] {
+  background: var(--nx-well-hover);
+  color: var(--nx-accent);
+}
+
+.action svg {
+  width: var(--nx-icon-action);
+  height: var(--nx-icon-action);
+}
+
+.action:active {
+  background: var(--nx-well-hover);
+  transform: scale(var(--nx-press-scale));
+}
+
+/* --- what opens above a button --------------------------------------------------------------------- */
+
+.popover {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + var(--nx-space-3));
+  z-index: var(--nx-z-popover);
+  border: var(--nx-hairline) solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-raised);
+  box-shadow: inset 0 var(--nx-hairline) 0 var(--nx-shine), var(--nx-shadow-popover);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(var(--nx-rise)) scale(var(--nx-pop-scale));
+  transform-origin: bottom left;
+  transition: opacity var(--nx-leave) ease-out, transform var(--nx-leave) ease-out, visibility 0s linear var(--nx-leave);
+}
+
+.popover[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity var(--nx-press) ease-out, transform var(--nx-arrive) var(--nx-ease), visibility 0s;
+}
+
+/* The menus sit in the card's first row, so their lists clear its padding too and open above its edge. */
+.list {
+  bottom: calc(100% + var(--nx-pad) + var(--nx-space-3));
+  min-width: 100%;
+  max-height: var(--nx-list-height);
+  padding: var(--nx-space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--nx-space-3);
+  min-height: var(--nx-control);
+  padding: 0 var(--nx-space-4) 0 var(--nx-space-3);
+  border-radius: var(--nx-radius-control);
+  outline: none;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+.option:focus {
+  background: var(--nx-accent);
+  color: var(--nx-accent-ink);
+}
+
+.option:focus .received {
+  color: inherit;
+}
+
+.option[aria-disabled='true'] {
+  opacity: var(--nx-disabled);
+}
+
+.optionText {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.check {
+  visibility: hidden;
+}
+
+.option[aria-selected='true'] .check {
+  visibility: inherit;
+}
+
+.received {
+  color: var(--nx-faint);
+  font-size: var(--nx-text-xs);
+  font-weight: var(--nx-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.received[data-state='loading'] {
+  color: var(--nx-receiving);
+}
+
+/* A loaded tilt is the normal case, so the button only speaks up while something is missing; the list says it for each. */
+.control .received[data-state='loaded'] {
+  display: none;
+}
+
+/* --- velocity: how it is shown, and the one option each way has -------------------------------------- */
+
+/* The modes stand under the station and the product, the option under the tilt and the buttons. */
+.velocity {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: var(--nx-space-3);
+  min-height: var(--nx-control);
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--nx-arrive) ease-out, transform var(--nx-arrive) var(--nx-ease);
+}
+
+@starting-style {
+  .velocity {
+    opacity: 0;
+    transform: translateY(var(--nx-rise));
+  }
+}
+
+.modes,
+.toggle,
+.motionMenu,
+.note {
+  grid-column: span 2;
+}
+
+.modes {
+  position: relative;
+  height: var(--nx-control);
+  box-sizing: border-box;
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-well);
+}
+
+.modeGroup {
+  position: absolute;
+  inset: var(--nx-space-1);
+  display: grid;
+  grid-template-columns: var(--nx-modes);
+  gap: var(--nx-gap);
+}
+
+.thumb {
+  position: absolute;
+  top: var(--nx-space-1);
+  bottom: var(--nx-space-1);
+  left: var(--nx-space-1);
+  width: var(--nx-mode-share);
+  border-radius: var(--nx-radius-inner);
+  background: var(--nx-thumb);
+  box-shadow: inset 0 var(--nx-hairline) 0 var(--nx-shine), var(--nx-shadow-knob);
+  transform: translateX(calc(var(--nx-index) * (100% + var(--nx-gap))));
+  transition: transform var(--nx-slide) var(--nx-spring);
+  will-change: transform;
+}
+
+.mode {
+  padding: 0;
+  border: 0;
+  border-radius: var(--nx-radius-inner);
+  background: transparent;
+  color: var(--nx-muted);
+  font: inherit;
+  font-weight: var(--nx-weight);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: color var(--nx-press) ease-out, transform var(--nx-press) ease-out;
+}
+
+.mode[aria-checked='true'] {
+  color: var(--nx-text);
+}
+
+.mode:active {
+  color: var(--nx-text);
+  transform: scale(var(--nx-press-scale));
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nx-space-3);
+  height: var(--nx-control);
+  padding: 0 var(--nx-space-2) 0 var(--nx-space-4);
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-well);
+  font-weight: var(--nx-weight);
+  transition: background-color var(--nx-press) ease-out;
+}
+
+.track {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--nx-toggle-width);
+  height: var(--nx-toggle-height);
+  padding: var(--nx-space-1);
+  border-radius: var(--nx-radius-round);
+  background: var(--nx-track-off);
+  transition: background-color var(--nx-arrive) ease-out;
+}
+
+.knob {
+  display: block;
+  width: var(--nx-knob);
+  height: var(--nx-knob);
+  border-radius: var(--nx-radius-round);
+  background: var(--nx-knob-ink);
+  box-shadow: var(--nx-shadow-knob);
+  transition: transform var(--nx-slide) var(--nx-spring);
+}
+
+.toggle[aria-checked='true'] .track {
+  background: var(--nx-accent);
+}
+
+.toggle[aria-checked='true'] .knob {
+  transform: translateX(var(--nx-knob-travel));
+}
+
+.note {
+  margin: 0;
+  padding-inline: var(--nx-space-2);
+  color: var(--nx-muted);
+  font-size: var(--nx-text-xs);
+  letter-spacing: var(--nx-track-wide);
+  text-wrap: balance;
+}
+
+/* A card with no room for the columns stacks: station and buttons, the two menus, the modes, the option. */
+@container station-card (max-width: 35rem) {
+  .grid {
+    grid-template-columns: var(--nx-columns-narrow);
+  }
+
+  .identity {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding-right: calc(var(--nx-actions-width) + var(--nx-space-3));
+  }
+
+  .actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
+/* --- storm motion ------------------------------------------------------------------------------------- */
+
+/* Placed by the card, not the button, so the dial opens above the whole card and covers none of its controls. */
+.motionPopover {
+  left: auto;
+  right: 0;
+  transform-origin: bottom center;
+  width: var(--nx-motion-width);
+  padding: var(--nx-space-4);
+  box-sizing: border-box;
+}
+
+.motion {
+  display: flex;
+  align-items: center;
+  gap: var(--nx-space-4);
+}
+
+.dial {
+  flex: none;
+  width: var(--nx-dial);
+  height: var(--nx-dial);
+  border-radius: var(--nx-radius-round);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dial:active {
+  cursor: grabbing;
+}
+
+.dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dialFace {
+  fill: var(--nx-well);
+}
+
+.dialTick {
+  stroke: var(--nx-faint);
+  stroke-width: var(--nx-stroke);
+}
+
+.dialName {
+  fill: var(--nx-muted);
+  font-size: var(--nx-text-dial);
+  font-weight: var(--nx-weight-strong);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.arrow {
+  transform: rotate(calc(var(--nx-heading) * var(--nx-degree)));
+}
+
+.arrowShaft {
+  stroke: var(--nx-accent);
+  stroke-width: var(--nx-stroke-arrow);
+  stroke-linecap: round;
+}
+
+.arrowHead {
+  fill: var(--nx-accent);
+  stroke: var(--nx-accent);
+  stroke-width: var(--nx-stroke-arrow);
+  stroke-linejoin: round;
+}
+
+.arrowHit {
+  fill: transparent;
+}
+
+.motionBody {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--nx-space-2);
+}
+
+.readings {
+  display: grid;
+  grid-template-columns: var(--nx-readings);
+  margin: 0;
+}
+
+.readings dt {
+  color: var(--nx-muted);
+  font-size: var(--nx-text-xs);
+}
+
+.readings dd {
+  margin: 0;
+  font-size: var(--nx-text-lg);
+  font-weight: var(--nx-weight-strong);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--nx-track-tight);
+}
+
+.readings small {
+  margin-left: var(--nx-space-2);
+  color: var(--nx-muted);
+  font-size: var(--nx-text-sm);
+  font-weight: var(--nx-weight);
+}
+
+.speed {
+  width: 100%;
+  height: var(--nx-slider-hit);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  touch-action: none;
+}
+
+.speed::-webkit-slider-runnable-track {
+  height: var(--nx-slider-track);
+  border-radius: var(--nx-radius-round);
+  background: linear-gradient(to right, var(--nx-accent) calc(var(--nx-fill) * 100%), var(--nx-thumb) calc(var(--nx-fill) * 100%));
+}
+
+.speed::-moz-range-track {
+  height: var(--nx-slider-track);
+  border-radius: var(--nx-radius-round);
+  background: linear-gradient(to right, var(--nx-accent) calc(var(--nx-fill) * 100%), var(--nx-thumb) calc(var(--nx-fill) * 100%));
+}
+
+.speed::-webkit-slider-thumb {
+  width: var(--nx-slider-thumb);
+  height: var(--nx-slider-thumb);
+  margin-top: var(--nx-slider-lift);
+  border: 0;
+  border-radius: var(--nx-radius-round);
+  background: var(--nx-knob-ink);
+  box-shadow: var(--nx-shadow-knob);
+  appearance: none;
+}
+
+.speed::-moz-range-thumb {
+  width: var(--nx-slider-thumb);
+  height: var(--nx-slider-thumb);
+  border: 0;
+  border-radius: var(--nx-radius-round);
+  background: var(--nx-knob-ink);
+  box-shadow: var(--nx-shadow-knob);
+}
+
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--nx-space-1) var(--nx-space-3);
+  color: var(--nx-muted);
+  font-size: var(--nx-text-xs);
+}
+
+.textButton {
+  padding: 0;
+  background: transparent;
+  color: var(--nx-accent);
+  font-weight: var(--nx-weight-strong);
+}
+
+.textButton:active {
+  opacity: var(--nx-disabled);
+}
+
+/* --- the phone's sheet: stacked, full width, with touch targets ------------------------------------------ */
+
+.velocity[data-layout='sheet'] {
+  --nx-control: 2.75rem;
+  --nx-text-xs: 0.75rem;
+  --nx-text-sm: 1rem;
+  --nx-text-lg: 1.375rem;
+  --nx-text-dial: 0.625rem;
+  --nx-dial: 8.5rem;
+  --nx-slider-hit: 2.75rem;
+  --nx-slider-thumb: 1.75rem;
+  --nx-toggle-width: 3.125rem;
+  --nx-toggle-height: 1.875rem;
+  --nx-knob: 1.625rem;
+  --nx-knob-travel: 1.25rem;
+  --nx-radius-control: 0.5rem;
+  --nx-radius-inner: 0.375rem;
+
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-block: var(--nx-space-3);
+}
+
+.velocity[data-layout='sheet'] .mode {
+  font-size: var(--nx-text-md);
+}
+
+.velocity[data-layout='sheet'] .toggle {
+  padding-inline: var(--nx-space-2);
+  background: transparent;
+}
+
+.velocity[data-layout='sheet'] .note {
+  font-size: var(--nx-text-xs);
+}
+
+.velocity[data-layout='sheet'] .textButton {
+  min-height: var(--nx-control);
+}
+
+/* --- states every control shares --------------------------------------------------------------------------- */
+
+.control:focus-visible,
+.action:focus-visible,
+.mode:focus-visible,
+.toggle:focus-visible,
+.dial:focus-visible,
+.speed:focus-visible,
+.textButton:focus-visible {
+  outline: var(--nx-focus) solid var(--nx-accent);
+  outline-offset: var(--nx-focus);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .control:hover:not(:disabled),
+  .toggle:hover,
+  .action:hover {
+    background: var(--nx-well-hover);
+  }
+
+  .mode:hover {
+    color: var(--nx-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb,
+  .knob,
+  .control,
+  .toggle,
+  .action,
+  .mode {
+    transition: none;
+  }
+
+  .control:active:not(:disabled),
+  .action:active,
+  .mode:active {
+    transform: none;
+  }
+
+  .popover,
+  .popover[data-open='true'] {
+    transform: none;
+    transition: opacity var(--nx-leave) ease-out, visibility 0s;
+  }
+
+  .velocity {
+    transition: opacity var(--nx-arrive) ease-out;
+  }
+
+  @starting-style {
+    .velocity {
+      transform: none;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card {
+    background: var(--nx-solid);
+    backdrop-filter: none;
+  }
+
+  .popover {
+    background: var(--nx-raised-solid);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .card,
+  .popover {
+    border-color: var(--nx-line-strong);
+    background: var(--nx-solid);
+  }
+}
+
+@media (forced-colors: active) {
+  .thumb {
+    display: none;
+  }
+
+  .mode[aria-checked='true'],
+  .option:focus {
+    outline: var(--nx-focus) solid currentColor;
+  }
+}

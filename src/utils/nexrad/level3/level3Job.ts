@@ -12,6 +12,7 @@ import { level3Key, level3ObjectUrl } from '@edgewarn/web-utils/nexrad/feed';
 import { timestampToMs } from '@edgewarn/web-utils/time';
 import { transferListOf } from '../protocol.ts';
 import type { ElevationSummary, NexradJob, NexradWorkerMessage } from '../protocol.ts';
+import { deriveVelocity } from '../velocityCuts.ts';
 import { decodeLevel3Radial, parseLevel3Header, LEVEL3_PRODUCT_LETTER } from '@edgewarn/web-utils/nexrad';
 import type { Level3Header } from '@edgewarn/web-utils/nexrad';
 
@@ -116,7 +117,7 @@ async function postProduct(
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     state.bytesRead += bytes.length;
-    const { field } = decodeLevel3Radial(bytes, moment);
+    const field = deriveVelocity(decodeLevel3Radial(bytes, moment).field, job.derive);
     field.scanTimeMs = startMs;
     const message: NexradWorkerMessage = {
         type: 'revision', jobId: job.jobId, volumeId: job.volumeId, elevationId, moment,

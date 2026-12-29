@@ -16,6 +16,8 @@ interface NexradStoredFrame<H> {
     elevationId: number;
     /** Geometry and scaling of the field the texture holds. */
     field: Omit<CutField, 'data' | 'azimuths' | 'azimuthLut'>;
+    /** The radials' azimuths and their lookup: small enough to keep for every frame, so a readout can find its gate. */
+    radials: Pick<CutField, 'azimuths' | 'azimuthLut'>;
     /** Raw codes and azimuths for readout. Held only for the shown frame. */
     cpu: Pick<CutField, 'data' | 'azimuths' | 'azimuthLut'> | null;
     bytes: number;
@@ -83,7 +85,7 @@ export class NexradGpuFrameStore<H> {
         const handle = this.uploader.upload(field);
         const keepCpu = key === this.shownKey || this.cpuKeys.has(key);
         const frame: NexradStoredFrame<H> = {
-            key, handle, revision, provisional, elevationId, field: meta,
+            key, handle, revision, provisional, elevationId, field: meta, radials: { azimuths, azimuthLut },
             cpu: keepCpu ? { data, azimuths, azimuthLut } : null,
             bytes: data.byteLength + azimuthLut.byteLength,
             lastUsed: this.now(),

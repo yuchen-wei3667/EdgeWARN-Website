@@ -14,12 +14,13 @@ The interactive map's state lives in its address, so a link opens the same view.
 | `mrms` | The visible MRMS product id, or `none` |
 | `goes`, `sector` | GOES product and sector (`sector` only when not CONUS) |
 | `model`, `field`, `run`, `product` | Model dataset, field, run pin (`YYYYMMDDHH`, UTC) and ensemble product. `modelDataset` is still read |
-| `radar`, `rp`, `ra` | NEXRAD or TDWR station, product and elevation angle. `rp` is also `DBZHL` (a TDWR's long-range reflectivity). A product the station does not have is ignored. The station's layer is turned on with it |
+| `radar`, `rp`, `ra` | NEXRAD or TDWR station, product and elevation angle. `rp` is also `SRV` (storm-relative velocity), `AZSHR` (azimuthal shear) or `DBZHL` (a TDWR's long-range reflectivity). A product the station does not have is ignored. The station's layer is turned on with it |
+| `rd`, `rm` | Velocity options: `rd=0` shows velocity with dealiasing off, `rm=225,35` is a storm motion set by hand (direction it comes from in degrees, knots). Without `rm` the motion follows the NWS storm track |
 | `t` | Cursor frame time `YYYYMMDD-HHMMSS`. Absent at NOW, so a live link opens live. A frame that has aged out moves to the nearest one with the "Moved to" notice |
 | `archive`, `aw` | Archive mode: the window's centre `YYYYMMDD-HHMMSS` (clamped to 1 Jan 2021 .. now) and its hours (1, 3, 6 or 12; 6 is left out). Absent on a live map. `t` is the cursor inside the window |
 | `alertId` (`id`), `focusCell` | Selected alert, focused storm cell |
 
-Overlay tokens: `cells`, `stormprob` (EdgeWARN StormProb probability field), `mcd`, `mpd`, `nws`, `spc1`-`spc8`, `spc-reports`, `cocorahs`, `lsr`, `wpc`, `ero1`-`ero5`, `tc`, `wssi1`-`wssi3`, `nohrsc-depth`, `nohrsc-swe`, `sst` (NASA GIBS sea surface temperature), `gauges` (USGS NWIS stream gauges), `isobars`, `barbs`, `plots` (METAR station plots), `reports` (storm reports at the map time), `replay` (archived warning polygons at a past map time), `lightning` (GOES GLM and NLDN flashes up to the map time). Older `spc`, `wpc-ero`, `wpc-winter`, `metar` read as `spc1`, `ero1`, `wssi1`, `plots`; `radar` shows MRMS radar only; `alerts` is ignored.
+Overlay tokens: `cells`, `stormprob` (EdgeWARN StormProb probability field), `mcd`, `mpd`, `nws`, `spc1`-`spc8`, `spc-reports`, `cocorahs`, `lsr`, `wpc`, `ero1`-`ero5`, `tc`, `wssi1`-`wssi3`, `nohrsc-depth`, `nohrsc-swe`, `sst` (NASA GIBS sea surface temperature), `gauges` (USGS NWIS stream gauges), `rivers` (NOAA river flood stages and official forecasts), `isobars`, `barbs`, `plots` (METAR station plots), `reports` (storm reports at the map time), `replay` (archived warning polygons at a past map time), `lightning` (GOES GLM and NLDN flashes up to the map time). Older `spc`, `wpc-ero`, `wpc-winter`, `metar` read as `spc1`, `ero1`, `wssi1`, `plots`; `radar` shows MRMS radar only; `alerts` is ignored.
 
 Not in the link: opacities, the model field's 3D height view, open windows, map tools, the Locate pin (a user location), playback, snow and ice probability, split view.
 

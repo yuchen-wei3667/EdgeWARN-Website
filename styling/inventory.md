@@ -13,6 +13,7 @@ Every stylesheet in `src/`, with its token prefix, family, the test that guards 
 | Stylesheet | Prefix | Test | Status | Notes |
 |---|---|---|---|---|
 | `Map/ui/floating/FloatingWindow.module.css` | `--ew-float-` | `floating-panels.test.mjs`, `radar-volume-tokens.test.mjs` | Standard | **Source of the Instrument scales.** Also defines `--temperature-*` and `--slider-*`, which should move under the prefix |
+| `UI/Panels/layerPicker/riverStageKey.module.css` | `--rk-` | none | Standard | The river gauges' key under their layer row; aliases `--ew-float-*` with fallbacks |
 | `UI/Panels/layerPicker/layerPicker.module.css` | uses `--ew-float-` | `floating-panels.test.mjs` | Standard | No block of its own; reads the floating layer's tokens |
 | `Map/ui/sidebar/SidebarShell.module.css` | `--sb-` | `map-sidebar-tokens.test.mjs` | Standard | Desktop rail; it never resizes the map |
 | `UI/Panels/settings/settings.module.css` | `--st-` | `settings-panel.test.mjs` | Standard | The Settings window: modal over the map on desktop, sheet on phones; phone density on `[data-phone]`; `[data-dock]` fills the /models sidebar |
@@ -23,6 +24,8 @@ Every stylesheet in `src/`, with its token prefix, family, the test that guards 
 | `Map/ui/split/SplitView.module.css` | `--split-` | `split-view.test.mjs` | Standard | |
 | `UI/MapControls/MapToolbox.module.css` | `--tb-` | `map-toolbox-tokens.test.mjs` | Standard | Test also fixes which custom properties the TSX may write |
 | `UI/MapControls/ReliefControl.module.css` | `--rl-` | `relief-control-tokens.test.mjs` | Standard | The 2D / 3D switch and height slider for a model field (`/models` layout bar and phone sheet, the map's Models window) |
+| `Map/ui/station/stationCard.module.css` | `--nx-` | `station-card-tokens.test.mjs` | Standard | The open radar station's card, its menus, and the velocity controls; `[data-layout='sheet']` carries the phone sheet's larger values |
+| `Map/ui/windProfile/windProfile.module.css` | `--wp-` | `nexrad-wind-profile.test.mjs` | Standard | The radar's wind profile: hodograph, numbers and barbs by time and height, in a floating window or the phone's station sheet |
 | `Map/popups/popup.css` | `--pp-` | `map-popup-tokens.test.mjs` | Standard | Every interactive-map popup, hover readout and storm path tag. Global `ew-pop` / `ew-tip` classes, because most popups are MapLibre DOM built as strings (`popupHtml.ts`) |
 | `Map/maplibre/StationPlotCanvas.module.css` | `--sp-` | `map-station-plots.test.mjs` | Standard | Placement only; plot colours are canvas values in `config/obsLayers.ts` |
 | `Map/ui/GoesSectorControl.module.css` | unprefixed `--colour-`, `--space-` | `goes-sector-ui.test.mjs` | Tokened | Rename to a prefix |

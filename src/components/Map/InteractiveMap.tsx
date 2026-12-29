@@ -46,7 +46,8 @@ import { nexradBudgetsForDevice } from './layers/nexrad/nexradPipelineSingleton'
 import { buildTimelineModel, edgewarnIndexFor, followsNewestFrame, indexAtOrBefore, missingIndices, nearestIndexByTime } from './ui/timeline/timelineModel';
 import type { NexradScanTrack } from './ui/timeline/TimelineBar';
 import { formatAngle } from '@edgewarn/web-utils/nexrad';
-import { nexradMomentOf } from './layers/nexrad/nexradProducts';
+import { nexradDerivationOf, nexradMomentOf } from './layers/nexrad/nexradProducts';
+import { frameMoment, preferLevelTwo } from '@/utils/nexrad/velocity';
 import { isTdwrSite } from '@/utils/nexrad/tdwr';
 import { tdwrVcps } from '@/utils/nexrad/tdwrVolumes';
 import { buildScans, newestScans, playableScans, scanKeyOf } from '@/utils/nexrad/scans';
@@ -181,8 +182,16 @@ export default function InteractiveMap() {
     // Archive mode: the station's volumes in the window, listed once, with no live chunks.
     const nexradWindow = useMemo(() => (archive ? archiveWindow(archive, Date.now()) : null), [archive]);
     const nexradVolumes = useNexradVolumes(radarMode ? layers.nexradSiteId : null, nexradBudget.volumes, isPlaying || isBuffering, nexradWindow);
+    const nexradMoment = nexradMomentOf(layers.nexradProduct);
+    const nexradDerivation = nexradDerivationOf(layers.nexradProduct, layers.nexradDealias);
+    // With dealiasing off, velocity comes from Level II wherever it can: Level III velocity is already dealiased.
+    const nexradRaw = nexradMoment === 'VEL' && !nexradDerivation;
+    const nexradSourceVolumes = useMemo(
+        () => (nexradRaw ? preferLevelTwo(nexradVolumes.volumes) : nexradVolumes.volumes), [nexradRaw, nexradVolumes.volumes],
+    );
+    // Products drawn from the same frames share a scope, so switching between them keeps the loaded loop.
     const nexradScope = radarMode && layers.nexradSiteId
-        ? `${layers.nexradSiteId}|${layers.nexradProduct}|${layers.nexradAngle.toFixed(2)}` : null;
+        ? `${layers.nexradSiteId}|${frameMoment(nexradMoment, nexradDerivation)}|${layers.nexradAngle.toFixed(2)}` : null;
     const nexradLog = useNexradFrameLog(nexradScope);
     // A TDWR's elevations come with its listing; a WSR-88D's are read volume by volume.
     const tdwrOpen = isTdwrSite(layers.nexradSiteId);
@@ -248,11 +257,10 @@ export default function InteractiveMap() {
         return () => clearInterval(interval);
     }, [radarMode]);
     // Radar mode: the timeline is the scans of the chosen elevation, each at its own time (SAILS repeats included).
-    const nexradMoment = nexradMomentOf(layers.nexradProduct);
     const nexradScans = useMemo(() => (radarMode ? newestScans(buildScans({
-        volumes: nexradVolumes.volumes, vcps: nexradVcps, times: nexradLog.log.times, moment: nexradMoment,
+        volumes: nexradSourceVolumes, vcps: nexradVcps, times: nexradLog.log.times, moment: nexradMoment,
         angle: layers.nexradAngle, receiving: nexradLog.log.receiving, nowMs: now,
-    }), nexradBudget.scans) : []), [radarMode, nexradVolumes.volumes, nexradVcps, nexradLog.log.times, nexradLog.log.receiving, nexradMoment, layers.nexradAngle, now, nexradBudget.scans]);
+    }), nexradBudget.scans) : []), [radarMode, nexradSourceVolumes, nexradVcps, nexradLog.log.times, nexradLog.log.receiving, nexradMoment, layers.nexradAngle, now, nexradBudget.scans]);
     const playableNexradScans = useMemo(() => playableScans(nexradScans), [nexradScans]);
     const scanTimes = useMemo(() => playableNexradScans.map((s) => s.time), [playableNexradScans]);
     const radarTimeline = useMemo(
@@ -352,6 +360,11 @@ export default function InteractiveMap() {
         shownTimeRef.current = timelineTimestamps[index];
         setCurrentIndex(Math.min(index, Math.max(0, lastPlayableIndex)));
     }, [timelineTimestamps, timeRequested, observedEndMs, modelOn, forecastHours.length, lastPlayableIndex, setCurrentIndex]);
+    /** Stop on the frame nearest a time (a river's forecast high, from its popup). */
+    const seekTime = useCallback((ms: number) => {
+        setIsPlaying(false);
+        requestTime(msToTimestamp(ms));
+    }, [requestTime]);
     // The time the address carries: absent at NOW (the newest observed frame) so a live link opens live.
     // An archive window has no NOW, so its cursor is always written.
     const atNow = archive === null && observedCount > 0 && currentIndex === observedCount - 1;
@@ -563,6 +576,8 @@ export default function InteractiveMap() {
         };
     }, [isPhone, focusedCell, cellHistory, cellFrameMs]);
     const { open: openWindow, close: closeWindow, isOpen: isWindowOpenFor } = windows;
+    // The wind profile belongs to the open station.
+    useEffect(() => { if (!radarMode) closeWindow('profile'); }, [radarMode, closeWindow]);
     const cellWindowOpen = isWindowOpenFor('cell');
     const cellWindowWasOpen = useRef(false);
     useEffect(() => {
@@ -577,7 +592,7 @@ export default function InteractiveMap() {
 
     const visibleLayersOrder = useVisibleLayerOrder(mapLayers, activeLayers);
 
-    const { setNexradSiteId, setNexradProduct, setNexradAngle } = layers;
+    const { setNexradSiteId, setNexradProduct, setNexradAngle, setNexradDealias, setNexradStormMotion } = layers;
     const nexradRadar = useMemo<NexradRadarBridge>(() => ({
         siteId: layers.nexradSiteId,
         setSiteId: setNexradSiteId,
@@ -585,7 +600,11 @@ export default function InteractiveMap() {
         setProduct: setNexradProduct,
         angle: layers.nexradAngle,
         setAngle: setNexradAngle,
-        volumes: nexradVolumes.volumes,
+        dealias: layers.nexradDealias,
+        setDealias: setNexradDealias,
+        stormMotion: layers.nexradStormMotion,
+        setStormMotion: setNexradStormMotion,
+        volumes: nexradSourceVolumes,
         volumesStatus: nexradVolumes.status,
         scans: nexradScans,
         scan: currentScan,
@@ -593,14 +612,16 @@ export default function InteractiveMap() {
         log: nexradLog.recorder,
         receiving: nexradLog.log.receiving,
         vcps: nexradVcps,
-    }), [currentScan, layers.nexradAngle, layers.nexradProduct, layers.nexradSiteId, nexradLog.log.receiving, nexradVcps, nexradLog.recorder,
-        nexradScans, nexradVolumes.status, nexradVolumes.volumes, preloadFrames, setNexradAngle, setNexradProduct, setNexradSiteId]);
+    }), [currentScan, layers.nexradAngle, layers.nexradDealias, layers.nexradProduct, layers.nexradSiteId, layers.nexradStormMotion,
+        nexradLog.log.receiving, nexradVcps, nexradLog.recorder, nexradScans, nexradSourceVolumes, nexradVolumes.status, preloadFrames,
+        setNexradAngle, setNexradDealias, setNexradProduct, setNexradSiteId, setNexradStormMotion]);
 
     const modelPreloadTimestamps = useMemo(() => timelineTimestamps.slice(0, lastPlayableIndex + 1), [timelineTimestamps, lastPlayableIndex]);
     const {
         nwsFeatures,
         nwsFeaturesWithGeometry,
         anyAlertsLoading,
+        nwsAlertsFailed,
         cycloneStatus,
         getRawValueAt,
         model,
@@ -636,6 +657,8 @@ export default function InteractiveMap() {
         modelProduct: layers.modelProduct,
         modelTimestamp,
         observedEndMs,
+        timelineEndMs: timestampToMs(timelineTimestamps[lastPlayableIndex] ?? ''),
+        onSeekTime: seekTime,
         modelTimelineTimestamps: timelineTimestamps.slice(0, lastPlayableIndex + 1),
         filterSeverity,
         filterEventType,
@@ -1161,6 +1184,7 @@ export default function InteractiveMap() {
             toggleLayer={toggleLayer}
             changeOpacity={changeOpacity}
             anyAlertsLoading={anyAlertsLoading}
+            nwsAlertsFailed={nwsAlertsFailed}
             cycloneStatus={cycloneStatus}
             handleCellClick={handleCellClick}
             nwsFeatures={liveNwsFeatures}

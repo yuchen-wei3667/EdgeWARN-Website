@@ -2,6 +2,7 @@
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { drawBolt } from '@/utils/lightning/bolt';
+import { RIVER_MARK_BOX, type RiverMark } from '../rivers/riverMarkPaths';
 
 function drawToImageData(size: number, draw: (context: CanvasRenderingContext2D, size: number) => void): ImageData | null {
     try {
@@ -37,7 +38,8 @@ function ensureImage(
 
 /*
  * Point-observation shapes. METAR stations stay circles; the other station networks get their own
- * outline so a mixed map reads at a glance: CoCoRaHS gauges are diamonds, USGS stream gauges drops.
+ * outline so a mixed map reads at a glance: CoCoRaHS gauges are diamonds, USGS stream gauges drops, river
+ * flood gauges rounded squares.
  * Drawn at twice the size they show at (pixelRatio 2) so edges stay sharp on dense screens.
  */
 const MARKER_PX = 32;
@@ -82,6 +84,32 @@ export function ensureDropImage(map: MapLibreMap, id: string, color: string): vo
         context.lineWidth = 2.5;
         context.strokeStyle = '#ffffff';
         context.stroke();
+    }, MARKER_RATIO);
+}
+
+/** River gauge mark, larger than the other markers so its waves can be counted. */
+const RIVER_MARK_PX = 64;
+
+export function ensureRiverMarkImage(map: MapLibreMap, id: string, { paths, scale }: RiverMark): void {
+    ensureImage(map, id, RIVER_MARK_PX, (context, size) => {
+        const zoom = (size / RIVER_MARK_BOX) * scale;
+        context.translate(size / 2, size / 2);
+        context.scale(zoom, zoom);
+        context.translate(-RIVER_MARK_BOX / 2, -RIVER_MARK_BOX / 2);
+        context.lineCap = 'round';
+        context.lineJoin = 'round';
+        for (const { d, fill, stroke, strokeWidth } of paths) {
+            const path = new Path2D(d);
+            if (fill) {
+                context.fillStyle = fill;
+                context.fill(path);
+            }
+            if (stroke && strokeWidth) {
+                context.strokeStyle = stroke;
+                context.lineWidth = strokeWidth;
+                context.stroke(path);
+            }
+        }
     }, MARKER_RATIO);
 }
 

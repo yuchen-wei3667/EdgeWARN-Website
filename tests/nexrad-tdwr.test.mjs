@@ -9,6 +9,7 @@ import { NexradFramePipeline } from '../src/components/Map/layers/nexrad/NexradF
 import {
     isStationProduct, nexradColorProduct, nexradMomentOf, resolveNexradColormap, stationProducts,
 } from '../src/components/Map/layers/nexrad/nexradProducts.ts';
+import { frameMoment, preferLevelTwo } from '../src/utils/nexrad/velocity.ts';
 import { tdwrSitesWithRoom } from '../src/components/Map/maplibre/nexradMaplibreRender.ts';
 import { toggleBinding } from '../src/components/UI/Panels/layerPicker/layerBindings.ts';
 
@@ -173,11 +174,38 @@ test('a frame request reads the sweep\'s one file, with 150 m gates', async () =
     pipeline.dispose();
 });
 
+test('velocity is drawn from the same sweeps whether plain, dealiased or as shear', async () => {
+    const files = miami();
+    const volumes = await listTdwrVolumes('TMIA', NOW, 30, { fetcher: bucket(files), limits });
+    // With Dealias off the map prefers Level II, which a TDWR does not have: its volumes stay as they are.
+    assert.deepEqual(preferLevelTwo(volumes), volumes);
+    const scan = scansOf(volumes, 'VEL', 1)[1];
+    const jobs = [];
+    const pipeline = new NexradFramePipeline({ workerCount: 1, createWorker: () => ({ postMessage: (m) => { if (m.job) jobs.push(m.job); }, terminate() {}, onmessage: null, onerror: null }) });
+    const read = async (derive) => {
+        const messages = [];
+        await runNexradJob({ ...jobs[0], derive }, { fetcher: bucket(files), signal: new AbortController().signal, post: (m) => messages.push(m) });
+        return messages.find((m) => m.type === 'revision').field;
+    };
+    pipeline.request({ site: 'TMIA', volume: volumes[0], moment: 'VEL', derive: 'dealias', angle: 1, scan, priority: 0 }, {});
+    assert.equal(jobs[0].derive, 'dealias');
+    assert.equal(jobs[0].source.kind, 'level3-product');
+    const plain = await read(undefined);
+    const dealiased = await read('dealias');
+    assert.deepEqual(dealiased.data, plain.data, 'the published velocity is already dealiased');
+    const shear = await read('shear');
+    assert.deepEqual([shear.rows, shear.gates, shear.scanTimeMs], [plain.rows, plain.gates, Date.UTC(2026, 11, 22, 21, 26, 30)]);
+    assert.notDeepEqual(shear.data, plain.data);
+    assert.notEqual(frameMoment('VEL', 'shear'), frameMoment('VEL', 'dealias'));
+    pipeline.dispose();
+});
+
 test('a station offers only what its radar carries', () => {
     assert.deepEqual(stationProducts('TOKC'), ['DBZH', 'DBZHL', 'VRADH']);
     assert.equal(stationProducts('KTLX').length, 6);
     for (const product of ['RHOHV', 'ZDR', 'nonsense']) assert.ok(!isStationProduct('TOKC', product), product);
     assert.ok(isStationProduct('TOKC', 'DBZHL') && isStationProduct('KTLX', 'RHOHV') && !isStationProduct('KTLX', 'DBZHL'));
+    for (const product of ['VRADH', 'SRV', 'AZSHR']) assert.ok(isStationProduct('TOKC', product) && isStationProduct('KTLX', product), `${product} is computed from velocity, which both carry`);
     assert.deepEqual([nexradMomentOf('DBZHL'), nexradColorProduct('DBZHL'), nexradMomentOf('VRADH')], [TDWR_LONG_RANGE_MOMENT, 'DBZH', 'VEL']);
     const reflectivity = { name: 'NWS Reflectivity', type: 'NWS_Reflectivity' };
     assert.equal(resolveNexradColormap('DBZHL', [reflectivity]), reflectivity);

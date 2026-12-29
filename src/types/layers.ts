@@ -1,6 +1,7 @@
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
 import type { EnsembleProduct, ModelId } from '@edgewarn/web-utils/models';
 import type { NexradProduct } from './nexrad';
+import type { StormMotion } from '@/utils/nexrad/velocity';
 import type { ObsLayerState } from './obsLayers';
 // Layer state types for the map overlay system
 
@@ -110,6 +111,12 @@ export interface LayerStateManager extends ObsLayerState {
     setNexradSiteId: (siteId: string | null) => void;
     setNexradProduct: (product: NexradProduct) => void;
     setNexradAngle: (angle: number) => void;
+    /** Radial velocity is shown with its folds taken out. */
+    nexradDealias: boolean;
+    setNexradDealias: (on: boolean) => void;
+    /** The storm motion set by hand for storm-relative velocity; null follows the NWS storm track. */
+    nexradStormMotion: StormMotion | null;
+    setNexradStormMotion: (motion: StormMotion | null) => void;
 
     // --- EdgeWARN ---
     showStormCells: boolean;
@@ -194,6 +201,11 @@ export interface LayerStateManager extends ObsLayerState {
     /** Observed discharge at USGS gauges in view; a live feed, so it ignores the timeline. */
     showUsgsGauges: boolean;
     toggleUsgsGauges: () => void;
+
+    // --- NOAA NWPS ---
+    /** River flood stages and official forecasts. Past now, the gauges follow the timeline into the forecast. */
+    showRiverStages: boolean;
+    toggleRiverStages: () => void;
 
     // --- Snow/Ice Prob ---
     snowProbState: SnowProbState;

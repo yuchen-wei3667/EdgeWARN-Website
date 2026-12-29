@@ -76,7 +76,10 @@ function snapshotOf(p: Props, view: MapUrlView | null): MapUrlSnapshot {
         run: modelOn && typeof run === 'number' ? run : null,
         product: modelOn ? layers.modelProduct : null,
         nexrad: layers.radarSource === 'nexrad' && layers.nexradSiteId
-            ? { site: layers.nexradSiteId, product: layers.nexradProduct, angle: layers.nexradAngle }
+            ? {
+                site: layers.nexradSiteId, product: layers.nexradProduct, angle: layers.nexradAngle,
+                raw: !layers.nexradDealias, motion: layers.nexradStormMotion ?? undefined,
+            }
             : null,
         time: p.cursorTime,
         archive: p.archive,
@@ -172,6 +175,8 @@ export function useMapUrlSync(props: Props): void {
             // A product this station does not have leaves it on reflectivity.
             if (product && isStationProduct(site, product)) layers.setNexradProduct(product);
             if (request.nexrad.angle !== null) layers.setNexradAngle(request.nexrad.angle);
+            layers.setNexradDealias(!request.nexrad.raw);
+            layers.setNexradStormMotion(request.nexrad.motion ?? null);
         }
         onArchive(request.archive);
         if (!request.archive || request.time) onTime(request.time);

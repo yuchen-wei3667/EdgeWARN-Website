@@ -28,6 +28,7 @@ import { TimelineBar } from './ui/timeline/TimelineBar';
 import type { FrameStatus, TimelineLamp } from './hooks/useTimelineFrameStatus';
 import { useRadarVolume, type RadarVolumeStation } from './hooks/useRadarVolume';
 import { radarVolumeWindow } from './ui/radarVolume';
+import { windProfileWindow } from './ui/windProfile';
 import { stormCellWindow, type CellWindowInput } from './ui/cell';
 import { FloatingWindowLayer, type FloatingWindowDefinition, type FloatingWindowId, type FloatingWindowsApi } from './ui/floating';
 import { useShortcuts } from './keyboard/useShortcuts';
@@ -40,6 +41,7 @@ import AlertListPanel from '../UI/Panels/AlertListPanel';
 import ConnectionSettingsPanel from '../UI/Panels/ConnectionSettingsPanel';
 import { AlertTriangle, CloudSun, Layers, LoaderCircle, Wifi } from 'lucide-react';
 import { isMrmsProduct } from './layers/mrms/mrmsSource';
+import { nwsAlertsFailureText } from '@/utils/alerts/nws-snapshots';
 import { CORE_AVAILABILITY_TEXT, type CoreAvailability } from '@/utils/api/coreStatus';
 import { MobileMapChrome } from './ui/mobile/MobileMapChrome';
 import { MapSheet, type SheetPanel } from './ui/mobile/MapSheet';
@@ -127,6 +129,8 @@ interface MapLayoutProps {
     toggleLayer: (product: string) => void;
     changeOpacity: (product: string, opacity: number) => void;
     anyAlertsLoading: boolean;
+    /** The newest NWS alert load failed; alerts from an earlier load may still be shown. */
+    nwsAlertsFailed: boolean;
     cycloneStatus: CycloneStatus;
     handleCellClick: (cell: Cell) => void;
     nwsFeatures: NWSAlertFeature[];
@@ -237,6 +241,7 @@ export function MapLayout({
     toggleLayer,
     changeOpacity,
     anyAlertsLoading,
+    nwsAlertsFailed,
     cycloneStatus,
     handleCellClick,
     nwsFeatures,
@@ -378,6 +383,9 @@ export function MapLayout({
         : liveLoading === 'noaa' ? `${coreAvailability ? `${CORE_AVAILABILITY_TEXT[coreAvailability]}. ` : ''}Loading the latest scans…`
             : null;
 
+    // Held through the retries, so the message does not flicker with each one.
+    const alertsFailedText = nwsAlertsFailed ? nwsAlertsFailureText(nwsFeatures.length) : null;
+
     // One status line on phones. Offline comes first, since it explains a still map; then loading,
     // then the run shown in a forecast hour, as a sentence in local time.
     const validMs = inForecast ? timestampToMs(timestamps[currentIndex] ?? '') : null;
@@ -390,6 +398,7 @@ export function MapLayout({
         }
         : !isConnected && loading ? { text: 'Connecting to EdgeWARN', busy: true }
             : radarLoading ? { text: 'Loading radar', busy: true }
+            : alertsFailedText ? { text: alertsFailedText, tone: 'error' }
             : anyAlertsLoading ? { text: 'Loading alerts', busy: true }
                 : nexradMessage ? { text: nexradMessage, busy: nexradBusy }
                     : nexradScanTrack && ['overdue', 'offline', 'error'].includes(nexradScanTrack.status.kind) ? { text: nexradScanTrack.status.text }
@@ -423,6 +432,9 @@ export function MapLayout({
         </>
     );
 
+    const windProfile = nexradStation && nexradCardState ? {
+        siteId: nexradStation.siteId, volumes: nexradStation.volumes, shownVolumeId: nexradCardState.selection.timestamp, stormMotion: layerState.nexradStormMotion,
+    } : null;
     const layerMemory = useFamilyMemory();
     const layerCount = countActiveLayers({ layerState, activeLayers }, isGoesLayerId);
     const windowDefinitions: FloatingWindowDefinition[] = [
@@ -476,7 +488,7 @@ export function MapLayout({
             id: 'alerts',
             label: 'Active alerts',
             title: 'Active alerts',
-            subtitle: anyAlertsLoading && nwsFeatures.length === 0 ? undefined : `${nwsFeatures.length} active`,
+            subtitle: (anyAlertsLoading || nwsAlertsFailed) && nwsFeatures.length === 0 ? undefined : `${nwsFeatures.length} active`,
             icon: <AlertTriangle aria-hidden="true" />,
             children: (
                 <AlertListPanel
@@ -486,6 +498,7 @@ export function MapLayout({
                     onAlertHover={handleAlertHover}
                     selectedAlertId={selectedAlertId}
                     isLoading={anyAlertsLoading}
+                    loadFailed={nwsAlertsFailed}
                     selectedSeverity={filterSeverity}
                     onSeverityChange={setFilterSeverity}
                     selectedEventType={filterEventType}
@@ -515,6 +528,7 @@ export function MapLayout({
         },
         radarVolumeWindow(volume, colormaps),
         ...(cellWindow ? [stormCellWindow(cellWindow)] : []),
+        ...(windProfile ? [windProfileWindow(windProfile)] : []),
         ...(split ? [split.window] : []),
     ];
 
@@ -593,7 +607,7 @@ export function MapLayout({
                     {!isPhone && (
                         <>
                         <div
-                            className={`absolute top-16 left-1/2 -translate-x-1/2 z-[500] pointer-events-none transition duration-200 ease-out motion-reduce:translate-y-0 ${anyAlertsLoading && !liveLoadingText ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
+                            className={`absolute top-16 left-1/2 -translate-x-1/2 z-[500] pointer-events-none transition duration-200 ease-out motion-reduce:translate-y-0 ${anyAlertsLoading && !alertsFailedText && !liveLoadingText ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
                                 }`}
                         >
                             <div className="ew-map-loading-pill">
@@ -619,6 +633,16 @@ export function MapLayout({
                                 <div className="ew-map-loading-pill">
                                     <LoaderCircle className="animate-spin motion-reduce:animate-none h-4 w-4 text-cyan-400" aria-hidden="true" />
                                     <span className="ew-map-loading-pill__label">Loading radar…</span>
+                                </div>
+                            </div>
+                        )}
+
+                        {alertsFailedText && !liveLoadingText && !(radarLoading && !anyAlertsLoading) && (
+                            // The forecast badge holds the first slot for as long as a forecast hour is on screen.
+                            <div className={`absolute ${forecastBadge ? 'top-52' : 'top-16'} left-1/2 -translate-x-1/2 z-[500] pointer-events-none`} role="status">
+                                <div className="ew-map-loading-pill">
+                                    <AlertTriangle className="h-4 w-4 text-rose-300" aria-hidden="true" />
+                                    <span className="ew-map-loading-pill__label">{alertsFailedText}</span>
                                 </div>
                             </div>
                         )}
@@ -703,6 +727,8 @@ export function MapLayout({
                         <NexradStationCard
                             cardState={nexradCardState}
                             aboveScaleStrip={!isConnected}
+                            windProfileOpen={windows.isOpen('profile')}
+                            onToggleWindProfile={() => windows.toggle('profile')}
                             receivingText={nexradScanTrack && ['overdue', 'offline', 'error'].includes(nexradScanTrack.status.kind) ? nexradScanTrack.status.text : null}
                             announcement={nexradScanTrack ? receivingAnnouncement(nexradScanTrack.status) : ''}
                         />
@@ -729,6 +755,7 @@ export function MapLayout({
                         <MobileMapChrome
                             status={phoneStatus}
                             station={nexradCardState}
+                            windProfile={windProfile}
                             locationAlerts={settings.enableLocationAlerts ? activeLocationAlerts : []}
                             onOpenAlert={(alert) => onShowAlert(alert.feature)}
                             tools={<MapToolbar layout="chips">{tools}</MapToolbar>}
@@ -783,6 +810,7 @@ export function MapLayout({
                                             onAlertHover={handleAlertHover}
                                             selectedAlertId={selectedAlertId}
                                             isLoading={anyAlertsLoading}
+                                            loadFailed={nwsAlertsFailed}
                                             selectedSeverity={filterSeverity}
                                             onSeverityChange={setFilterSeverity}
                                             selectedEventType={filterEventType}

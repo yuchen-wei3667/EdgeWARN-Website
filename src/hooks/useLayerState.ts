@@ -6,6 +6,7 @@ import { useObsLayerState } from './useObsLayerState';
 import { deriveRadarSource } from '@/types/layers';
 import type { NexradProduct } from '@/types/nexrad';
 import { isTdwrSite } from '@/utils/nexrad/tdwr';
+import type { StormMotion } from '@/utils/nexrad/velocity';
 import { resolveSpcConfig } from '@/utils/spcConfig';
 import type { GoesSectorId } from '@edgewarn/web-utils/goes';
 import { useSettings } from './useSettings';
@@ -93,6 +94,8 @@ export function useLayerState(): LayerStateManager {
     const [nexradSiteId, setNexradSiteIdRaw] = useState<string | null>(null);
     const [nexradProduct, setNexradProductRaw] = useState<NexradProduct>('DBZH');
     const [nexradAngle, setNexradAngleRaw] = useState(0.5);
+    const [nexradDealias, setNexradDealiasRaw] = useState(true);
+    const [nexradStormMotion, setNexradStormMotionRaw] = useState<StormMotion | null>(null);
     const [showTdwrRadar, setShowTdwrRadarRaw] = useState(false);
     const [tdwrOpacity, setTdwrOpacityRaw] = useState(0.75);
     // Switching a layer off closes its station, which ends radar mode; a station of the other network stays open.
@@ -120,8 +123,12 @@ export function useLayerState(): LayerStateManager {
         if (siteId) {
             setNexradProductRaw('DBZH');
             setNexradAngleRaw(0.5);
+            // A storm motion belongs to the storms of one radar; the dealiasing choice is the user's and stays.
+            setNexradStormMotionRaw(null);
         }
     }, []);
+    const setNexradDealias = useCallback((on: boolean) => setNexradDealiasRaw(on), []);
+    const setNexradStormMotion = useCallback((motion: StormMotion | null) => setNexradStormMotionRaw(motion), []);
     const setNexradProduct = useCallback((product: NexradProduct) => setNexradProductRaw(product), []);
     const setNexradAngle = useCallback((angle: number) => setNexradAngleRaw(angle), []);
     const radarSource = deriveRadarSource(isTdwrSite(nexradSiteId) ? showTdwrRadar : showNexradRadar, nexradSiteId);
@@ -272,6 +279,11 @@ export function useLayerState(): LayerStateManager {
 
     const toggleUsgsGauges = useCallback(() => setShowUsgsGauges(prev => { trackEvent('map_layer_toggle', { layer: 'usgs_gauges', visible: !prev }); return !prev; }), []);
 
+    // ── NOAA NWPS river stages and forecasts ─────────────
+    const [showRiverStages, setShowRiverStages] = useState(false);
+
+    const toggleRiverStages = useCallback(() => setShowRiverStages(prev => { trackEvent('map_layer_toggle', { layer: 'river_stages', visible: !prev }); return !prev; }), []);
+
     // ── Snow Probability ─────────────────────────────────
     const [snowProbState, setSnowProbState] = useState<SnowProbState>({
         day1: { '04': false, '08': false, '12': false },
@@ -345,6 +357,7 @@ export function useLayerState(): LayerStateManager {
             (showSpcStormReports ? 1 : 0) +
             (showLSR ? 1 : 0) +
             (showNWSAlerts ? 1 : 0) +
+            (showRiverStages ? 1 : 0) +
             obs.counts.alerts,
         observations:
             (showCoCoRaHS ? 1 : 0) +
@@ -374,7 +387,7 @@ export function useLayerState(): LayerStateManager {
         showTropicalCyclones,
         showStormCells, showStormProb,
         activeSpcDay, showMCD, showWpcMpd, showSpcStormReports, showWpcEroDay1, showWpcEroDay2, showWpcEroDay3, showWpcEroDay4, showWpcEroDay5,
-        showCoCoRaHS, showLSR, showNWSAlerts, showWpc, showGibsSst, showUsgsGauges,
+        showCoCoRaHS, showLSR, showNWSAlerts, showWpc, showGibsSst, showUsgsGauges, showRiverStages,
         showWssiDay1, showWssiDay2, showWssiDay3,
         showNOHRSCDepth, showNOHRSCSWE, snowProbDayCount, iceProbCount,
         activeGoesProductId, obs.counts,
@@ -417,6 +430,7 @@ export function useLayerState(): LayerStateManager {
         setShowNOHRSCSWE(false);
         setShowGibsSst(false);
         setShowUsgsGauges(false);
+        setShowRiverStages(false);
         setSnowProbState({
             day1: { '04': false, '08': false, '12': false },
             day2: { '04': false, '08': false, '12': false },
@@ -436,6 +450,7 @@ export function useLayerState(): LayerStateManager {
         showNexradRadar, nexradOpacity, toggleNexradRadar, setShowNexradRadar, setNexradOpacity,
         showTdwrRadar, tdwrOpacity, toggleTdwrRadar, setShowTdwrRadar, setTdwrOpacity,
         nexradSiteId, nexradProduct, nexradAngle, radarSource, setNexradSiteId, setNexradProduct, setNexradAngle,
+        nexradDealias, setNexradDealias, nexradStormMotion, setNexradStormMotion,
         // EdgeWARN
         showStormCells, toggleStormCells,
         showStormProb, stormProbOpacity, toggleStormProb, setStormProbOpacity, stormProbAvailable, setStormProbAvailable,
@@ -459,6 +474,8 @@ export function useLayerState(): LayerStateManager {
         showGibsSst, gibsOpacity, toggleGibsSst, setGibsOpacity,
         // USGS
         showUsgsGauges, toggleUsgsGauges,
+        // NWPS
+        showRiverStages, toggleRiverStages,
         // Snow/Ice
         snowProbState, iceProbState,
         toggleSnowProb, toggleSnowDay, toggleIceProb,

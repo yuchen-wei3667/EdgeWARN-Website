@@ -10,7 +10,7 @@ export const LIVE_ONLY_REASON = 'Live only. Press LIVE to use it.';
 /** Layer picker toggle rows (`LayerItem.id`) with no archive. */
 export const LIVE_ONLY_ROWS: ReadonlySet<string> = new Set([
     'storm_cells', 'stormprob', 'mcd', 'wpc_mpd', 'spc_storm_reports', 'station_plots', 'wpc_surface',
-    'tropical_cyclones', 'nohrsc_depth', 'nohrsc_swe', 'gibs_sst', 'usgs_gauges',
+    'tropical_cyclones', 'nohrsc_depth', 'nohrsc_swe', 'gibs_sst', 'usgs_gauges', 'river_stages',
 ]);
 
 /** Layer picker families (`LayerFamily.source`) with no archive: the outlooks, which only have today's issue. */
@@ -39,6 +39,7 @@ export function archiveLayerView(layers: LayerStateManager): LayerStateManager {
         showNOHRSCSWE: false,
         showGibsSst: false,
         showUsgsGauges: false,
+        showRiverStages: false,
         activeSpcDay: null,
         showWpcEroDay1: false,
         showWpcEroDay2: false,
