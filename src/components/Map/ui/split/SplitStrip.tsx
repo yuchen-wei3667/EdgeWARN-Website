@@ -34,7 +34,7 @@ export function SplitStrip({ side, source, name, colormap, onOpenPicker, pickerO
                 onClick={onOpenPicker}
             >
                 {source && <span className={styles.stripSource}>{source}</span>}
-                <span className={styles.stripName}>{name ?? 'Pick a layer'}</span>
+                <span className={styles.stripName} title={name ?? undefined}>{name ?? 'Pick a layer'}</span>
                 <ChevronDown aria-hidden="true" className={styles.stripChevron} />
             </button>
             {colormap && ramp && (

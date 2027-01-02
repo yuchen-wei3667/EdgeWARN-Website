@@ -115,7 +115,7 @@ export function ModelMenu({ model, ids, onChange, inline = false, fill = false, 
                 aria-controls={open ? listId : undefined}
                 onClick={() => (open ? close(false) : setOpen(true))}
             >
-                <span className={styles.name}>{current.label}</span>
+                <span className={styles.name} title={current.label}>{current.label}</span>
                 <ChevronDown className={styles.chevron} aria-hidden="true" />
             </button>
             {open && (

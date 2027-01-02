@@ -126,7 +126,7 @@ export function ModelRunPicker({ runs, run, model, onChange }: Props) {
                 aria-controls={open ? listId : undefined}
                 onClick={() => (open ? close(false) : setOpen(true))}
             >
-                <span className={styles.name}>{triggerLabel}</span>
+                <span className={styles.name} title={triggerLabel}>{triggerLabel}</span>
                 <ChevronDown className={styles.chevron} aria-hidden="true" />
             </button>
             {open && (
