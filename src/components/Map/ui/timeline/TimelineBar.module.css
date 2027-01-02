@@ -842,6 +842,16 @@ button.switcher:hover .name {
     transform: rotate(180deg);
 }
 
+/* Stands in for the scale's name when no layer has one; gives way to the credits on a narrow card. */
+.empty {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--tl-muted);
+    font-size: var(--tl-text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .attribution {
     flex-shrink: 0;
     margin-left: auto;
