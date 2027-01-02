@@ -3282,6 +3282,50 @@ body:has(.ew-map-shell) {
   background: transparent;
 }
 
+/* The map credits stand above the toolbox, centred on its button, instead of under it:
+   1rem margin, 3rem button and a gap. */
+.ew-map-main:has(.ew-map-toolbar) .maplibregl-ctrl-bottom-right {
+  right: 1.6875rem;
+  bottom: 4.75rem;
+}
+
+/* On phones they stand above the resting time bar, centred on the tools button at its right end. */
+.ew-map-main:has(.ew-map-phone-chrome) .maplibregl-ctrl-bottom-right {
+  right: calc(max(0.75rem, env(safe-area-inset-right, 0px)) + 0.5625rem);
+  bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.ew-map-main:has(.ew-map-toolbar, .ew-map-phone-chrome) .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  margin: 0;
+}
+
+/* MapLibre's credits control, in the map's own colours instead of its white pill. */
+.ew-map-shell .maplibregl-ctrl-attrib.maplibregl-compact {
+  box-sizing: border-box;
+  min-height: 1.625rem;
+  border: 1px solid var(--ew-border);
+  border-radius: 0.8125rem;
+  color: var(--ew-text-muted);
+  background: rgba(6, 12, 26, 0.86);
+  font-size: 0.6875rem;
+}
+
+.ew-map-shell .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+/* The glyph is a black background image; inverted, it reads on navy. */
+.ew-map-shell .maplibregl-ctrl-attrib-button,
+.ew-map-shell .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+  filter: invert(1);
+  opacity: 0.7;
+}
+
+.ew-map-shell .maplibregl-ctrl-attrib-button:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
 /* With the toolbox open, its row of tools stands to the left of the button. */
 .ew-map-main:has(.ew-map-toolbar > [data-open='true']) {
   --ew-map-tools-clearance: 25rem;
@@ -3661,6 +3705,7 @@ body:has(.ew-map-shell) {
 }
 
 .ew-map-tool-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3689,6 +3734,17 @@ body:has(.ew-map-shell) {
 
 .ew-map-tool-button__icon svg {
   display: block;
+}
+
+.ew-map-tool-button__badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--ew-bg-deep);
+  border-radius: 50%;
+  background: var(--ew-amber);
 }
 
 .ew-map-tool-button:hover {

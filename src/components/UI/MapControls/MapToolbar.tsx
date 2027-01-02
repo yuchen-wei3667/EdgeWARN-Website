@@ -58,9 +58,11 @@ interface ToolButtonProps {
     shortcut?: ShortcutId;
     /** Why the tool is unavailable. Shown in the tooltip, and read out with the name, while disabled. */
     disabledReason?: string;
+    /** An amber dot on the button's corner: the tool is using a setting made by hand. Not drawn in chips layout. */
+    badge?: boolean;
 }
 
-export function ToolButton({ icon, label, shortLabel, hint, active = false, toggle = true, expanded, onClick, disabled, shortcut, disabledReason }: ToolButtonProps) {
+export function ToolButton({ icon, label, shortLabel, hint, active = false, toggle = true, expanded, onClick, disabled, shortcut, disabledReason, badge = false }: ToolButtonProps) {
     const { layout, classes, announceHint } = useToolLayout();
     const toolbox = React.useContext(ToolboxContext);
     const id = React.useId();
@@ -115,6 +117,7 @@ export function ToolButton({ icon, label, shortLabel, hint, active = false, togg
             <span className="ew-map-tool-button__icon" aria-hidden="true">
                 {icon}
             </span>
+            {badge && <span className="ew-map-tool-button__badge" aria-hidden="true" />}
         </button>
     );
 
