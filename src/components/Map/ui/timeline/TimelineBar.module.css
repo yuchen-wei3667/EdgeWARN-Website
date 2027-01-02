@@ -43,6 +43,8 @@
     --tl-radius-md: 0.5rem;
     --tl-radius-lg: 0.65rem;
     --tl-z: 520;
+    /* with the archive picker open: above the station card, below the floating windows */
+    --tl-z-picker: 545;
     /* hit area of a slot, padded out with ::after so the drawn cell keeps its size */
     --tl-hit: 2rem;
     /* day and hour picker (a model run): a day strip over that day's 24 hours */
@@ -97,7 +99,8 @@
     /* Room under the segments for the volume bracket and its label. */
     --tl-bracket-room: 1.125rem;
     --tl-bracket-gap: 0.1875rem;
-    --tl-scan-clock-width: 13rem;
+    /* holds "KTLX live · 12 min old" beside the time, so the tape stays put as the age counts up */
+    --tl-scan-clock-width: 17rem;
     --tl-receiving: #fbbf24;
     --tl-receiving-soft: rgba(251, 191, 36, 0.22);
     --tl-hatch-a: rgba(148, 163, 184, 0.22);
@@ -111,6 +114,8 @@
     --tl-archive-ready: rgba(214, 179, 138, 0.5);
     --tl-archive-partial: rgba(214, 179, 138, 0.22);
     --tl-archive-width: 21.25rem;
+    /* what the window has above the bar, less the card's gap at each end */
+    --tl-archive-max: calc(100dvh - var(--tl-bar-height) - 2 * var(--tl-float-offset));
     --tl-archive-cell: 2.25rem;
     --tl-archive-cell-touch: 2.75rem;
     --tl-archive-gap: 0.75rem;
@@ -546,7 +551,7 @@
 }
 
 .clock[data-scans='true'] {
-    width: var(--tl-scan-clock-width);
+    min-width: var(--tl-scan-clock-width);
 }
 
 .clock[data-scans='true'] .clockDate {
@@ -843,9 +848,13 @@ button.switcher:hover .name {
     white-space: nowrap;
 }
 
+/* The scale's name comes first: the credits give up their room before it does. MapLibre's own control has them in full. */
 .attribution {
-    flex-shrink: 0;
-    margin-left: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
     color: var(--tl-faint);
     font-size: var(--tl-text-2xs);
     white-space: nowrap;
@@ -1156,7 +1165,25 @@ button.switcher:hover .name {
     flex-direction: column;
     gap: var(--tl-archive-gap);
     width: min(var(--tl-archive-width), calc(100% - 2 * var(--tl-pad)));
+    max-height: var(--tl-archive-max);
     padding: var(--tl-archive-pad);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* A short window scrolls the card; it does not squash its rows. */
+.archiveCard > * {
+    flex-shrink: 0;
+}
+
+/* The button that acts on the choices stays in view while they scroll. */
+.archiveCard .archiveGo {
+    position: sticky;
+    bottom: 0;
+}
+
+.root:has(.archiveCard) {
+    z-index: var(--tl-z-picker);
 }
 
 /* In the phone sheet the picker is the panel, not a floating card. */
@@ -1164,6 +1191,7 @@ button.switcher:hover .name {
     display: flex;
     flex-direction: column;
     gap: var(--tl-archive-gap);
+    padding: 0 var(--tl-archive-pad) var(--tl-archive-pad);
     color: var(--tl-text);
     --tl-archive-cell: var(--tl-archive-cell-touch);
     --tl-button: var(--tl-archive-cell-touch);
