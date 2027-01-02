@@ -1,5 +1,6 @@
 'use client';
 
+import { RotateCcw } from 'lucide-react';
 import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { colorTableUnits, saveColorTableSetting, useColorTableSettings } from '@/components/Map/hooks/useColorTables';
 import { MAX_PAL_BYTES, colorTableKey, parseValueRange, readColorTable, type ColorTableSetting, type ColorTableSource } from '@/utils/colormaps/colorTables';
@@ -64,6 +65,11 @@ export function ColorTableControl({ source, product, label, withRange = false }:
 
     const onRange = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        // Both fields emptied read "auto", so that is what applying them does.
+        if (!min.trim() && !max.trim()) {
+            resetRange();
+            return;
+        }
         const parsed = parseValueRange(min, max);
         if (!parsed.ok) {
             setMessage({ key, error: parsed.message, note: null });
@@ -83,14 +89,17 @@ export function ColorTableControl({ source, product, label, withRange = false }:
             <div className={styles.row}>
                 <span className={styles.label}>Color table</span>
                 <span className={styles.value} title={setting?.table?.fileName}>{setting?.table ? setting.table.fileName : 'Default'}</span>
-                <button type="button" className={styles.button} aria-label={`Import a .pal color table for ${label}`} onClick={() => fileRef.current?.click()}>
-                    Import .pal
-                </button>
-                {setting?.table && (
-                    <button type="button" className={styles.button} aria-label={`Reset ${label} to the default color table`} onClick={() => save({ table: null })}>
-                        Reset
+                <span className={styles.actions}>
+                    <button type="button" className={styles.button} aria-label={`Import a .pal color table for ${label}`} onClick={() => fileRef.current?.click()}>
+                        {/* The name needs the room once there is one. */}
+                        {setting?.table ? 'Import' : 'Import .pal'}
                     </button>
-                )}
+                    {setting?.table && (
+                        <button type="button" className={styles.iconButton} title="Reset to the default color table" aria-label={`Reset ${label} to the default color table`} onClick={() => save({ table: null })}>
+                            <RotateCcw aria-hidden="true" />
+                        </button>
+                    )}
+                </span>
                 <input ref={fileRef} className={styles.file} type="file" accept=".pal,.txt,text/plain" tabIndex={-1} aria-hidden="true" onChange={(event) => void onFile(event)} />
             </div>
             {withRange && (

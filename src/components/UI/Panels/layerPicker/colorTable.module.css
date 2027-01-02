@@ -16,6 +16,9 @@
     --ct-text-2xs: var(--ew-float-text-2xs);
     --ct-pad-y: var(--ew-float-chip-pad-y);
     --ct-pad-x: var(--ew-float-chip-pad-x);
+    --ct-icon: 0.875rem;
+    /* the least of a file name worth showing; with less room the buttons take the next line */
+    --ct-name-min: 4rem;
     /* Min and Max share the row: a label, then a field that takes half of what is left. */
     --ct-fields: auto minmax(0, 1fr) auto minmax(0, 1fr);
     /* error text (STYLING.md: rose) */
@@ -24,6 +27,8 @@
 
 .root {
     display: grid;
+    /* not auto: a long file name would widen the column and push the buttons out of the window */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ct-space-2);
     padding-block: var(--ct-space-1);
     color: var(--ct-muted);
@@ -32,8 +37,16 @@
 
 .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: var(--ct-space-1) var(--ct-space-2);
+}
+
+.actions {
+    display: flex;
+    flex: none;
     gap: var(--ct-space-2);
+    margin-inline-start: auto;
 }
 
 .range {
@@ -54,7 +67,7 @@
 }
 
 .value {
-    flex: 1;
+    flex: 1 1 var(--ct-name-min);
     min-width: 0;
     overflow: hidden;
     color: var(--ct-text);
@@ -62,7 +75,8 @@
     white-space: nowrap;
 }
 
-.button {
+.button,
+.iconButton {
     flex: none;
     padding: var(--ct-pad-y) var(--ct-pad-x);
     border: var(--ct-hairline) solid var(--ct-line);
@@ -74,13 +88,28 @@
     cursor: pointer;
 }
 
-.button:hover {
+/* As tall as the button beside it. */
+.iconButton {
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    padding-block: 0;
+}
+
+.iconButton svg {
+    width: var(--ct-icon);
+    height: var(--ct-icon);
+}
+
+.button:hover,
+.iconButton:hover {
     border-color: var(--ct-accent);
     background: var(--ct-accent-soft);
     color: var(--ct-accent);
 }
 
 .button:focus-visible,
+.iconButton:focus-visible,
 .number:focus-visible {
     outline: var(--ct-focus-width) solid var(--ct-accent);
     outline-offset: var(--ct-focus-width);
@@ -100,6 +129,14 @@
     color: var(--ct-text);
     font: inherit;
     font-variant-numeric: tabular-nums;
+    /* no step arrows: on a narrow window they would sit on the digits */
+    appearance: textfield;
+}
+
+.number::-webkit-inner-spin-button,
+.number::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
 }
 
 .units {
@@ -111,6 +148,7 @@
 .error,
 .note {
     margin: 0;
+    overflow-wrap: anywhere;
     font-size: var(--ct-text-2xs);
 }
 
