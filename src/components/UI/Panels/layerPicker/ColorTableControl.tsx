@@ -94,14 +94,19 @@ export function ColorTableControl({ source, product, label, withRange = false }:
                 <input ref={fileRef} className={styles.file} type="file" accept=".pal,.txt,text/plain" tabIndex={-1} aria-hidden="true" onChange={(event) => void onFile(event)} />
             </div>
             {withRange && (
-                <form className={styles.row} onSubmit={onRange} aria-label={`${label} value range`}>
-                    <label htmlFor={minId} className={styles.label}>Min</label>
-                    <input id={minId} className={styles.number} type="number" inputMode="decimal" step="any" value={min} placeholder="auto" onChange={(event) => setDraft({ key, min: event.target.value, max })} />
-                    <label htmlFor={maxId} className={styles.label}>Max</label>
-                    <input id={maxId} className={styles.number} type="number" inputMode="decimal" step="any" value={max} placeholder="auto" onChange={(event) => setDraft({ key, min, max: event.target.value })} />
-                    {units && <span className={styles.units}>{units}</span>}
-                    <button type="submit" className={styles.button}>Apply</button>
-                    {setting?.range && <button type="button" className={styles.button} onClick={resetRange}>Auto</button>}
+                <form className={styles.range} onSubmit={onRange} aria-label={`${label} value range`}>
+                    <div className={styles.row}>
+                        <span className={styles.label}>Range</span>
+                        <span className={styles.units}>{units}</span>
+                        {setting?.range && <button type="button" className={styles.button} onClick={resetRange}>Auto</button>}
+                        <button type="submit" className={styles.button}>Apply</button>
+                    </div>
+                    <div className={styles.fields}>
+                        <label htmlFor={minId} className={styles.label}>Min</label>
+                        <input id={minId} className={styles.number} type="number" inputMode="decimal" step="any" value={min} placeholder="auto" onChange={(event) => setDraft({ key, min: event.target.value, max })} />
+                        <label htmlFor={maxId} className={styles.label}>Max</label>
+                        <input id={maxId} className={styles.number} type="number" inputMode="decimal" step="any" value={max} placeholder="auto" onChange={(event) => setDraft({ key, min, max: event.target.value })} />
+                    </div>
                 </form>
             )}
             {shown?.error && <p className={styles.error} role="alert">{shown.error}</p>}

@@ -16,27 +16,40 @@
     --ct-text-2xs: var(--ew-float-text-2xs);
     --ct-pad-y: var(--ew-float-chip-pad-y);
     --ct-pad-x: var(--ew-float-chip-pad-x);
-    --ct-number-width: 4.5rem;
+    /* Min and Max share the row: a label, then a field that takes half of what is left. */
+    --ct-fields: auto minmax(0, 1fr) auto minmax(0, 1fr);
     /* error text (STYLING.md: rose) */
     --ct-error: #fda4af;
 }
 
 .root {
     display: grid;
-    gap: var(--ct-space-1);
-    padding-top: var(--ct-space-1);
+    gap: var(--ct-space-2);
+    padding-block: var(--ct-space-1);
     color: var(--ct-muted);
     font-size: var(--ct-text-xs);
 }
 
 .row {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--ct-space-1) var(--ct-space-2);
+    gap: var(--ct-space-2);
+}
+
+.range {
+    display: grid;
+    gap: var(--ct-space-1);
+}
+
+.fields {
+    display: grid;
+    grid-template-columns: var(--ct-fields);
+    align-items: center;
+    gap: var(--ct-space-2);
 }
 
 .label {
+    flex: none;
     color: var(--ct-muted);
 }
 
@@ -50,12 +63,14 @@
 }
 
 .button {
+    flex: none;
     padding: var(--ct-pad-y) var(--ct-pad-x);
     border: var(--ct-hairline) solid var(--ct-line);
     border-radius: var(--ct-radius);
     background: transparent;
     color: var(--ct-muted);
     font: inherit;
+    white-space: nowrap;
     cursor: pointer;
 }
 
@@ -76,7 +91,8 @@
 }
 
 .number {
-    width: var(--ct-number-width);
+    width: 100%;
+    min-width: 0;
     padding: var(--ct-pad-y) var(--ct-pad-x);
     border: var(--ct-hairline) solid var(--ct-line);
     border-radius: var(--ct-radius);
@@ -87,6 +103,8 @@
 }
 
 .units {
+    flex: 1;
+    min-width: 0;
     color: var(--ct-faint);
 }
 
