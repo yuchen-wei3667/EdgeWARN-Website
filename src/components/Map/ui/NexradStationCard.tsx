@@ -46,38 +46,40 @@ export function NexradStationCard({ cardState, receivingText = null, announcemen
     const scan = scanText(acquisition);
 
     return (
-        <section className={styles.card} data-above-strip={aboveScaleStrip} aria-label={`Radar station ${site.id}`}>
-            <div className={styles.grid}>
-                <div className={styles.identity}>
-                    <div className={styles.title} title={site.name}><strong>{site.id}</strong> {site.name}</div>
-                    <div className={styles.scan} title={scan}>{scan}</div>
-                    {receivingText && <div className={styles.warning} title={receivingText}>{receivingText}</div>}
-                    <LiveAnnouncer text={announcement} />
+        <div className={styles.dock}>
+            <section className={styles.card} data-above-strip={aboveScaleStrip} aria-label={`Radar station ${site.id}`}>
+                <div className={styles.grid}>
+                    <div className={styles.identity}>
+                        <div className={styles.title} title={site.name}><strong>{site.id}</strong> {site.name}</div>
+                        <div className={styles.scan} title={scan}>{scan}</div>
+                        {receivingText && <div className={styles.warning} title={receivingText}>{receivingText}</div>}
+                        <LiveAnnouncer text={announcement} />
+                    </div>
+                    <StationMenu
+                        label="Product"
+                        options={productOptions}
+                        value={productGroup}
+                        emptyText="Product"
+                        onChange={(value) => cardState.onProductChange(value as NexradProduct)}
+                    />
+                    <StationMenu
+                        label="Tilt"
+                        options={elevationOptions.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled, detail: <Received value={option.received} /> }))}
+                        value={selection.elevation ?? ''}
+                        emptyText={elevationOptions.length ? 'Tilt' : 'Reading scan'}
+                        onChange={cardState.onElevationChange}
+                    />
+                    <div className={styles.actions}>
+                        <button type="button" onClick={onToggleWindProfile} className={styles.action} aria-pressed={windProfileOpen} aria-label="Wind profile" title="Wind profile">
+                            <Wind aria-hidden="true" />
+                        </button>
+                        <button type="button" onClick={cardState.onClose} className={styles.action} aria-label={`Close station ${site.id}`} title="Close station">
+                            <X aria-hidden="true" />
+                        </button>
+                    </div>
+                    {velocity && <VelocityControls velocity={velocity} onProductChange={cardState.onProductChange} />}
                 </div>
-                <StationMenu
-                    label="Product"
-                    options={productOptions}
-                    value={productGroup}
-                    emptyText="Product"
-                    onChange={(value) => cardState.onProductChange(value as NexradProduct)}
-                />
-                <StationMenu
-                    label="Tilt"
-                    options={elevationOptions.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled, detail: <Received value={option.received} /> }))}
-                    value={selection.elevation ?? ''}
-                    emptyText={elevationOptions.length ? 'Tilt' : 'Reading scan'}
-                    onChange={cardState.onElevationChange}
-                />
-                <div className={styles.actions}>
-                    <button type="button" onClick={onToggleWindProfile} className={styles.action} aria-pressed={windProfileOpen} aria-label="Wind profile" title="Wind profile">
-                        <Wind aria-hidden="true" />
-                    </button>
-                    <button type="button" onClick={cardState.onClose} className={styles.action} aria-label={`Close station ${site.id}`} title="Close station">
-                        <X aria-hidden="true" />
-                    </button>
-                </div>
-                {velocity && <VelocityControls velocity={velocity} onProductChange={cardState.onProductChange} />}
-            </div>
-        </section>
+            </section>
+        </div>
     );
 }

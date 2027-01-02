@@ -473,7 +473,8 @@ export function LocationTool({ map }: LocationToolProps) {
 
     const getIcon = () => {
         if (isLocating) return <Loader2 size={20} className="animate-spin" />;
-        if (isManual) return <Crosshair size={20} className="text-amber-400" />;
+        // On desktop the amber dot marks a manual location, and amber would not read on the lit button.
+        if (isManual) return <Crosshair size={20} className={layout === 'chips' ? 'text-amber-400' : undefined} />;
         if (hasGPSLocation && gpsHeading !== null) {
             return <Navigation size={20} style={{ transform: `rotate(${gpsHeading}deg)` }} />;
         }
@@ -495,6 +496,7 @@ export function LocationTool({ map }: LocationToolProps) {
             shortLabel="Locate me"
             active={hasGPSLocation || isManual}
             toggle={false}
+            badge={isManual}
             expanded={showPopup}
             onClick={handleTogglePopup}
             disabled={isLocating}
@@ -640,11 +642,6 @@ export function LocationTool({ map }: LocationToolProps) {
     return (
         <div ref={anchorRef} className="relative">
             {button}
-
-            {/* Manual location indicator dot */}
-            {isManual && (
-                <div className="absolute -top-1 -right-1 w-3 h-3 bg-amber-500 rounded-full border-2 border-gray-900 animate-pulse" />
-            )}
 
             {popup}
         </div>

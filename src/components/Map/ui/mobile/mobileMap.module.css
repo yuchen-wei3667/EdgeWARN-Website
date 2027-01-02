@@ -216,6 +216,8 @@
   left: calc(var(--mm-inset-left) + 2 * (var(--mm-hit) + var(--mm-space-2)));
   right: var(--mm-inset-right);
   display: grid;
+  /* not auto: a long product name would push the station's close button off the screen */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--mm-space-2);
 }

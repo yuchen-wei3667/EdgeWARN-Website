@@ -112,7 +112,7 @@ export function MobileMapChrome({ status, station, windProfile,locationAlerts, o
     const tilt = station?.elevationOptions.find(option => option.value === station.selection.elevation)?.label ?? null;
 
     return (
-        <div className={styles.chrome}>
+        <div className={`${styles.chrome} ew-map-phone-chrome`}>
             <button type="button" className={`${styles.mapButton} ${styles.press}`} onClick={onOpenMenu} aria-label="Open map panels">
                 <Menu aria-hidden="true" />
             </button>

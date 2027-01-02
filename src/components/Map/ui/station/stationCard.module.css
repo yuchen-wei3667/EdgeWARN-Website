@@ -1,5 +1,6 @@
 /* The open radar station: its card on desktop, and the velocity controls the phone's station sheet shares.
    Instrument family. Every value comes from the token block, which the card and the controls both carry. */
+.dock,
 .card,
 .velocity {
   /* placement: past the colour scale card, above the strip when there is no timeline bar */
@@ -7,6 +8,10 @@
   --nx-right: var(--ew-map-tools-clearance, 5rem);
   --nx-bottom: 0.5rem; /* the colour scale card's own gap (--tl-float-offset), so the two stand on one line */
   --nx-bottom-strip: var(--ew-map-strip-clearance, 2.5rem);
+  /* lifted onto the colour scale card (4.25rem and a gap at each end), at the map's left edge */
+  --nx-left-lifted: 0.75rem;
+  --nx-bottom-lifted: 5.25rem;
+  --nx-width-lifted: 21rem;
   --nx-z: 540;
   --nx-z-popover: 1;
 
@@ -108,11 +113,19 @@
   color: var(--nx-text);
 }
 
+/* The map area, so the card can tell whether it fits between the colour scale and the map tools. */
+.dock {
+  position: absolute;
+  inset: 0;
+  z-index: var(--nx-z);
+  container: station-dock / inline-size;
+  pointer-events: none;
+}
+
 .card {
   position: absolute;
   left: var(--nx-left);
   bottom: var(--nx-bottom);
-  z-index: var(--nx-z);
   container: station-card / inline-size;
   box-sizing: border-box;
   width: var(--nx-width);
@@ -127,6 +140,30 @@
 
 .card[data-above-strip='true'] {
   bottom: var(--nx-bottom-strip);
+}
+
+/* No room beside the open tool strip (colour scale, 21rem card and tools are 67.5rem): the card stands on the colour scale. */
+@container station-dock (max-width: 67.5rem) {
+  :global(.ew-map-main):has(:global(.ew-map-toolbar) > [data-open='true']) .card {
+    left: var(--nx-left-lifted);
+    width: var(--nx-width-lifted);
+  }
+
+  :global(.ew-map-main):has(:global(.ew-map-toolbar) > [data-open='true']) .card[data-above-strip='false'] {
+    bottom: var(--nx-bottom-lifted);
+  }
+}
+
+/* The same beside the folded toolbox's single button. */
+@container station-dock (max-width: 47.5rem) {
+  .card {
+    left: var(--nx-left-lifted);
+    width: var(--nx-width-lifted);
+  }
+
+  .card[data-above-strip='false'] {
+    bottom: var(--nx-bottom-lifted);
+  }
 }
 
 .grid {

@@ -60,14 +60,19 @@ export const goesLoadStore = new GoesLoadStore();
 
 const scanTime = (ts: string | null) => (ts && /^\d{8}-\d{6}$/.test(ts) ? `${ts.slice(9, 11)}:${ts.slice(11, 13)} UTC` : null);
 
+/** How many tiles are in, for the phases that count them. */
+export function goesTilesText(state: GoesLoadState): string | null {
+    const counts = state.phase === 'decoding' || state.phase === 'compositing';
+    return counts && state.total ? `${state.done} / ${state.total} tiles` : null;
+}
+
 /** One line of plain language for each phase. */
 export function goesStatusText(state: GoesLoadState, composite: boolean): string {
-    const tiles = state.total ? ` · ${state.done} / ${state.total} tiles` : '';
     switch (state.phase) {
         case 'listing': return composite ? 'Finding scans every band has…' : 'Finding scans near the selected time…';
         case 'metadata': return 'Reading file headers…';
-        case 'decoding': return state.pendingBands.length ? `Downloading ${state.pendingBands.join(', ')}${tiles}` : `Decoding${tiles}`;
-        case 'compositing': return `Building composite${tiles}`;
+        case 'decoding': return state.pendingBands.length ? `Downloading ${state.pendingBands.join(', ')}` : 'Decoding';
+        case 'compositing': return 'Building composite';
         case 'ready': { const t = scanTime(state.timestamp); return t ? `Loaded · scan ${t}` : 'Loaded'; }
         case 'error': return state.message ? `Problem loading: ${state.message}` : 'Problem loading satellite data';
         default: return '';

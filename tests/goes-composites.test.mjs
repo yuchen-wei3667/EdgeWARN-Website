@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bandLevelOffset, COMPOSITE_TOP_LEVEL, compositeBands, GOES_COMPOSITES, GOES_RGB_PRODUCTS, getGoesComposite, isGoesCompositeId, subsolarPoint, topLevel } from '@edgewarn/web-utils/goes';
 import { joinCompositeFrames } from '../src/components/Map/layers/goes/goesSource.ts';
-import { goesLoadStore, goesStatusText } from '../src/components/Map/layers/goes/goesLoadStore.ts';
+import { goesLoadStore, goesStatusText, goesTilesText } from '../src/components/Map/layers/goes/goesLoadStore.ts';
 import { GoesTilePipeline } from '../src/components/Map/layers/goes/GoesTilePipeline.ts';
 import { goesFuseFragmentShader } from '../src/components/Map/maplibre/goesCompositeShader.ts';
 
@@ -74,9 +74,11 @@ test('load store: per-product status, plain-language text, and clear', () => {
     goesLoadStore.set('GOES_RGB_Airmass', { phase: 'decoding', done: 3, total: 12, pendingBands: ['C08', 'C12'] });
     goesLoadStore.set('GOES_RGB_Airmass', { phase: 'decoding', done: 3, total: 12, pendingBands: ['C08', 'C12'] });
     assert.equal(calls, 1, 'identical patches do not notify');
-    assert.equal(goesStatusText(goesLoadStore.getSnapshot(), true), 'Downloading C08, C12 · 3 / 12 tiles');
+    assert.equal(goesStatusText(goesLoadStore.getSnapshot(), true), 'Downloading C08, C12');
+    assert.equal(goesTilesText(goesLoadStore.getSnapshot()), '3 / 12 tiles');
     goesLoadStore.set('GOES_RGB_Airmass', { phase: 'ready', done: 12, timestamp: '20261011-183617' });
     assert.equal(goesStatusText(goesLoadStore.getSnapshot(), true), 'Loaded · scan 18:36 UTC');
+    assert.equal(goesTilesText(goesLoadStore.getSnapshot()), null, 'no count once it is loaded');
     goesLoadStore.clear('GOES_ABI_C13_BrightnessTemp');
     assert.equal(goesLoadStore.getSnapshot().product, 'GOES_RGB_Airmass', 'clearing another product is a no-op');
     goesLoadStore.clear('GOES_RGB_Airmass');

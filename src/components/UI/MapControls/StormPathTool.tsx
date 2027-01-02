@@ -339,9 +339,10 @@ export function StormPathTool({ map }: StormPathToolProps) {
                 onClick={toggleTool}
             />
 
+            {/* Above the tool strip and the map credits, so it covers no other tool. */}
             {active && (
-                <div className="absolute right-full mr-3 top-1/2 -translate-y-1/2 bg-gray-900/95 border border-gray-700/50 rounded-xl p-2 shadow-xl backdrop-blur-sm flex flex-col gap-1 items-center z-50 animate-in fade-in slide-in-from-right-2 duration-200">
-                    <label htmlFor={speedId} className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold px-1">Speed (kts)</label>
+                <div className="absolute bottom-full right-0 mb-11 bg-gray-900/95 border border-gray-700/50 rounded-xl p-2 shadow-xl backdrop-blur-sm flex flex-col gap-1 items-center z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
+                    <label htmlFor={speedId} className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold px-1 whitespace-nowrap">Speed (kts)</label>
                     <input
                         id={speedId}
                         type="number"

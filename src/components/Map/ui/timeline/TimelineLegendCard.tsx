@@ -70,8 +70,8 @@ export function TimelineLegendCard({ colormap, availableColormaps, selectedIndex
         return (
             <div className={styles.card}>
                 <div className={styles.cardHead}>
-                    <span className={styles.units}>No color scale for the layers on the map</span>
-                    <span className={styles.attribution}>{ATTRIBUTION}</span>
+                    <span className={styles.empty}>No color scale</span>
+                    <span className={styles.attribution} title={ATTRIBUTION}>{ATTRIBUTION}</span>
                 </div>
             </div>
         );
@@ -102,7 +102,7 @@ export function TimelineLegendCard({ colormap, availableColormaps, selectedIndex
                 ) : (
                     <span className={styles.switcher}>{label}</span>
                 )}
-                <span className={styles.attribution}>{ATTRIBUTION}</span>
+                <span className={styles.attribution} title={ATTRIBUTION}>{ATTRIBUTION}</span>
             </div>
 
             <div ref={gradientRef} className={styles.gradient} style={gradientStyle} />

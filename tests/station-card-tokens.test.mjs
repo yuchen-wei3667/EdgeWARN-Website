@@ -8,7 +8,7 @@ const read = (name) => readFileSync(new URL(name, dir), 'utf8');
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ selector: m[1].trim(), body: m[2] }));
 const isTokenRule = rule => rule.body.split(';').map(s => s.trim()).filter(Boolean).some(d => d.startsWith('--nx-'));
 /** The card and controls' block, and the phone sheet's larger values. */
-const TOKEN_HOSTS = ['.card,\n.velocity', ".velocity[data-layout='sheet']"];
+const TOKEN_HOSTS = ['.dock,\n.card,\n.velocity', ".velocity[data-layout='sheet']"];
 
 test('no raw colours or sizes outside the token block', () => {
   const offenders = [];

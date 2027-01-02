@@ -38,13 +38,13 @@
     --tl-letter-wide: 0.04em;
     --tl-error-max: 16rem;
     --tl-menu-width: 14rem;
-    --tl-glow-sm: 0.5rem;
-    --tl-glow-md: 0.75rem;
     --tl-focus-width: 2px;
     --tl-radius-sm: 0.1875rem;
     --tl-radius-md: 0.5rem;
     --tl-radius-lg: 0.65rem;
     --tl-z: 520;
+    /* with the archive picker open: above the station card, below the floating windows */
+    --tl-z-picker: 545;
     /* hit area of a slot, padded out with ::after so the drawn cell keeps its size */
     --tl-hit: 2rem;
     /* day and hour picker (a model run): a day strip over that day's 24 hours */
@@ -75,7 +75,7 @@
     --tl-queued: var(--tl-accent);
     --tl-accent-soft: rgba(34, 211, 238, 0.12);
     --tl-accent-line: rgba(34, 211, 238, 0.28);
-    --tl-accent-glow: rgba(34, 211, 238, 0.55);
+    --tl-accent-ring: rgba(34, 211, 238, 0.55);
     --tl-segment-pending: rgba(148, 163, 184, 0.16);
     --tl-segment-partial: rgba(34, 211, 238, 0.22);
     --tl-segment-ready: rgba(34, 211, 238, 0.5);
@@ -86,7 +86,6 @@
     --tl-forecast: #a78bfa;
     --tl-forecast-soft: rgba(167, 139, 250, 0.16);
     --tl-forecast-line: rgba(167, 139, 250, 0.55);
-    --tl-forecast-glow: rgba(167, 139, 250, 0.5);
     --tl-forecast-zone: rgba(167, 139, 250, 0.07);
     --tl-forecast-ready: rgba(167, 139, 250, 0.5);
     --tl-forecast-pending: rgba(167, 139, 250, 0.2);
@@ -100,7 +99,8 @@
     /* Room under the segments for the volume bracket and its label. */
     --tl-bracket-room: 1.125rem;
     --tl-bracket-gap: 0.1875rem;
-    --tl-scan-clock-width: 13rem;
+    /* holds "KTLX live · 12 min old" beside the time, so the tape stays put as the age counts up */
+    --tl-scan-clock-width: 17rem;
     --tl-receiving: #fbbf24;
     --tl-receiving-soft: rgba(251, 191, 36, 0.22);
     --tl-hatch-a: rgba(148, 163, 184, 0.22);
@@ -110,10 +110,12 @@
     --tl-archive-ink: #1a1208;
     --tl-archive-soft: rgba(214, 179, 138, 0.14);
     --tl-archive-line: rgba(214, 179, 138, 0.45);
-    --tl-archive-glow: rgba(214, 179, 138, 0.55);
+    --tl-archive-ring: rgba(214, 179, 138, 0.55);
     --tl-archive-ready: rgba(214, 179, 138, 0.5);
     --tl-archive-partial: rgba(214, 179, 138, 0.22);
     --tl-archive-width: 21.25rem;
+    /* what the window has above the bar, less the card's gap at each end */
+    --tl-archive-max: calc(100dvh - var(--tl-bar-height) - 2 * var(--tl-float-offset));
     --tl-archive-cell: 2.25rem;
     --tl-archive-cell-touch: 2.75rem;
     --tl-archive-gap: 0.75rem;
@@ -235,7 +237,7 @@
 }
 
 .scroller:focus-visible {
-    outline: var(--tl-focus-width) solid var(--tl-accent-glow);
+    outline: var(--tl-focus-width) solid var(--tl-accent-ring);
     outline-offset: var(--tl-focus-width);
 }
 
@@ -400,7 +402,7 @@
 
 .day:focus-visible,
 .hours:focus-visible {
-    outline: var(--tl-focus-width) solid var(--tl-accent-glow);
+    outline: var(--tl-focus-width) solid var(--tl-accent-ring);
     outline-offset: var(--tl-focus-width);
 }
 
@@ -463,19 +465,16 @@
     width: var(--tl-focus-width);
     border-radius: var(--tl-radius-sm);
     background: var(--tl-text);
-    box-shadow: 0 0 var(--tl-glow-md) var(--tl-accent-glow);
     transform: translateX(calc(-1 * var(--tl-half)));
     pointer-events: none;
 }
 
 .picker[data-forecast='true'] .hoursHead {
     background: var(--tl-forecast);
-    box-shadow: 0 0 var(--tl-glow-md) var(--tl-forecast-glow);
 }
 
 .root[data-mode='replay'] .hoursHead {
     background: var(--tl-receiving);
-    box-shadow: 0 0 var(--tl-glow-md) var(--tl-receiving-soft);
 }
 
 /*
@@ -552,7 +551,7 @@
 }
 
 .clock[data-scans='true'] {
-    width: var(--tl-scan-clock-width);
+    min-width: var(--tl-scan-clock-width);
 }
 
 .clock[data-scans='true'] .clockDate {
@@ -622,14 +621,12 @@
     width: var(--tl-focus-width);
     border-radius: var(--tl-radius-sm);
     background: var(--tl-text);
-    box-shadow: 0 0 var(--tl-glow-md) var(--tl-accent-glow);
     transform: translateX(calc(-1 * var(--tl-half)));
     pointer-events: none;
 }
 
 .playhead[data-forecast='true'] {
     background: var(--tl-forecast);
-    box-shadow: 0 0 var(--tl-glow-md) var(--tl-forecast-glow);
 }
 
 .clock[data-forecast='true'] .clockTime {
@@ -652,7 +649,6 @@
 /* A replayed past frame tints the playhead amber. The forecast tint is on .playhead[data-forecast]. */
 .root[data-mode='replay'] .playhead {
     background: var(--tl-receiving);
-    box-shadow: 0 0 var(--tl-glow-md) var(--tl-receiving-soft);
 }
 
 .controlText {
@@ -697,7 +693,7 @@
 }
 
 .control:focus-visible {
-    outline: var(--tl-focus-width) solid var(--tl-accent-glow);
+    outline: var(--tl-focus-width) solid var(--tl-accent-ring);
     outline-offset: var(--tl-focus-width);
 }
 
@@ -809,7 +805,7 @@ button.switcher:hover .name {
 }
 
 .switcher:focus-visible {
-    outline: var(--tl-focus-width) solid var(--tl-accent-glow);
+    outline: var(--tl-focus-width) solid var(--tl-accent-ring);
     outline-offset: var(--tl-focus-width);
     border-radius: var(--tl-radius-sm);
 }
@@ -842,9 +838,23 @@ button.switcher:hover .name {
     transform: rotate(180deg);
 }
 
+/* Stands in for the scale's name when no layer has one; gives way to the credits on a narrow card. */
+.empty {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--tl-muted);
+    font-size: var(--tl-text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The scale's name comes first: the credits give up their room before it does. MapLibre's own control has them in full. */
 .attribution {
-    flex-shrink: 0;
-    margin-left: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
     color: var(--tl-faint);
     font-size: var(--tl-text-2xs);
     white-space: nowrap;
@@ -1041,7 +1051,6 @@ button.switcher:hover .name {
 
 .lamp[data-ready='true'] .lampDot {
     opacity: 1;
-    box-shadow: 0 0 var(--tl-glow-sm) var(--tl-accent-glow);
     animation: none;
 }
 
@@ -1077,7 +1086,7 @@ button.switcher:hover .name {
     --tl-accent: var(--tl-archive);
     --tl-accent-soft: var(--tl-archive-soft);
     --tl-accent-line: var(--tl-archive-line);
-    --tl-accent-glow: var(--tl-archive-glow);
+    --tl-accent-ring: var(--tl-archive-ring);
     --tl-segment-ready: var(--tl-archive-ready);
     --tl-segment-partial: var(--tl-archive-partial);
 }
@@ -1089,7 +1098,6 @@ button.switcher:hover .name {
 /* After the amber replay rule: an archive window is not a replay of the live feed. */
 .root[data-archive='true'] .playhead {
     background: var(--tl-archive);
-    box-shadow: 0 0 var(--tl-glow-md) var(--tl-archive-glow);
 }
 
 /* While the window's frame lists load, the cells not yet loaded breathe, so the bar reads as filling rather than empty. */
@@ -1145,7 +1153,7 @@ button.switcher:hover .name {
 .archiveGo:focus-visible,
 .archiveSelect:focus-visible,
 .archiveTime:focus-visible {
-    outline: var(--tl-focus-width) solid var(--tl-archive-glow);
+    outline: var(--tl-focus-width) solid var(--tl-archive-ring);
     outline-offset: var(--tl-focus-width);
 }
 
@@ -1157,7 +1165,25 @@ button.switcher:hover .name {
     flex-direction: column;
     gap: var(--tl-archive-gap);
     width: min(var(--tl-archive-width), calc(100% - 2 * var(--tl-pad)));
+    max-height: var(--tl-archive-max);
     padding: var(--tl-archive-pad);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* A short window scrolls the card; it does not squash its rows. */
+.archiveCard > * {
+    flex-shrink: 0;
+}
+
+/* The button that acts on the choices stays in view while they scroll. */
+.archiveCard .archiveGo {
+    position: sticky;
+    bottom: 0;
+}
+
+.root:has(.archiveCard) {
+    z-index: var(--tl-z-picker);
 }
 
 /* In the phone sheet the picker is the panel, not a floating card. */
@@ -1165,6 +1191,7 @@ button.switcher:hover .name {
     display: flex;
     flex-direction: column;
     gap: var(--tl-archive-gap);
+    padding: 0 var(--tl-archive-pad) var(--tl-archive-pad);
     color: var(--tl-text);
     --tl-archive-cell: var(--tl-archive-cell-touch);
     --tl-button: var(--tl-archive-cell-touch);
@@ -1270,7 +1297,7 @@ button.switcher:hover .name {
 
 .archiveSegment:focus-visible {
     position: relative;
-    outline: var(--tl-focus-width) solid var(--tl-archive-glow);
+    outline: var(--tl-focus-width) solid var(--tl-archive-ring);
 }
 
 .archiveNote {
