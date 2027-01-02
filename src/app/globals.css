@@ -3295,6 +3295,11 @@ body:has(.ew-map-shell) {
   bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
 }
 
+/* The open time bar is taller and carries its round buttons above it. */
+.ew-map-main:has(.ew-map-phone-chrome > [data-open="true"]) .maplibregl-ctrl-bottom-right {
+  bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
+}
+
 .ew-map-main:has(.ew-map-toolbar, .ew-map-phone-chrome) .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
   margin: 0;
 }
@@ -3394,6 +3399,11 @@ body:has(.ew-map-shell) {
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   box-shadow: 0 14px 28px rgba(2, 6, 23, 0.45);
   transition: background 0.24s ease, border-color 0.24s ease, transform 0.24s ease;
+}
+
+/* Nothing to say: no pointer on the map, and the connection is fine. */
+.ew-map-topbar:not(:has(.ew-map-latlon-display, .ew-map-topbar__offline, .ew-map-topbar__core-off)) {
+  visibility: hidden;
 }
 
 .ew-map-topbar--live {

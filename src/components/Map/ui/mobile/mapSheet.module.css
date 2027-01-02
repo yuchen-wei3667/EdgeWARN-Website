@@ -57,6 +57,7 @@
   -webkit-user-select: none;
   user-select: none;
   cursor: grab;
+  container: sheet-head / inline-size;
 }
 
 .grabber {
@@ -120,6 +121,15 @@
 .iconButton svg {
   width: var(--mm-icon);
   height: var(--mm-icon);
+}
+
+/* Phones narrower than 390px: smaller tab text with no side padding, so Settings and Close stay on the screen. */
+@container sheet-head (max-width: 22.75rem) {
+  .tab {
+    min-width: 0;
+    padding: 0;
+    font-size: var(--mm-type-min);
+  }
 }
 
 /* Connection lost: an exclamation, not a colour dot, so colour is not the only signal. */
