@@ -3456,7 +3456,6 @@ body:has(.ew-map-shell) {
   height: 100%;
   object-fit: contain;
   border-radius: 0.75rem;
-  filter: drop-shadow(0 4px 14px rgba(34, 211, 238, 0.2));
 }
 
 .ew-map-side-rail__content {
@@ -3490,7 +3489,6 @@ body:has(.ew-map-shell) {
   color: #04101c;
   border-color: rgba(34, 211, 238, 0.52);
   background: linear-gradient(135deg, var(--ew-cyan), #0ea5e9);
-  box-shadow: 0 8px 20px rgba(34, 211, 238, 0.28);
 }
 
 .ew-map-side-rail__spacer {
@@ -3761,7 +3759,6 @@ body:has(.ew-map-shell) {
   color: #04101c;
   border-color: rgba(34, 211, 238, 0.52);
   background: linear-gradient(135deg, var(--ew-cyan), #0ea5e9);
-  box-shadow: 0 12px 24px rgba(34, 211, 238, 0.3);
 }
 
 .ew-map-colormap {
@@ -4617,7 +4614,6 @@ body:has(.ew-map-shell) {
   height: 0.55rem;
   border-radius: 999px;
   background: var(--ew-tc-dot);
-  box-shadow: 0 0 0.4rem color-mix(in srgb, var(--ew-tc-dot) 60%, transparent);
 }
 
 .ew-tc-legend__dot--depression { --ew-tc-dot: var(--ew-tc-depression); }
